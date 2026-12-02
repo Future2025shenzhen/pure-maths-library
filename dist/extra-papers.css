@@ -19,3 +19,11 @@
 .exam-row a, .archive-sources a { font-size: .875rem; color: var(--ink); }
 .exam-format { margin-inline-start: .5rem; color: var(--muted); font-size: .8rem; }
 .archive-sources { margin-top: 1.2rem; }
+.exam-question { margin: .75rem 0; padding: .85rem; background: white; border: 1px solid var(--line); border-radius: 12px; }
+.exam-question header { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.exam-question h3 { font-size: .95rem; }
+.exam-question img { display: block; width: min(100%, 760px); height: auto; margin: .5rem auto; }
+.exam-question details { padding: .6rem; margin-top: .65rem; background: var(--soft); border-radius: 8px; }
+.exam-question summary { cursor: pointer; font-weight: 650; color: var(--ink); }
+.exam-question-links { margin-top: .6rem; font-size: .875rem; }
+.exam-question-pagination { display: flex; gap: .55rem; justify-content: center; padding: .75rem 0; }

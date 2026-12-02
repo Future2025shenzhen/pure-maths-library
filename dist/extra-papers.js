@@ -4,6 +4,7 @@ const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const units = ['P1', 'P2', 'P3', 'P4', 'S1', 'M1'];
 const math = {
+  P1: ['纯数 1', 'WMA11'], P2: ['纯数 2', 'WMA12'], P3: ['纯数 3', 'WMA13'],
   P4: ['纯数 4', 'WMA14'],
   S1: ['统计 1', 'WST01'],
   M1: ['力学 1', 'WME01']
@@ -23,6 +24,10 @@ const form = document.querySelector('.archive-controls');
 const items = $('papers');
 let entries = [];
 const openedYears = new Set();
+const originals = ['P1','P2','P3'];
+const mode = ['saved','archive'].includes(params.get('view')) ? params.get('view') : 'practice';
+const archive = mode === 'archive';
+let practice = {}, saved = new Set(), page = 0;
 
 function addLink(target, href, label, external = false) {
   const a = document.createElement('a');
@@ -47,7 +52,16 @@ function configure(subject, unit, records) {
   const href = isMath ? `extra-papers.html?unit=${unit}` : `extra-papers.html?subject=${subject}`;
   $('subject-title').textContent = title + '真题';
   $('subject-details').textContent = `${isMath ? 'Pearson Edexcel IAL' : 'Cambridge IGCSE'} · ${code} · 2019–2025 年 6 月`;
-  $('subject-tab').href = href;
+  const tabs = {
+    'subject-tab': isMath && originals.includes(unit) ? `past.html?stage=${unit}` : href,
+    'saved-tab': isMath && originals.includes(unit) ? `past.html?stage=${unit}&record=saved` : href + '&view=saved',
+    'archive-tab': href + '&view=archive'
+  };
+  for (const [id, target] of Object.entries(tabs)) $(id).href = target;
+  const selected = $(archive ? 'archive-tab' : mode === 'saved' ? 'saved-tab' : 'subject-tab');
+  selected.classList.add('active');
+  selected.setAttribute('aria-current','page');
+  $('results-title').textContent = archive ? '题卷与评分标准' : mode === 'saved' ? '真题收藏' : '逐题练习';
   $('syllabus-note').hidden = false;
   $('syllabus-note').textContent = note;
   document.title = title + '真题 · Pure Practice';
@@ -55,7 +69,10 @@ function configure(subject, unit, records) {
     const nav = $('math-units');
     nav.hidden = false;
     units.forEach(value => {
-      const a = addLink(nav, math[value] ? `extra-papers.html?unit=${value}` : `past.html?stage=${value}`, value);
+      const target = archive ? `extra-papers.html?unit=${value}&view=archive` :
+        originals.includes(value) ? `past.html?stage=${value}${mode==='saved'?'&record=saved':''}` :
+        `extra-papers.html?unit=${value}${mode==='saved'?'&view=saved':''}`;
+      const a = addLink(nav, target, value);
       if (value === unit) a.setAttribute('aria-current', 'page');
     });
     addLink($('archive-sources'), 'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/mathematics-2018.html', 'Pearson IAL 数学大纲', true);
@@ -82,12 +99,100 @@ function configure(subject, unit, records) {
   return 'pure-extra-archive:' + (isMath ? unit : subject);
 }
 
+function paperKey(key, entry) {
+  return `${key}-${entry.year}-${entry.month}-${entry.paper || 'base'}`;
+}
+
+function addCrops(container, files, label) {
+  files.forEach(([name, width, height, sourcePage]) => {
+    const img = document.createElement('img');
+    img.src = 'assets/extra-practice/' + name;
+    img.width = width;
+    img.height = height;
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.alt = `${label} · 原卷第 ${sourcePage} 页`;
+    container.append(img);
+  });
+}
+
+function showQuestions(filtered, key) {
+  const rows = filtered.flatMap(entry => {
+    const stem = paperKey(key, entry);
+    return (practice[stem] || []).map(content => ({entry, content, id: `${stem}-${content.n}`}));
+  }).filter(row => mode !== 'saved' || saved.has(row.id));
+  $('paper-count').textContent = `${rows.length} 道题`;
+  page = Math.min(page, Math.max(0, Math.ceil(rows.length/5)-1));
+  items.replaceChildren();
+  for (const {entry, content, id} of rows.slice(page*5, page*5+5)) {
+    const card = document.createElement('article');
+    card.className = 'exam-question';
+    const head = document.createElement('header');
+    const title = document.createElement('h3');
+    title.textContent = `${entry.year} 年 · ${labels[entry.month]} · ${entry.paper && !math[key] ? 'Paper '+entry.paper+' · ' : ''}${key==='esl'?'Exercise':'Question'} ${content.n}`;
+    head.append(title);
+    const star = document.createElement('button');
+    star.className = 'secondary';
+    function updateStar(){
+      star.textContent = saved.has(id) ? '已收藏' : '收藏';
+      star.setAttribute('aria-pressed',String(saved.has(id)));
+    }
+    updateStar();
+    star.onclick = () => {
+      if (saved.has(id)) saved.delete(id); else saved.add(id);
+      try { localStorage.setItem('pure-extra-saved-v1',JSON.stringify([...saved])); } catch {}
+      if(mode==='saved')showQuestions(filtered,key);else updateStar();
+    };
+    head.append(star);
+    card.append(head);
+    addCrops(card, content.q, '题目');
+    const answer = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = '查看官方答案';
+    answer.append(summary);
+    answer.addEventListener('toggle', () => {
+      if (!answer.open || answer.children.length > 1) return;
+      addCrops(answer, content.a, '官方评分标准');
+      addLink(answer, entry.ms + '#page=' + content.aPage, content.a.length ? '查看完整评分标准' : '打开完整评分标准核对本题', true);
+    });
+    card.append(answer);
+    const links = document.createElement('div');
+    links.className = 'exam-question-links';
+    addLink(links, entry.qp + '#page=' + content.qPage, '查看原卷对应页', true);
+    card.append(links);
+    items.append(card);
+  }
+  if (!rows.length) items.textContent = mode === 'saved' ? '当前筛选范围内暂无收藏。' : '当前筛选范围暂无可用的逐题裁图，可切换到「整卷」。';
+  if (rows.length > 5) {
+    const nav = document.createElement('nav');
+    nav.className = 'exam-question-pagination';
+    for (const [label, step] of [['上一页',-1],['下一页',1]]) {
+      const button = document.createElement('button');
+      button.className = 'secondary';button.textContent = label;
+      button.disabled = page + step < 0 || (page+step)*5 >= rows.length;
+      button.onclick = () => {page+=step;showQuestions(filtered,key);document.querySelector('.archive-results').scrollIntoView();};
+      nav.append(button);
+    }
+    items.append(nav);
+  }
+}
+
+function addPdf(target, url, label) {
+  if (new URL(url, location.href).origin === location.origin) {
+    addLink(target, url, '打开'+label, true);
+    addLink(target, url, '下载'+label+' PDF').download = '';
+  } else {
+    addLink(target, url, '打开'+label+' PDF', true);
+  }
+}
+
 function show(subject, unit, storageKey) {
   try { sessionStorage.setItem(storageKey, JSON.stringify([paper.value, from.value, to.value, season.value])); } catch {}
   const filtered = entries.filter(entry => {
     const group = subject === 'esl' && entry.year < 2024 ? 'old' + entry.paper[0] : entry.paper[0];
     return (!paper.value || group === paper.value) && entry.year >= +from.value && entry.year <= +to.value && (!season.value || entry.month === +season.value);
   });
+  if (!archive) { showQuestions(filtered,unit || subject); return; }
   $('paper-count').textContent = `${filtered.length} 套，均附评分标准`;
   const years = new Map();
   for (const entry of filtered) {
@@ -122,9 +227,9 @@ function show(subject, unit, storageKey) {
         name.append(format);
       }
       const links = document.createElement('div');
-      addLink(links, entry.qp, '打开题卷 PDF', true);
+      addPdf(links, entry.qp, '题卷');
       if (entry.insert) addLink(links, entry.insert, '阅读材料 / 附页', true);
-      addLink(links, entry.ms, '官方评分标准', true);
+      addPdf(links, entry.ms, '评分标准');
       row.append(name, links);
       section.append(row);
     }
@@ -139,12 +244,27 @@ async function load() {
   if (requestedUnit && !Object.hasOwn(math, requestedUnit)) throw Error('未知数学单元。');
   const subject = requestedUnit ? 'maths' : params.get('subject');
   if (!requestedUnit && !Object.hasOwn(subjects, subject)) throw Error('请从首页选择学科。');
-  const response = await fetch('data/extra-papers.json?v=1');
+  if (originals.includes(requestedUnit) && !archive) {
+    location.replace(`past.html?stage=${requestedUnit}${mode==='saved'?'&record=saved':''}`);
+    return;
+  }
+  const response = await fetch(originals.includes(requestedUnit) ? 'data/paper-archive.json?v=18' : 'data/extra-papers.json?v=1');
   if (!response.ok) throw Error('真题档案暂时无法加载，请刷新重试。');
   const catalog = await response.json();
-  entries = catalog[requestedUnit || subject];
+  entries = originals.includes(requestedUnit) ? catalog.papers.filter(row=>row.stage===requestedUnit)
+    .map(row=>({...row,paper:row.variant,qp:row.pdf,ms:row.markScheme})) : catalog[requestedUnit || subject];
   if (!Array.isArray(entries)) throw Error('真题档案不可用。');
   const storageKey = configure(subject, requestedUnit, entries);
+  if (!archive) {
+    const response = await fetch(`data/extra-practice-${requestedUnit || subject}.json?v=1`);
+    if (!response.ok) throw Error('逐题资料正在准备，可先打开「整卷」。');
+    practice = await response.json();
+    try { saved = new Set(JSON.parse(localStorage.getItem('pure-extra-saved-v1')) || []); } catch {}
+    const coverage = Object.keys(practice).length;
+    $('syllabus-note').textContent += ` 逐题已收录 ${coverage} / ${entries.length} 套；全部题卷可在「整卷」查看。`;
+  } else if (!originals.includes(requestedUnit)) {
+    $('syllabus-note').textContent += ' 打开来源 PDF 后，可用浏览器的「下载」保存到手机，再用微信分享。';
+  }
   try {
     const values = JSON.parse(sessionStorage.getItem(storageKey));
     [paper, from, to, season].forEach((control, index) => {
@@ -158,9 +278,9 @@ async function load() {
     if (+from.value > +to.value) {
       if (event.target === from) to.value = from.value; else from.value = to.value;
     }
-    render();
+    page=0;render();
   });
-  form.addEventListener('reset', () => { openedYears.clear(); requestAnimationFrame(render); });
+  form.addEventListener('reset', () => { openedYears.clear(); page=0; requestAnimationFrame(render); });
   render();
 }
 mountAccountLink().catch(console.error);

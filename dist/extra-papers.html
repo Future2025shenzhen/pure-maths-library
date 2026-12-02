@@ -9,13 +9,13 @@
 <link rel="stylesheet" href="account.css?v=5">
 <link rel="stylesheet" href="theme-minimal.css?v=12">
 <link rel="stylesheet" href="site-theme.css?v=2">
-<link rel="stylesheet" href="extra-papers.css?v=1">
-<script type="module" src="extra-papers.js?v=1"></script>
+<link rel="stylesheet" href="extra-papers.css?v=2">
+<script type="module" src="extra-papers.js?v=2"></script>
 </head>
 <body>
 <header class="topbar">
   <a class="brand" href="index.html">Pure Practice</a>
-  <nav aria-label="真题导航"><a class="nav-link" href="index.html">学科</a><a class="nav-link active" id="subject-tab" href="extra-papers.html" aria-current="page">真题</a></nav>
+  <nav aria-label="真题导航"><a class="nav-link" id="subject-tab" href="extra-papers.html">真题</a><a class="nav-link" id="saved-tab" href="extra-papers.html">真题收藏</a><a class="nav-link" id="archive-tab" href="extra-papers.html">整卷</a></nav>
   <a id="cloud-account-link" class="account-link" href="account.html">登录 / 注册</a>
 </header>
 <main class="exam-archive">
@@ -33,7 +33,7 @@
   </form>
   <p id="syllabus-note" class="archive-hint" hidden></p>
   <div class="archive-results">
-    <h2>题卷与评分标准</h2>
+    <h2 id="results-title">逐题练习</h2>
     <p id="paper-count" role="status">正在加载…</p>
   </div>
   <div id="papers"></div>

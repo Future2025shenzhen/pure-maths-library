@@ -25,11 +25,13 @@ function scopeControls(){
  $('#past-scope-help').textContent=allowCrossChapter?'包含所选章节即可，也可能需要其他未选章节的知识。':'可以综合所选章节，但不包含未选章节的必需考点。整道题的全部小问都须符合此范围。';
 }
 function options(){
+ const archiveLink=$('#math-full-nav');
+ if(archiveLink)archiveLink.href=`extra-papers.html?unit=${stage}&view=archive`;
  scopeControls();
  $('#past-all-nav').classList.toggle('active',record!=='saved');$('#past-saved-nav').classList.toggle('active',record==='saved');
  $('#past-chapter').innerHTML=chapters[stage].map(c=>`<div class="chapter-row"><button class="chapter-pick ${chapter.includes(c.id)?'selected':''}" data-past-chapter="${c.id}" aria-pressed="${chapter.length===1&&chapter[0]===c.id}"><span>${c.id} · ${esc(c.zh)}</span><small>${data.questions.filter(q=>q.stage===stage&&linkedChapters(q).includes(c.id)).length}</small></button><label class="chapter-add"><input type="checkbox" value="${c.id}" ${chapter.includes(c.id)?'checked':''} aria-label="多选第${c.id}章"></label></div>`).join('');
  const papers=archivePapers(archive,{stage,from:yearFrom,to:yearTo,month,query});
- const row=p=>`<div class="paper-row"><b>${esc(p.title)}</b><br><button class="text-button" data-doc="${p.pdf}" data-title="${esc(p.title)}">查看整卷试题 ↗</button> <button class="text-button" data-doc="${p.markScheme}" data-title="${esc(p.title)} · 官方评分标准">官方评分标准</button><small>${p.questionPracticeAvailable?'附逐题官方答案与得分点':'整卷原件及官方评分标准'}</small></div>`;
+ const row=p=>`<div class="paper-row"><b>${esc(p.title)}</b><br><button class="text-button" data-doc="${p.pdf}" data-title="${esc(p.title)}">查看整卷试题 ↗</button> <button class="text-button" data-doc="${p.markScheme}" data-title="${esc(p.title)} · 官方评分标准">官方评分标准</button> <a class="text-button" href="${p.pdf}" download>下载题卷 PDF</a> <a class="text-button" href="${p.markScheme}" download>下载评分标准 PDF</a><small>${p.questionPracticeAvailable?'附逐题官方答案与得分点':'整卷原件及官方评分标准'}</small></div>`;
  $('#paper-directory-title').textContent=`历年整卷档案 · ${stage} · 当前筛选${papers.length}套`;
  $('#paper-directory').innerHTML=papers.map(row).join('')||'<p>此筛选下没有整卷档案。</p>';
  $('#archive-count').textContent=`2019—2025年6月 · ${archive.papers.length}套整卷 · ${data.questions.length}道逐题练习`;

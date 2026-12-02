@@ -25,3 +25,10 @@
 @media(min-width:761px) and (max-width:1000px){.catalogue-only aside{grid-template-columns:260px minmax(0,1fr)}.catalogue-only .series-group{grid-template-columns:1fr}.workspace.catalogue-only{padding:15px}}
 
 @media(max-width:760px){.app-header #question-bank{display:block;font-size:11px;white-space:nowrap;margin-left:auto}.app-header{gap:10px}}
+
+.igcse-course-nav { display:flex; flex-wrap:wrap; gap:.3rem; align-items:center; }
+.igcse-course-nav a, #download-paper { padding:.32rem .55rem; border-radius:6px; text-decoration:none; }
+.igcse-course-nav [aria-current], #download-paper { background:var(--soft); color:var(--ink); }
+
+.paper-actions { flex-wrap:wrap; }
+.paper-actions a[download] { font-size:.75rem; text-decoration:underline; color:var(--ink); }

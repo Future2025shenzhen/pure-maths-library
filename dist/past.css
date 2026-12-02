@@ -34,3 +34,6 @@ button.nav-link{border:0;background:transparent;cursor:pointer}
 .past-page .past-year-range > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .past-page .past-year-range label { margin: 0; }
 .past-page .past-year-range select { min-width: 0; padding-inline: 5px; }
+
+.extra-math-units { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; }
+.extra-math-units a { padding: .3rem .8rem; border: 1px solid var(--line); border-radius: 7px; background: white; text-decoration: none; }

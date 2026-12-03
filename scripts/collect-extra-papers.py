@@ -9,11 +9,13 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 QUALIFIED = 'https://qualifiedquest.com/past-papers/igcse-o-level/'
+ADD_MATHS_SOURCE = 'https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/'
 TUITIONAL = 'https://tuitionaledu.com/past-papers/cambridge-igcse/'
 CAMBRIDGE = {
     'chemistry': ('0620', 'chemistry-0620'),
     'biology': ('0610', 'biology-0610'),
     'economics': ('0455', 'economics-0455'),
+    'addmaths': ('0606', 'mathematics-additional-0606'),
     'esl': ('0510', 'english-second-language-speaking-endorsement-0510'),
 }
 MATHS = {'P4': 'WMA14', 'S1': 'WST01', 'M1': 'WME01'}
@@ -35,7 +37,7 @@ def cambridge_papers(subject, code, texts):
     for text in texts:
         for url in re.findall(r'https://[^"\s<>]+?\.pdf', html.unescape(text)):
             parts = urlsplit(url)
-            if parts.hostname not in {'cdn.qualifiedquest.com', 'papers.xtremepape.rs'}:
+            if parts.hostname not in {'cdn.qualifiedquest.com', 'papers.xtremepape.rs', 'pastpapers.papacambridge.com'}:
                 continue
             match = re.fullmatch(code + r'_([msw])(\d\d)_(qp|ms|in)_([1-6][1-3])\.pdf', parts.path.split('/')[-1])
             if not match:
@@ -46,7 +48,7 @@ def cambridge_papers(subject, code, texts):
                 continue
             if subject == 'esl' and paper[0] not in ('12' if year < 2024 else '1'):
                 continue
-            if subject == 'economics' and paper[0] not in '12':
+            if subject in {'economics', 'addmaths'} and paper[0] not in '12':
                 continue
             entries.setdefault((year, month, paper), {}).setdefault(kind, url)
     return paired(entries)
@@ -108,15 +110,18 @@ def main():
     jobs = [CLOUD, BEYOND]
     for subject, (code, slug) in CAMBRIDGE.items():
         jobs.append(QUALIFIED + slug + '/')
-        if subject != 'esl':
+        if subject not in {'esl', 'addmaths'}:
             jobs.append(TUITIONAL + slug)
     with ThreadPoolExecutor() as pool:
         pages = dict(zip(jobs, pool.map(fetch, jobs)))
     catalog = maths_papers(pages[CLOUD], pages[BEYOND])
     for subject, (code, slug) in CAMBRIDGE.items():
         texts = [pages[QUALIFIED + slug + '/']]
-        if subject != 'esl':
+        if subject not in {'esl', 'addmaths'}:
             texts.append(pages[TUITIONAL + slug])
+        if subject == 'addmaths':
+            # QualifiedQuest's list has the June 2023 mark scheme but omits this question paper.
+            texts.append(' '.join(ADD_MATHS_SOURCE + f'0606_s23_{kind}_22.pdf' for kind in ('qp','ms')))
         catalog[subject] = cambridge_papers(subject, code, texts)
     assert all(catalog.values())
     output = Path(__file__).resolve().parents[1] / 'dist/data/extra-papers.json'

@@ -24,7 +24,7 @@ let errors=[];
 const fakeAccount={enabled:true,user:{nickname:'test'},ready:Promise.resolve(),getState:()=>({saved:[],done:[]}),addEventListener(){},activity:async()=>{}};
 class ContinuousPdfViewerStub{constructor(){this.current=1;}open(){}go(){}setZoom(){}resize(){}destroyDocument(){}}
 const filtersStorage=new Map();
-const context={createCropLoader:()=>({disconnect(){},observe(){}}),console:{error:e=>errors.push(e)},account:fakeAccount,mountAccountLink:async()=>{},archivePapers,inYearRange,validateArchive,shuffle,chapterMatches,Stopwatch,ContinuousPdfViewer:ContinuousPdfViewerStub,applyClassification,linkedChapters,applyPastScope,improveMath:x=>x,renderMath(){},notePlaceholder:()=>'',mountNotes(){},localStorage:{getItem:()=>null},sessionStorage:{getItem:key=>filtersStorage.get(key),setItem:(key,value)=>filtersStorage.set(key,value)},innerWidth:1000,URLSearchParams,location:{search:''},document:{body:{classList:{toggle(){}}},querySelector:s=>s.startsWith('#')?nodes.get(s.slice(1))||null:null,addEventListener(){}},window:{addEventListener(){}},setInterval,clearInterval,setTimeout,clearTimeout,fetch:async url=>({ok:true,json:async()=>JSON.parse(read(url.split('?')[0]))})};
+const context={createCropLoader:()=>({disconnect(){},observe(){}}),console:{error:e=>errors.push(e)},account:fakeAccount,mountAccountLink:async()=>{},archivePapers,inYearRange,validateArchive,shuffle,chapterMatches,Stopwatch,ContinuousPdfViewer:ContinuousPdfViewerStub,applyClassification,linkedChapters,applyPastScope,improveMath:x=>x,renderMath(){},notePlaceholder:()=>'',warmPdfControls(){},mountNotes(){},localStorage:{getItem:()=>null},sessionStorage:{getItem:key=>filtersStorage.get(key),setItem:(key,value)=>filtersStorage.set(key,value)},innerWidth:1000,URLSearchParams,location:{search:''},document:{body:{classList:{toggle(){}}},querySelector:s=>s.startsWith('#')?nodes.get(s.slice(1))||null:null,addEventListener(){}},window:{addEventListener(){}},setInterval,clearInterval,setTimeout,clearTimeout,fetch:async url=>({ok:true,json:async()=>JSON.parse(read(url.split('?')[0]))})};
 vm.createContext(context);let src=read('past.js').replace(/^import .*;\n/gm,'').replaceAll('import.meta.url',JSON.stringify(new URL('../dist/past.js',import.meta.url).href));src=src.replace(/init\(\);\s*$/,'globalThis.initialized=init();');vm.runInContext(src,context);await context.initialized;
 assert.deepEqual(errors,[]);assert.equal(typeof nodes.get('reader-close').listeners.click,'function');assert.equal(typeof nodes.get('reader-full').listeners.click,'function');assert.equal(typeof nodes.get('timer-start').listeners.click,'function');assert(nodes.get('past-results').innerHTML.includes('question-card'));
 assert(nodes.get('paper-directory').innerHTML.includes('2019'));assert(nodes.get('paper-directory').innerHTML.includes('2025'));assert(!nodes.get('paper-directory').innerHTML.includes('2026'));assert(!html.includes('reserve-directory'));
@@ -115,7 +115,7 @@ restored.alert=message=>{throw Error(message);};
 await nodes.get('past-stage').listeners.change({target:{value:'P4'}});
 assert.equal(vm.runInContext('stage', restored),'P4');
 assert.equal(vm.runInContext('pool().length', restored),2);
-assert.match(nodes.get('past-results').innerHTML,/fixture\.webp\?v=trim4/);
+assert.match(nodes.get('past-results').innerHTML,/fixture\.webp\?v=trim5/);
 assert.match(nodes.get('past-chapter').innerHTML,/部分分式/);
 await nodes.get('past-chapter').listeners.click({target:{closest:()=>({dataset:{pastChapter:'2'}})}});
 assert.equal(vm.runInContext('pool().length', restored),1);

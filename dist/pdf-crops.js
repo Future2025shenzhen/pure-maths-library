@@ -1,9 +1,10 @@
+import {loadPdfJs, openPdfDocument} from './continuous-pdf.js?v=4';
+
 // Keep PDF work close to the viewport and reuse previews across list renders.
 export function createCropLoader(scale) {
   const documents = new Map();
   const previews = new Map();
   const pending = new Set();
-  let pdfModule;
 
   function copy(target, source) {
     target.width = source.width;
@@ -22,15 +23,12 @@ export function createCropLoader(scale) {
       return;
     }
     const {pdf: url, page: number, crop: [x, y, width, height]} = JSON.parse(decodeURIComponent(key));
-    const pdfjs = await (pdfModule ??= import('./assets/pdfjs/pdf.mjs').then(module => {
-      module.GlobalWorkerOptions.workerSrc = new URL('./assets/pdfjs/pdf.worker.mjs', import.meta.url).href;
-      return module;
-    }));
+    const pdfjs = await loadPdfJs();
     if (!canvas.isConnected) return;
 
     let entry = documents.get(url);
     if (!entry) {
-      const task = pdfjs.getDocument({url, isEvalSupported: false});
+      const task = openPdfDocument(pdfjs, url);
       entry = {task, users: 0};
     }
     documents.delete(url);

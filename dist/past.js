@@ -1,4 +1,4 @@
-import {createCropLoader} from './pdf-crops.js?v=1';
+import {createCropLoader} from './pdf-crops.js?v=2';
 import {applyPastScope} from './past-scope.js?v=1';
 import {shuffle,chapterMatches} from './core.js?v=15';
 import {Stopwatch} from './stopwatch.js?v=9';
@@ -7,7 +7,7 @@ import {improveMath,renderMath} from './math-format.js?v=9';
 import {archivePapers,inYearRange,validateArchive} from './paper-archive.js?v=16';
 import {account,mountAccountLink} from './account-client.js';
 import {notePlaceholder,mountNotes} from './question-notes.js?v=9';
-import {ContinuousPdfViewer,openPdfDocument} from './continuous-pdf.js?v=3';
+import {ContinuousPdfViewer,loadPdfJs,openPdfDocument,warmPdfControls} from './continuous-pdf.js?v=4';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const math=renderMath;
 let layout={},data,archive,chapters,stage='P1',yearFrom='',yearTo='',month='',chapter=[],record='all',query='',page=1,randomIds=null;
@@ -74,7 +74,7 @@ function mountPdfCrops(root){
 }
 function scopeSummary(q){return `<p class="past-required-scope"><b>${q.extra&&!q.scopeComplete?'已识别的章节：':'所需章节：'}</b>${chapters[q.stage].filter(c=>q.requiredChapters.includes(c.id)).map(c=>`第${c.id}章 ${esc(c.zh)}`).join('、')}</p>`;}
 function extraImages(files,title){
- return files.map(([name,width,height,page])=>`<figure><a class="past-image-link" href="assets/extra-practice/${name}?v=trim4" target="_blank" rel="noopener"><img src="assets/extra-practice/${name}?v=trim4" width="${width}" height="${height}" loading="lazy" decoding="async" alt="${esc(title)} · 原卷第 ${page} 页"></a></figure>`).join('');
+ return files.map(([name,width,height,page])=>`<figure><a class="past-image-link" href="assets/extra-practice/${name}?v=trim5" target="_blank" rel="noopener"><img src="assets/extra-practice/${name}?v=trim5" width="${width}" height="${height}" loading="lazy" decoding="async" alt="${esc(title)} · 原卷第 ${page} 页"></a></figure>`).join('');
 }
 function extraCard(q,p){
  const saved=isSaved(q),done=isDone(q),expanded=opened.has(q.id);
@@ -98,10 +98,10 @@ function drawTimer(){const el=$('#timer-value');if(!el)return;el.value=watch.for
 function persistTimer(){if(!timerKey)return;try{sessionStorage.setItem('pure-paper-timer:'+timerKey,JSON.stringify({milliseconds:watch.milliseconds}));}catch{}}
 function pauseTimer(){watch.pause();clearInterval(timerTick);timerTick=null;persistTimer();drawTimer();}
 function chooseTimer(url){const paper=archive.papers.find(p=>p.pdf===url||p.markScheme===url),external=data.externalPapers.find(p=>p.url===url||p.markScheme===url),key=paper?.id||(external?`external-${external.stage}-${external.year}-${external.month}`:url);if(key===timerKey){drawTimer();return;}pauseTimer();timerKey=key;let ms=0;try{ms=JSON.parse(sessionStorage.getItem('pure-paper-timer:'+key))?.milliseconds||0;}catch{}watch.restore(ms);drawTimer();}
-let doc=null,pdfjs=null,scale=1,token=0;
+let pdfjs=null,loadingTask=null,scale=1,token=0;
 const viewer=new ContinuousPdfViewer({container:$('#reader-scroll'),pagesRoot:$('#reader-pages'),pageLabel:$('#reader-page'),error:error=>{console.error(error);$('#reader-message').textContent='部分页面暂时无法显示，可打开原文件阅读。';}});
-async function openDoc(url,title,start=1){account.activity('book','past').catch(()=>{});const n=++token;chooseTimer(url);if(!$('#past-reader').open)$('#past-reader').showModal();$('#reader-title').textContent=title;$('#reader-download').href=url;$('#reader-source').href=url+'#page='+start;$('#reader-message').textContent='正在读取原文件…';viewer.destroyDocument();doc?.destroy().catch(()=>{});doc=null;scale=1;$('#reader-zoom').textContent='适合宽度';$('#reader-page').textContent='—';
- try{pdfjs??=await import('./assets/pdfjs/pdf.mjs');pdfjs.GlobalWorkerOptions.workerSrc=new URL('./assets/pdfjs/pdf.worker.mjs',import.meta.url).href;const next=await openPdfDocument(pdfjs,url).promise;if(n!==token){next.destroy();return;}doc?.destroy();doc=next;$('#reader-message').textContent='';await viewer.open(doc,{page:start,zoom:scale});}catch(e){if(n!==token)return;$('#reader-message').textContent='内嵌阅读暂未载入，可点击“原文件”用浏览器打开。';console.error(e);}}
+async function openDoc(url,title,start=1){account.activity('book','past').catch(()=>{});const n=++token;chooseTimer(url);if(!$('#past-reader').open)$('#past-reader').showModal();$('#reader-title').textContent=title;$('#reader-download').href=url;$('#reader-source').href=url+'#page='+start;$('#reader-message').textContent='正在读取原文件…';viewer.destroyDocument();loadingTask?.destroy().catch(()=>{});loadingTask=null;scale=1;$('#reader-zoom').textContent='适合宽度';$('#reader-page').textContent='—';
+ try{pdfjs??=await loadPdfJs();if(n!==token)return;loadingTask=openPdfDocument(pdfjs,url);const next=await loadingTask.promise;if(n!==token){next.destroy();return;}$('#reader-message').textContent='';await viewer.open(next,{page:start,zoom:scale});}catch(e){if(n!==token)return;$('#reader-message').textContent='内嵌阅读暂未载入，可点击“原文件”用浏览器打开。';console.error(e);}}
 async function loadBank(){
  const read=async(path,optional=false)=>{
   const response=await fetch(path);
@@ -129,8 +129,8 @@ async function loadBank(){
 async function loadExtraUnit(unit){
  if(!Object.hasOwn(extraUnits,unit)||loadedUnits.has(unit))return;
  const read=async url=>{const response=await fetch(url);if(!response.ok)throw Error('无法载入 '+unit);return response.json();};
- extraCatalog??=Promise.all([read('data/extra-papers.json?v=1'),read('data/extra-topics.json?v=2'),read('data/extra-downloads.json?v=1').catch(()=>({}))]).catch(error=>{extraCatalog=null;throw error;});
- const [[catalog,topics,downloads],bank]=await Promise.all([extraCatalog,read(`data/extra-practice-${unit}.json?v=5`)]);
+ extraCatalog??=Promise.all([read('data/extra-papers.json?v=2'),read('data/extra-topics.json?v=3'),read('data/extra-downloads.json?v=2').catch(()=>({}))]).catch(error=>{extraCatalog=null;throw error;});
+ const [[catalog,topics,downloads],bank]=await Promise.all([extraCatalog,read(`data/extra-practice-${unit}.json?v=6`)]);
  if(loadedUnits.has(unit))return;
  chapters[unit]=topics[unit].map(([zh,title],i)=>({id:i+1,zh,title}));
  extraChapterMigration=topics.legacy;
@@ -234,5 +234,6 @@ async function init(){try{
  state[key]=state[key].includes(id)?state[key].filter(x=>x!==id):[...state[key],id];await save();render();}catch(error){alert(error.message);}finally{recordBusy=false;}}if(b.dataset.turn){page+=+b.dataset.turn;render();$('#past-results').scrollIntoView({block:'start'});}if(b.dataset.doc)openDoc(b.dataset.doc,b.dataset.title,+b.dataset.page||1);});
  if(account.enabled){account.addEventListener('records',()=>{state=account.getState('past');render();});account.activity('visit','past').catch(()=>{});}
  $('#timer-start').addEventListener('click',()=>{watch.start();clearInterval(timerTick);timerTick=setInterval(()=>{drawTimer();persistTimer();},250);drawTimer();});$('#timer-pause').addEventListener('click',pauseTimer);$('#timer-reset').addEventListener('click',()=>{pauseTimer();watch.reset();persistTimer();drawTimer();});window.addEventListener('pagehide',pauseTimer);
- $('#reader-close').addEventListener('click',()=>$('#past-reader').close());$('#reader-prev').addEventListener('click',()=>viewer.go(viewer.current-1));$('#reader-next').addEventListener('click',()=>viewer.go(viewer.current+1));$('#reader-plus').addEventListener('click',()=>{scale=Math.min(2.5,scale+.2);viewer.setZoom(scale);$('#reader-zoom').textContent=Math.round(scale*100)+'%';});$('#reader-minus').addEventListener('click',()=>{scale=Math.max(.6,scale-.2);viewer.setZoom(scale);$('#reader-zoom').textContent=scale===1?'适合宽度':Math.round(scale*100)+'%';});$('#reader-full').addEventListener('click',async()=>{const el=$('#past-reader'),on=el.classList.toggle('expanded');$('#reader-full').textContent=on?'退出全屏':'全屏阅读';try{if(on&&document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else if(!on&&document.fullscreenElement)await document.exitFullscreen();}catch{}viewer.resize();});$('#past-reader').addEventListener('close',()=>{pauseTimer();token++;viewer.destroyDocument();doc?.destroy().catch(()=>{});doc=null;$('#past-reader').classList.remove('expanded');$('#reader-full').textContent='全屏阅读';if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});});let resize;window.addEventListener('resize',()=>{clearTimeout(resize);resize=setTimeout(()=>{if($('#past-reader').open)viewer.resize();},150);});}catch(e){console.error(e);$('#past-results').textContent=account.error?.message||'题库未能载入，请刷新页面重试。';}}
+ warmPdfControls(document);
+ $('#reader-close').addEventListener('click',()=>$('#past-reader').close());$('#reader-prev').addEventListener('click',()=>viewer.go(viewer.current-1));$('#reader-next').addEventListener('click',()=>viewer.go(viewer.current+1));$('#reader-plus').addEventListener('click',()=>{scale=Math.min(2.5,scale+.2);viewer.setZoom(scale);$('#reader-zoom').textContent=Math.round(scale*100)+'%';});$('#reader-minus').addEventListener('click',()=>{scale=Math.max(.6,scale-.2);viewer.setZoom(scale);$('#reader-zoom').textContent=scale===1?'适合宽度':Math.round(scale*100)+'%';});$('#reader-full').addEventListener('click',async()=>{const el=$('#past-reader'),on=el.classList.toggle('expanded');$('#reader-full').textContent=on?'退出全屏':'全屏阅读';try{if(on&&document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else if(!on&&document.fullscreenElement)await document.exitFullscreen();}catch{}viewer.resize();});$('#past-reader').addEventListener('close',()=>{pauseTimer();token++;viewer.destroyDocument();loadingTask?.destroy().catch(()=>{});loadingTask=null;$('#past-reader').classList.remove('expanded');$('#reader-full').textContent='全屏阅读';if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});});let resize;window.addEventListener('resize',()=>{clearTimeout(resize);resize=setTimeout(()=>{if($('#past-reader').open)viewer.resize();},150);});}catch(e){console.error(e);$('#past-results').textContent=account.error?.message||'题库未能载入，请刷新页面重试。';}}
 init();

@@ -12,27 +12,33 @@ import tempfile
 
 import fitz
 from PIL import Image
-from question_crops import compact_question, compact_legacy, page_geometry
+from question_crops import compact_question, compact_legacy, page_geometry, pearson_content_box
 from extra_scope import answer_key, migrate_physics, question_scope
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / 'dist'
 KEYS = ('P4', 'S1', 'M1')
+LOCAL_PDF_SUBJECTS = (*KEYS, 'addmaths')
+
+
+def multiple_choice_paper(key, row):
+    return key not in (*KEYS, 'esl', 'addmaths') and int(row['paper'][0]) <= (1 if key == 'economics' else 2)
 
 
 def positions(document, key, row, scheme=False, skip=None, seed=None):
     result = {}
     math = key in KEYS
     esl = key == 'esl'
-    mcq = not math and not esl and int(row['paper'][0]) <= (1 if key == 'economics' else 2)
+    mcq = multiple_choice_paper(key, row)
     for index, page in enumerate(document):
         if index == 0:
             continue
         words = sorted(
             [(*tuple(fitz.Rect(w[:4]) * page.rotation_matrix), *w[4:]) for w in page.get_text('words')],
             key=lambda w: (round(w[1], 1), w[0]))
-        headers = [w for w in words if w[4].lower() == 'question' and w[0] < 120 and w[1] < 160]
-        for i, (x, y, _, bottom, token, *_rest) in enumerate(words):
+        headers = [w for w in words if w[4].lower() == 'question' and w[0] < 120
+                   and (key == 'addmaths' or w[1] < 160)]
+        for i, (x, y, right, bottom, token, *_rest) in enumerate(words):
             if not 38 < y < page.rect.height - 37:
                 continue
             if seed and index==seed[1] and len(result)+1==seed[0]:
@@ -55,12 +61,17 @@ def positions(document, key, row, scheme=False, skip=None, seed=None):
                 continue
             if scheme:
                 eligible = [h for h in headers if h[3] < y and h[0] - 15 < x < h[2] + 25]
+                if key == 'addmaths':
+                    eligible = [h for h in eligible if abs((x + right - h[0] - h[2]) / 2) < 17]
                 if not eligible:
                     continue
-                if not math and not mcq and not esl and '(' not in token and number > 1:
+                if key != 'addmaths' and not math and not mcq and not esl and '(' not in token and number > 1:
                     continue
             elif math:
                 if x > 90 or not token.endswith('.'):
+                    continue
+            elif key == 'addmaths':
+                if not 47 < x < 55 or not token.isdecimal():
                     continue
             elif not 40 < x < 72:
                 continue
@@ -86,18 +97,24 @@ def question_ranges(document, starts, key, scheme=False):
             if page_number != start:
                 content = page.get_text('text', clip=cut * page.derotation_matrix)
                 if re.search(r'BLANK PAGE|Copyright Acknowledgements', content, re.I):
-                    if len(re.sub(r'BLANK PAGE|Copyright Acknowledgements', '', content, flags=re.I).strip()) < 20 or 'Copyright Acknowledgements' in content:
+                    if key == 'addmaths' or len(re.sub(r'BLANK PAGE|Copyright Acknowledgements', '', content, flags=re.I).strip()) < 20 or 'Copyright Acknowledgements' in content:
                         continue
                 if not content.strip() and not page.get_image_info() and not page.get_drawings():
                     continue
             if scheme:
+                if key == 'addmaths' and page_number != start:
+                    for word in page.get_text('words'):
+                        if word[4] == 'Question' and word[0] < 100 and word[1] < 100:
+                            cut.y0 = max(cut.y0, word[3] + 2)
+                    if cut.height <= 8:
+                        continue
                 rectangles.append([page_number + 1, list(cut)])
                 continue
-            if key in KEYS:
-                cut = fitz.Rect(max(cut.x0, 36), cut.y0, min(cut.x1, rect.width - 36), min(cut.y1, 792))
             if page_number not in geometry:
                 geometry[page_number] = page_geometry(page)
-            compact = compact_question(page, cut, geometry=geometry[page_number])
+            if key in KEYS:
+                cut = pearson_content_box(page, cut, geometry[page_number])
+            compact = compact_question(page, cut, geometry=geometry[page_number], pearson=key in KEYS)
             if not compact and page_number == start:
                 compact = [cut]
             rectangles.extend([page_number + 1, list(part)] for part in compact)
@@ -149,7 +166,7 @@ def build(item, cache, dest, fetch):
         with fitz.open(paths[0]) as qp, fitz.open(paths[1]) as ms:
             qstarts=positions(qp,key,row)
             astarts=positions(ms,key,row,True)
-            is_mcq=key not in (*KEYS,'esl') and int(row['paper'][0]) <= (1 if key=='economics' else 2)
+            is_mcq=multiple_choice_paper(key,row)
             omitted = set()
             if stem in {'economics-2021-10-11','economics-2021-10-12','economics-2021-10-13'}:
                 omitted.add(22)
@@ -169,8 +186,16 @@ def build(item, cache, dest, fetch):
                 minimum = 5 if key in KEYS or key=='economics' else (1 if row['paper'][0] in '56' else 4)
                 if len(qstarts)<minimum:
                     raise ValueError('question numbering not verified')
+            if key == 'addmaths':
+                # Some schemes put a standalone calculation in the question
+                # column after the final answer. Use the numbered paper as anchor.
+                astarts = {number: start for number, start in astarts.items() if number in qstarts}
+                if len(qstarts) < 8 or qstarts.keys() != astarts.keys():
+                    raise ValueError(f'question and mark-scheme numbering differ: {list(qstarts)} / {list(astarts)}')
             qrects=question_ranges(qp,qstarts,key)
             arects=question_ranges(ms,astarts,key,True)
+            if key == 'addmaths' and (qrects.keys() != arects.keys() or not all(qrects.values()) or not all(arects.values())):
+                raise ValueError('question or answer crop is missing')
             choice_answers=answer_key(ms) if is_mcq else {}
             out=[]
             for number,rects in qrects.items():
@@ -179,7 +204,9 @@ def build(item, cache, dest, fetch):
                 answer=arects.get(number,[]) if number+1 in astarts or astarts.keys()==qstarts.keys() else []
                 qtext='\n'.join(qp[p-1].get_text('text',clip=fitz.Rect(rect)*qp[p-1].derotation_matrix,sort=is_mcq) for p,rect in rects)
                 topics, complete = question_scope(key, qtext, number=number, year=row['year'], mcq=is_mcq,
-                                                  answer=choice_answers.get(number), paper=stem)
+                                                  answer=choice_answers.get(number), paper=stem,
+                                                  scheme_text='\n'.join(ms[p-1].get_text('text', clip=fitz.Rect(c)*ms[p-1].derotation_matrix)
+                                                                         for p,c in answer) if key == 'addmaths' else '')
                 record={'n':number,'topics':topics,'scopeComplete':complete,'qPage':rects[0][0],'aPage':answer[0][0] if answer else 1}
                 if dest:
                     record.update(q=render(qp,rects,dest,f'{stem}-q{number}'),a=render(ms,answer,dest,f'{stem}-a{number}'))
@@ -197,11 +224,16 @@ def main():
     parser.add_argument('--offline',action='store_true')
     parser.add_argument('--audit-only',action='store_true')
     parser.add_argument('--output',type=Path,default=DIST)
+    parser.add_argument('--subject', action='append', help='Build only these subjects in a scratch output directory')
     args=parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         cache=args.cache or Path(tmp)
         cache.mkdir(parents=True,exist_ok=True)
         catalog=json.loads((DIST/'data/extra-papers.json').read_text())
+        if args.subject:
+            if not args.audit_only and args.output.resolve() == DIST.resolve():
+                parser.error('--subject needs --audit-only or a separate --output directory')
+            catalog={key:catalog[key] for key in args.subject}
         assets=None
         if not args.audit_only:
             assets=args.output/'assets/extra-practice'
@@ -225,7 +257,7 @@ def main():
             pdf_assets.mkdir(parents=True, exist_ok=True)
             downloads = {}
             for key, row in jobs:
-                if key not in KEYS:
+                if key not in LOCAL_PDF_SUBJECTS:
                     continue
                 stem = f"{key}-{row['year']}-{row['month']}-{row['paper'] or 'base'}"
                 for kind, field in [('qp', 'downloadQp'), ('ms', 'downloadMs')]:
@@ -247,7 +279,7 @@ def main():
         for key,papers in grouped.items():
             print(key,len(papers),'of',len(catalog[key]),'papers;',sum(map(len,papers.values())),'questions;',sum(bool(q.get('a')) for rows in papers.values() for q in rows),'answer crops;',sum(bool(q['topics']) for rows in papers.values() for q in rows),'chapter matches;',sum(q['scopeComplete'] for rows in papers.values() for q in rows),'complete scopes',flush=True)
             if assets:
-                if len(papers) < len(catalog[key]) * .95:
+                if len(papers) < len(catalog[key]) * (1 if key == 'addmaths' else .95):
                     raise SystemExit(f'Unexpected extraction shortfall for {key}; previous site remains live')
                 (args.output/f'data/extra-practice-{key}.json').write_text(json.dumps(papers,separators=(',',':'))+'\n')
 

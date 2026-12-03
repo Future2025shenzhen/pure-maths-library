@@ -548,7 +548,8 @@
     "biology": "https://www.cambridge.org/9781108936767",
     "chemistry": "https://www.cambridge.org/9781108951609",
     "economics": "https://www.cambridge.org/9781009814577",
-    "esl": "https://www.cambridgeinternational.org/Images/721337-2027-2029-syllabus.pdf"
+    "esl": "https://www.cambridgeinternational.org/Images/721337-2027-2029-syllabus.pdf",
+    "addmaths": "https://www.cambridge.org/9781009293679"
   },
   "legacy": {
     "P4": [
@@ -774,6 +775,94 @@
       [
         6
       ]
+    ],
+    "addmaths": []
+  },
+  "addmaths": [
+    [
+      "函数",
+      "Functions",
+      "\\bdomain\\b|\\brange of (?:f|g|h|the function)\\b|one.to.one|many.to.one|inverse function|composite function|\\bmodulus function|f\\s*[−–-]\\s*1\\s*\\(|(?:fg|gf)\\s*\\("
+    ],
+    [
+      "联立方程与二次式",
+      "Simultaneous equations and quadratics",
+      "simultaneous|complete the square|completing the square|\\bdiscriminant\\b|distinct real roots|equal roots|no real roots|real and distinct|quadratic inequality|roots of the quadratic|vertex of the curve|turning point of the parabola"
+    ],
+    [
+      "因式与多项式",
+      "Factors and polynomials",
+      "factor theorem|remainder theorem|\\bpolynomial\\b|\\bfactori[sz]e completely\\b|\\bremainder\\b|is a factor of|quotient when|divided by"
+    ],
+    [
+      "方程、不等式与图像",
+      "Equations, inequalities and graphs",
+      "modulus inequality|modulus equation|cubic inequalit|sketch.{0,40}cubic|solve.{0,75}\\bmodulus\\b"
+    ],
+    [
+      "对数函数与指数函数",
+      "Logarithmic and exponential functions",
+      "\\blog(?:arithm\\w*|\\s*\\d|\\b)|\\bln\\b|exponential|change of base|\\be\\s*\\^"
+    ],
+    [
+      "直线图像",
+      "Straight-line graphs",
+      "straight.line graph|\\bmidpoint\\b|gradient of the (?:straight )?line|equation of (?:the|a) (?:straight )?line|straight line passing|perpendicular bisector|linear form|plott?ed against"
+    ],
+    [
+      "圆的坐标几何",
+      "Coordinate geometry of the circle",
+      "equation of (?:the|a) circle|coordinates of the centre|centre and radius|circle with centre|tangent to the circle|diameter of the circle"
+    ],
+    [
+      "弧度与圆的度量",
+      "Circular measure",
+      "\\bradians?\\b|length of (?:the|an) arc|arc length|area of (?:the|a) sector|\\bsector\\b|\\bsemicircle\\b|area of the segment"
+    ],
+    [
+      "三角函数",
+      "Trigonometry",
+      "trigonomet|\\bsin\\b|\\bcos\\b|\\btan\\b|\\bsec\\b|\\bcosec\\b|\\bcot\\b|cosine rule|sine rule"
+    ],
+    [
+      "排列与组合",
+      "Permutations and combinations",
+      "permutations?|combinations?|\\bfactorial\\b|number of (?:different )?ways|can be arranged|number of arrangements|how many different.{0,32}(?:numbers|codes|teams|ways)"
+    ],
+    [
+      "级数",
+      "Series",
+      "binomial|\\bexpand\\b|\\bcoefficient of\\b.{0,35}(?:term|expansion)|arithmetic progression|geometric progression|common difference|common ratio|sum to infinity|geometric series|arithmetic series|first .{1,12} terms"
+    ],
+    [
+      "微积分：微分 1",
+      "Calculus – Differentiation 1",
+      "differentiate|gradient function|\\bderivative\\b|stationary point|second derivati|normal to (?:the|C)\\b|tangent to (?:the curve|C)\\b|\\bdy\\b.{0,12}\\bdx\\b|rate of change|small increment"
+    ],
+    [
+      "向量",
+      "Vectors",
+      "\\bvectors?\\b|parallel vectors|position vector|unit vector|\\bmagnitude of\\b.{0,18}\\b(?:AB|OA)\\b"
+    ],
+    [
+      "微积分：微分 2",
+      "Calculus – Differentiation 2",
+      "differentiate.{0,45}(?:\\bln\\b|\\blog\\b|\\bsin\\b|\\bcos\\b|exponential)|derivative of (?:an exponential|a logarithmic|a trigonometric)"
+    ],
+    [
+      "微积分：积分",
+      "Calculus – Integration",
+      "integrat|∫|area (?:of the )?(?:shaded )?region|area enclosed|area bounded|exact area|\\bdx\\b"
+    ],
+    [
+      "运动学",
+      "Kinematics",
+      "\\bkinematics\\b|\\bvelocity\\b|\\bacceleration\\b|\\bdisplacement\\b|\\bcomes to rest\\b|metres per second|\\bparticle\\b.{0,55}\\bstraight line\\b"
+    ],
+    [
+      "集合语言与记号（旧考纲）",
+      "Set language and notation (legacy)",
+      "venn diagram|\\bunion of\\b|\\bintersection of the sets\\b|\\bcomplement of\\b|universal set|\\bsubset\\b|\\bset notation\\b"
     ]
-  }
+  ]
 }

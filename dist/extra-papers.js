@@ -12,6 +12,7 @@ const math = {
 };
 const syllabus = 'https://www.cambridgeinternational.org/Images/';
 const subjects = {
+  addmaths: ['附加数学', '0606', '662470-2025-2027-syllabus.pdf', '2025 年起 Paper 1 不允许使用计算器，Paper 2 可使用计算器。早年试卷请参照当年原卷说明。'],
   chemistry: ['化学', '0620', '697205-2026-2028-syllabus.pdf', '按学校报考的 Core 或 Extended 选卷，并以 2027 大纲核对内容。'],
   biology: ['生物', '0610', '697203-2026-2028-syllabus.pdf', '按学校报考的 Core 或 Extended 选卷，并以 2027 大纲核对内容。'],
   economics: ['经济', '0455', '718148-2027-2029-syllabus.pdf', '2027 年起两卷的时长和分值有变化。历年题适合练题，整卷计时请参照 2027 大纲。'],
@@ -31,7 +32,7 @@ const archive = mode === 'archive';
 let practice = {}, saved = new Set(), done = new Set(), selections = new Set(), chapterTitles = [];
 let record = mode === 'saved' ? 'saved' : 'all', query = '';
 const batchSize = 8;
-let order = new Map(), sentinel;
+let orderedQuestions = [], sentinel;
 const scopeControls = Array.from(form.querySelectorAll('[name="extra-scope"]'));
 const scopeMode = () => scopeControls.find(control => control.checked).value;
 function setScope(value) {
@@ -108,8 +109,20 @@ function updateScopeHelp() {
 }
 
 function shufflePractice() {
-  const ids = Object.entries(practice).flatMap(([stem, questions]) => questions.map(row => `${stem}-${row.n}`));
-  order = new Map(shuffle(ids).map((id, index) => [id, index]));
+  orderedQuestions = shuffle(orderedQuestions);
+}
+
+function indexPractice(key) {
+  orderedQuestions = entries.flatMap(entry => {
+    const stem = paperKey(key, entry);
+    return (practice[stem] || []).map(content => ({
+      entry, content, id: `${stem}-${content.n}`,
+      search: [entry.year, labels[entry.month], 'Paper ' + entry.paper, 'Question ' + content.n,
+        'Exercise ' + content.n, 'Q' + content.n, '第' + content.n + '题',
+        ...(content.topics || []).flatMap(id => [chapterTitles[id]?.zh, chapterTitles[id]?.title])].join(' ').toLowerCase()
+    }));
+  });
+  shufflePractice();
 }
 
 function switchRecord(value) {
@@ -139,6 +152,7 @@ function addLink(target, href, label, external = false) {
 }
 
 function paperLabel(value, subject, year) {
+  if (subject === 'addmaths') return year >= 2025 ? (value === '1' ? '非计算器卷' : '计算器卷') : '旧考季卷';
   if (subject === 'economics') return value === '1' ? '选择题' : '结构题';
   if (subject === 'esl') return year < 2024 ? (value === '1' ? '旧版读写 · Core' : '旧版读写 · Extended') : '新版读写';
   return science[Number(value) - 1];
@@ -181,7 +195,8 @@ function configure(subject, unit, records) {
     const groups = [...new Set(records.map(entry => subject === 'esl' && entry.year < 2024 ? 'old' + entry.paper[0] : entry.paper[0]))].sort();
     groups.forEach(group => {
       const component = group.at(-1);
-      paper.add(new Option(`Paper ${component} · ${paperLabel(component, subject, group.startsWith('old') ? 2023 : 2025)}`, group));
+      const description = subject === 'addmaths' ? '' : ' · ' + paperLabel(component, subject, group.startsWith('old') ? 2023 : 2025);
+      paper.add(new Option(`Paper ${component}${description}`, group));
     });
   }
   for (let year = 2019; year <= 2025; year++) {
@@ -201,9 +216,9 @@ function paperKey(key, entry) {
 function addCrops(container, files, label) {
   files.forEach(([name, width, height, sourcePage]) => {
     const preview=document.createElement('a');
-    preview.href='assets/extra-practice/'+name+'?v=trim4';preview.target='_blank';preview.rel='noopener';preview.className='exam-image-link';
+    preview.href='assets/extra-practice/'+name+'?v=trim5';preview.target='_blank';preview.rel='noopener';preview.className='exam-image-link';
     const img = document.createElement('img');
-    img.src = 'assets/extra-practice/' + name + '?v=trim4';
+    img.src = 'assets/extra-practice/' + name + '?v=trim5';
     img.width = width;
     img.height = height;
     img.loading = 'lazy';
@@ -275,26 +290,22 @@ function questionCard({entry, content, id}, key) {
     crops.className = 'official-scheme-images';
     addCrops(crops, content.a, '官方评分标准');
     answer.append(crops);
-    addLink(answer, entry.ms + '#page=' + content.aPage, '查看完整评分标准', true);
+    addLink(answer, (entry.downloadMs || entry.ms) + '#page=' + content.aPage, '查看完整评分标准', true);
   };
   footer.append(toggle);
-  addLink(footer, entry.qp + '#page=' + content.qPage, '查看完整版题目', true).className = 'text-button';
+  addLink(footer, (entry.downloadQp || entry.qp) + '#page=' + content.qPage, '查看完整版题目', true).className = 'text-button';
   card.append(head, images, footer, answer);
   return card;
 }
 
 function showQuestions(filtered, key) {
   const term = query.trim().toLowerCase(), scope = scopeMode(), selected = [...selections];
-  const rows = filtered.flatMap(entry => {
-    const stem = paperKey(key, entry);
-    return (practice[stem] || []).map(content => ({entry, content, id: `${stem}-${content.n}`}));
-  }).filter(({entry, content, id}) => {
-    if (!matchesChapters(content, scope, selected)) return false;
+  const eligiblePapers = new Set(filtered);
+  const rows = orderedQuestions.filter(({entry, content, id, search}) => {
+    if (!eligiblePapers.has(entry) || !matchesChapters(content, scope, selected)) return false;
     if (record === 'saved' && !saved.has(id) || record === 'done' && !done.has(id) || record === 'undone' && done.has(id)) return false;
-    return !term || [entry.year, labels[entry.month], 'Paper ' + entry.paper, 'Question ' + content.n,
-      'Exercise ' + content.n, 'Q' + content.n, '第' + content.n + '题',
-      ...(content.topics || []).flatMap(id => [chapterTitles[id]?.zh, chapterTitles[id]?.title])].join(' ').toLowerCase().includes(term);
-  }).sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+    return !term || search.includes(term);
+  });
   $('paper-count').textContent = `${rows.length} 道题`;
   sentinel?.disconnect();
   items.replaceChildren();
@@ -404,34 +415,39 @@ async function load() {
     location.replace(`past.html?stage=${requestedUnit}${mode==='saved'?'&record=saved':''}`);
     return;
   }
-  const response = await fetch(originals.includes(requestedUnit) ? 'data/paper-archive.json?v=18' : 'data/extra-papers.json?v=1');
+  const key = requestedUnit || subject;
+  const builtInArchive = originals.includes(requestedUnit);
+  const json = async path => {
+    const response = await fetch(path);
+    if (!response.ok) throw Error('真题资料暂时无法加载，请刷新重试。');
+    return response.json();
+  };
+  const archiveUrl = builtInArchive ? 'data/paper-archive.json?v=18' : 'data/extra-papers.json?v=2';
+  const localFiles = (archive && !builtInArchive || subject === 'addmaths')
+    ? json('data/extra-downloads.json?v=2').catch(() => ({})) : {};
+  const [response, files, taxonomy, practiceData] = await Promise.all([
+    fetch(archiveUrl), localFiles,
+    archive ? null : json('data/extra-topics.json?v=3'),
+    archive ? null : json(`data/extra-practice-${key}.json?v=6`)
+  ]);
   if (!response.ok) throw Error('真题档案暂时无法加载，请刷新重试。');
   const catalog = await response.json();
   entries = originals.includes(requestedUnit) ? catalog.papers.filter(row=>row.stage===requestedUnit)
     .map(row=>({...row,paper:row.variant,qp:row.pdf,ms:row.markScheme})) : catalog[requestedUnit || subject];
   if (!Array.isArray(entries)) throw Error('真题档案不可用。');
   const storageKey = configure(subject, requestedUnit, entries);
-  if (archive && !originals.includes(requestedUnit)) {
-    const files = await fetch('data/extra-downloads.json?v=1')
-      .then(response => response.ok ? response.json() : {}).catch(() => ({}));
-    entries = entries.map(entry => ({...entry, ...files[paperKey(requestedUnit || subject, entry)]}));
-    if (entries.some(entry => !entry.downloadQp || !entry.downloadMs)) {
-      $('syllabus-note').textContent += ' 外站 PDF 若在浏览器打开，可用 PDF 工具栏下载。';
-    }
+  entries = entries.map(entry => ({...entry, ...files[paperKey(key, entry)]}));
+  if (archive && !builtInArchive && entries.some(entry => !entry.downloadQp || !entry.downloadMs)) {
+    $('syllabus-note').textContent += ' 外站 PDF 若在浏览器打开，可用 PDF 工具栏下载。';
   }
   let previousChapters = [];
   if (!archive) {
-    const [response, taxonomy] = await Promise.all([
-      fetch(`data/extra-practice-${requestedUnit || subject}.json?v=5`),
-      fetch('data/extra-topics.json?v=2').then(r => r.json())
-    ]);
     setChapters(taxonomy[subject]);
     previousChapters = taxonomy.legacy[subject];
     if (subject === 'esl') $('extra-chapter-title').textContent = '读写题型';
     addLink($('archive-sources'), taxonomy.sources[subject], subject === 'esl' ? '题型来源' : '教材目录来源', true);
-    if (!response.ok) throw Error('逐题资料正在准备，可先打开「整卷」。');
-    practice = await response.json();
-    shufflePractice();
+    practice = practiceData;
+    indexPractice(key);
     try { saved = new Set(JSON.parse(localStorage.getItem('pure-extra-saved-v1')) || []); } catch {}
     try { done = new Set(JSON.parse(localStorage.getItem('pure-extra-done-v1')) || []); } catch {}
     $('record-control').hidden = false;

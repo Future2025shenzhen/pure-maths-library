@@ -8,7 +8,7 @@ DATA = Path(__file__).resolve().parents[1] / 'dist/data'
 TAXONOMY = json.loads((DATA / 'extra-topics.json').read_text())
 PATTERNS = {
     key: [re.compile(pattern, re.I) for _, _, pattern in TAXONOMY[key] if pattern]
-    for key in ('P4', 'S1', 'M1', 'biology', 'chemistry', 'economics')
+    for key in ('P4', 'S1', 'M1', 'biology', 'chemistry', 'economics', 'addmaths')
 }
 MATH = {'P4', 'S1', 'M1'}
 PART = re.compile(r'(?m)^\s*\([a-l]\)\s*|(?m:^\s*\((?:i|ii|iii|iv|v|vi)\)\s*)')
@@ -90,10 +90,37 @@ def math_scope(key, setup, prompts):
     return sorted(chapters), bool(chapters)
 
 
-def question_scope(key, text, *, number, year, mcq=False, answer=None, paper=None):
+def addmaths_scope(text, scheme, year):
+    setup, *parts = PART.split(text)
+    prompt = normalize(' '.join(parts)) or normalize(setup)
+    combined = normalize(text)
+    chapters = hits('addmaths', combined)
+    answer_topics = hits('addmaths', normalize(scheme))
+    # Do not assign a chapter merely because one possible marking method uses it.
+    if not chapters:
+        chapters = answer_topics
+    if 12 in chapters and re.search(r'\b(?:ln|log|sin|cos|tan)\b|exponential', combined, re.I):
+        chapters.add(14)
+        if not re.search(r'second derivative|stationary point|normal to|tangent to|small increment|rate of change', prompt, re.I):
+            chapters.discard(12)
+    if 15 in chapters and not re.search(r'integrat|∫|area (?:of|bounded|enclosed)|\bdx\b', prompt, re.I) and 12 in chapters:
+        chapters.discard(15)
+    if 16 in chapters and not re.search(r'stationary point|tangent|normal|differentiate|integrat', prompt, re.I):
+        chapters.difference_update((12, 15))
+    if 8 in chapters and not re.search(r'solve.{0,35}(?:sin|cos|tan)|trigonometr|identity', prompt, re.I):
+        chapters.discard(9)
+    if year >= 2025:
+        chapters.discard(17)
+    direct = hits('addmaths', prompt) & chapters
+    return sorted(chapters), bool(chapters and (direct or chapters & answer_topics))
+
+
+def question_scope(key, text, *, number, year, mcq=False, answer=None, paper=None, scheme_text=''):
     """Return detected chapter IDs and whether all identifiable prompts have evidence."""
     if (paper, number) in MATH_REVIEW:
         return MATH_REVIEW[paper, number], True
+    if key == 'addmaths':
+        return addmaths_scope(text, scheme_text, year)
     if key == 'esl':
         if number == 4 and year < 2024 and re.search(r'write\s+(?:a|your)\s+summary', text, re.I):
             return [7], True

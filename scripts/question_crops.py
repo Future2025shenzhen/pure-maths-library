@@ -11,7 +11,20 @@ PAGE_LABEL = re.compile(
 )
 
 
-def compact_question(page, cut, *, geometry=None):
+def pearson_content_box(page, cut, geometry):
+    """Keep the working area inside the printed Pearson form."""
+    left, right = 38, page.rect.width - 38
+    for box in geometry[1]:
+        if box.width > 2 or box.height < page.rect.height * .77:
+            continue
+        if 60 < box.x0 < 80:
+            left = max(left, box.x1 + 1)
+        if page.rect.width - 80 < box.x0 < page.rect.width - 60:
+            right = min(right, box.x0 - 1)
+    return fitz.Rect(max(cut.x0, left), cut.y0, min(cut.x1, right), min(cut.y1, 792))
+
+
+def compact_question(page, cut, *, geometry=None, pearson=False):
     """Return bands of printed content with writing-space gaps removed."""
     if geometry is None:
         geometry = page_geometry(page)
@@ -23,12 +36,17 @@ def compact_question(page, cut, *, geometry=None):
             continue
         if ANSWER_RULE.fullmatch(value) or PAGE_LABEL.fullmatch(value):
             continue
+        if pearson and re.fullmatch(r'Leave|blank|Q\d+|\(?Total(?: for Question \d+ is)? \d+ marks?\)?',
+                                    value, re.I):
+            continue
         bands.append((box.y0, box.y1))
     for box in drawings:
         if box.x1 < cut.x0 or box.x0 > cut.x1 or box.y1 < cut.y0 or box.y0 > cut.y1:
             continue
         # Borders and shaded margin bars span the page, including other questions.
         if box.height > page.rect.height * .77 and (box.width < 20 or box.width > cut.width * .9):
+            continue
+        if pearson and box.width > cut.width * .92 and box.height < 15 and box.y0 > 760:
             continue
         if box.height <= 1 and box.width > cut.width * .40:
             rules.append(box)
@@ -43,14 +61,18 @@ def compact_question(page, cut, *, geometry=None):
     rule_groups = defaultdict(list)
     for box in rules:
         rule_groups[(round(box.x0 / 4), round(box.x1 / 4))].append(box)
+    protected = [(a, b) for a, b in bands if b - a > 3]
     for group in rule_groups.values():
         group.sort(key=lambda box: box.y0)
         writing = set()
         for i, (a, b, c) in enumerate(zip(group, group[1:], group[2:])):
             if 10 <= b.y0 - a.y0 <= 32 and abs((b.y0 - a.y0) - (c.y0 - b.y0)) < 2:
                 writing.update((i, i + 1, i + 2))
-        bands.extend((box.y0, box.y1) for i, box in enumerate(group) if i not in writing)
-
+        # Pearson can leave one or two isolated answer rules near the end of
+        # a page. A printed graph also has vertical lines or nearby labels.
+        bands.extend((box.y0, box.y1) for i, box in enumerate(group)
+                     if i not in writing and (not pearson or
+                        any(top - 3 <= box.y0 <= bottom + 3 for top, bottom in protected)))
     merged = []
     for top, bottom in sorted(bands):
         if merged and top - merged[-1][1] < 44:

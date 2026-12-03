@@ -1,6 +1,6 @@
 import {isPublishedExamFile} from './physics-scope.js?v=1';
 import * as pdfjs from './assets/pdfjs/pdf.mjs';
-import {ContinuousPdfViewer,openPdfDocument} from './continuous-pdf.js?v=3';
+import {ContinuousPdfViewer,openPdfDocument} from './continuous-pdf.js?v=4';
 pdfjs.GlobalWorkerOptions.workerSrc=new URL('./assets/pdfjs/pdf.worker.mjs',import.meta.url).href;
 const $=id=>document.getElementById(id),params=new URLSearchParams(location.search),names={qp:'题卷',ms:'评分标准',er:'考官报告',gt:'分数线',ci:'实验说明',pm:'预发布材料'},seasons={m:'2–3月',s:'5–6月',w:'10–11月'};
 document.body.classList.toggle('embedded',window.self!==window.top);if(window.self!==window.top)$('provenance').append($('download'));

@@ -7,10 +7,11 @@
 <title>真题档案 · Pure Practice</title>
 <link rel="stylesheet" href="style.css?v=9">
 <link rel="stylesheet" href="account.css?v=5">
-<link rel="stylesheet" href="theme-minimal.css?v=12">
+<link rel="stylesheet" href="past.css?v=25">
+<link rel="stylesheet" href="physics-bank.css?v=4">
 <link rel="stylesheet" href="site-theme.css?v=2">
-<link rel="stylesheet" href="extra-papers.css?v=4">
-<script type="module" src="extra-papers.js?v=4"></script>
+<link rel="stylesheet" href="extra-papers.css?v=5">
+<script type="module" src="extra-papers.js?v=5"></script>
 </head>
 <body>
 <header class="topbar">
@@ -18,38 +19,42 @@
   <nav aria-label="真题导航"><a class="nav-link" id="subject-tab" href="extra-papers.html">真题</a><a class="nav-link" id="saved-tab" href="extra-papers.html">真题收藏</a><a class="nav-link" id="archive-tab" href="extra-papers.html">整卷</a></nav>
   <a id="cloud-account-link" class="account-link" href="account.html">登录 / 注册</a>
 </header>
-<main class="exam-archive">
-  <header class="archive-header">
-    <h1 id="subject-title">真题档案</h1>
-    <p id="subject-details"></p>
-  </header>
-  <div class="extra-layout">
-  <aside class="extra-sidebar" aria-label="练习筛选"><details open id="extra-filter-panel"><summary>筛选范围</summary>
-  <form class="archive-controls">
-    <label id="archive-unit-control" hidden>阶段<select id="archive-unit"></select></label>
-    <label id="paper-control">卷别<select id="paper"></select></label>
-    <label>起始年<select id="from"></select></label>
-    <label>结束年<select id="to"></select></label>
-    <label>考季<select id="season"><option value="">全部考季</option></select></label>
-    <fieldset id="chapter-filter" hidden>
-      <legend>练习范围</legend>
-      <label class="scope-option"><input type="radio" name="scope" value="all" checked> 全部题目</label>
-      <label class="scope-option"><input type="radio" name="scope" value="targeted"> 针对练习</label>
-      <label class="scope-option"><input type="radio" name="scope" value="cross"> 允许跨章节</label>
-      <div class="extra-chapter-heading"><strong>章节</strong><button type="button" class="text-button" id="extra-all">全选</button><button type="button" class="text-button" id="extra-clear">清空</button></div><div id="extra-chapters" hidden></div>
-    </fieldset>
-    <button class="secondary" type="reset">重置筛选</button>
-  </form>
-  </details></aside>
-  <section class="extra-list" aria-label="题目列表">
-  <p id="syllabus-note" class="archive-hint" hidden></p>
-  <div class="archive-results">
-    <h2 id="results-title">逐题练习</h2>
-    <p id="paper-count" role="status">正在加载…</p>
-  </div>
-  <div id="papers"></div>
-  <footer class="archive-sources" id="archive-sources"></footer>
-  </section></div>
-</main>
+<div class="past-shell">
+  <aside class="past-aside" aria-label="练习筛选">
+    <details open id="extra-filter-panel">
+      <summary>筛选题库、章节与年份</summary>
+      <form class="past-filter-fields archive-controls">
+        <h2>真题筛选</h2>
+        <label id="archive-unit-control" hidden>单元<select id="archive-unit"></select></label>
+        <label id="paper-control">题库<select id="paper"></select></label>
+        <label>起始年<select id="from"></select></label>
+        <label>结束年<select id="to"></select></label>
+        <label>考季<select id="season"><option value="">全部考季</option></select></label>
+        <div id="chapter-filter" class="past-chapters" hidden>
+          <div class="chapter-heading"><h3>章节</h3><div><button type="button" class="text-button" id="extra-all">全选</button><button type="button" class="text-button" id="extra-clear">清空</button></div></div>
+          <div id="extra-chapters"></div>
+          <label class="scope-toggle"><input type="checkbox" id="extra-cross" checked>允许跨章节</label>
+        </div>
+        <label id="record-control" hidden>记录<select id="extra-record"><option value="all">全部题目</option><option value="saved">仅收藏</option><option value="undone">未做</option><option value="done">已做</option></select></label>
+        <button class="secondary" type="reset">重置筛选</button>
+      </form>
+    </details>
+  </aside>
+  <main class="extra-list">
+    <div class="compact-heading">
+      <h1 id="subject-title">真题档案</h1>
+      <p class="physics-papers" id="subject-details"></p>
+      <span id="paper-count" role="status">正在加载…</span>
+    </div>
+    <div class="past-tools" id="extra-tools" hidden>
+      <label class="search-box"><input type="search" id="extra-search" placeholder="搜索章节、年份或题号…" aria-label="搜索真题"></label>
+      <button class="secondary" type="button" id="extra-shuffle">刷新排序</button>
+    </div>
+    <p id="syllabus-note" class="archive-hint" hidden></p>
+    <h2 class="practice-heading" id="results-title">逐题练习</h2>
+    <div id="papers"></div>
+    <footer class="archive-sources page-foot" id="archive-sources"></footer>
+  </main>
+</div>
 </body>
 </html>

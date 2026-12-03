@@ -115,7 +115,7 @@ restored.alert=message=>{throw Error(message);};
 await nodes.get('past-stage').listeners.change({target:{value:'P4'}});
 assert.equal(vm.runInContext('stage', restored),'P4');
 assert.equal(vm.runInContext('pool().length', restored),2);
-assert.match(nodes.get('past-results').innerHTML,/fixture\.webp\?v=trim3/);
+assert.match(nodes.get('past-results').innerHTML,/fixture\.webp\?v=trim4/);
 assert.match(nodes.get('past-chapter').innerHTML,/部分分式/);
 await nodes.get('past-chapter').listeners.click({target:{closest:()=>({dataset:{pastChapter:'1'}})}});
 assert.equal(vm.runInContext('pool().length', restored),1);

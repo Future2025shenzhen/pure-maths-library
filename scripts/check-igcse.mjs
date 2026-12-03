@@ -64,5 +64,6 @@ for(const file of ['igcse-online.js','igcse-reader.js']){
  const check=spawnSync(process.execPath,['--check',new URL(file,root).pathname],{encoding:'utf8'});assert.equal(check.status,0,check.stderr);
 }
 assert(!fs.readFileSync(new URL('igcse-online.js',root),'utf8').includes('papacambridge.com'));
-assert(fs.readFileSync(new URL('igcse-reader.js',root),'utf8').includes('pdfjs.getDocument'));
+assert(fs.readFileSync(new URL('igcse-reader.js',root),'utf8').includes('openPdfDocument(pdfjs,'));
+assert(fs.readFileSync(new URL('continuous-pdf.js',root),'utf8').includes('pdfjs.getDocument'));
 console.log('PASS: 793 verified same-origin IGCSE files, 335 QP/MS pairs and PDF.js reader');

@@ -1,3 +1,4 @@
+import {shuffle} from './core.js?v=15';
 import {mountAccountLink} from './account-client.js';
 
 const $ = id => document.getElementById(id);
@@ -27,61 +28,79 @@ const openedYears = new Set();
 const originals = ['P1','P2','P3'];
 const mode = ['saved','archive'].includes(params.get('view')) ? params.get('view') : 'practice';
 const archive = mode === 'archive';
-let practice = {}, saved = new Set(), page = 0, selections = new Set(), chapterTitles=[];
-const scope = () => form.querySelector('[name=scope]:checked').value;
+let practice = {}, saved = new Set(), done = new Set(), selections = new Set(), chapterTitles = [];
+let record = mode === 'saved' ? 'saved' : 'all', query = '';
+const batchSize = 8;
+let order = new Map(), sentinel;
 const chapterList = $('extra-chapters');
 
 function setChapters(topics) {
   $('chapter-filter').hidden = false;
-  chapterList.hidden=false;
-  chapterTitles=topics.map(([name])=>name);
+  chapterTitles = topics.map(([name]) => name);
+  selections = new Set(topics.keys());
   for (const [id, [name]] of topics.entries()) {
-    const label = document.createElement('div');
-    label.className = 'chapter-row';
-    const only=document.createElement('button');
-    only.type='button';only.className='chapter-pick';only.textContent=`${id+1} · ${name}`;
-    only.onclick=()=>{
-      selections=new Set([id]);
-      updateChapterControls();
-      form.querySelector('[name=scope][value=targeted]').checked=true;
+    const section = document.createElement('section');
+    section.className = 'physics-section';
+    const head = document.createElement('div');
+    head.className = 'physics-chapter-head';
+    const label = document.createElement('label');
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.value = id;
+    checkbox.addEventListener('change', () => {
+      if (checkbox.checked) selections.add(id); else selections.delete(id);
+    });
+    label.append(checkbox, `${id + 1} · ${name}`);
+    const only = document.createElement('button');
+    only.type = 'button';
+    only.className = 'text-button';
+    only.textContent = '只看本章';
+    only.onclick = () => {
+      selections = new Set([id]);
       form.dispatchEvent(new Event('change'));
     };
-    const input = document.createElement('input');
-    input.type = 'checkbox';
-    input.value = id;
-    input.addEventListener('change', () => {
-      if(input.checked) selections.add(id); else selections.delete(id);
-      if(scope()==='all')form.querySelector('[name=scope][value=targeted]').checked=true;
-    });
-    const checkLabel=document.createElement('label');
-    checkLabel.className='chapter-add';
-    input.setAttribute('aria-label','多选 · '+name);checkLabel.append(input);
-    label.append(only,checkLabel);
-    chapterList.append(label);
+    head.append(label, only);
+    section.append(head);
+    chapterList.append(section);
   }
-  for(const [selector, all] of [['extra-all',true],['extra-clear',false]]){
-    $(selector).onclick=()=>{
-      selections=new Set(all?topics.map((_,id)=>id):[]);
-      form.querySelector('[name=scope][value=targeted]').checked=true;
-      updateChapterControls();
+  for (const [id, all] of [['extra-all', true], ['extra-clear', false]]) {
+    $(id).onclick = () => {
+      selections = new Set(all ? topics.keys() : []);
       form.dispatchEvent(new Event('change'));
     };
   }
 }
 
-function updateChapterControls(){
- for(const item of chapterList.querySelectorAll('.chapter-row')){
-   const input=item.querySelector('input'),button=item.querySelector('button');
-   input.checked=selections.has(Number(input.value));
-   button.classList.toggle('selected',input.checked);
- }
+function updateChapterControls() {
+  for (const checkbox of chapterList.querySelectorAll('input')) {
+    checkbox.checked = selections.has(Number(checkbox.value));
+  }
 }
 
 function matchesChapters(content) {
-  if (scope() === 'all') return true;
+  if (selections.size === chapterTitles.length) return true;
   const topics = content.topics || [];
   if (!topics.length || !selections.size) return false;
-  return scope() === 'cross' ? topics.some(id => selections.has(id)) : topics.every(id => selections.has(id));
+  return $('extra-cross').checked
+    ? topics.some(id => selections.has(id))
+    : topics.every(id => selections.has(id));
+}
+
+function switchRecord(value) {
+  record = value;
+  $('extra-record').value = value;
+  const selected = value === 'saved' ? $('saved-tab') : $('subject-tab');
+  for (const link of [$('subject-tab'), $('saved-tab')]) {
+    link.classList.toggle('active', link === selected);
+    link.removeAttribute('aria-current');
+  }
+  selected.setAttribute('aria-current', 'page');
+  const url = new URL(location.href);
+  if (value === 'saved') url.searchParams.set('view', 'saved');
+  else url.searchParams.delete('view');
+  history.replaceState(null, '', url);
+  $('results-title').textContent = value === 'saved' ? '真题收藏' : '逐题练习';
+  form.dispatchEvent(new Event('change'));
 }
 
 function addLink(target, href, label, external = false) {
@@ -156,9 +175,9 @@ function paperKey(key, entry) {
 function addCrops(container, files, label) {
   files.forEach(([name, width, height, sourcePage]) => {
     const preview=document.createElement('a');
-    preview.href='assets/extra-practice/'+name+'?v=trim3';preview.target='_blank';preview.rel='noopener';preview.className='exam-image-link';
+    preview.href='assets/extra-practice/'+name+'?v=trim4';preview.target='_blank';preview.rel='noopener';preview.className='exam-image-link';
     const img = document.createElement('img');
-    img.src = 'assets/extra-practice/' + name + '?v=trim3';
+    img.src = 'assets/extra-practice/' + name + '?v=trim4';
     img.width = width;
     img.height = height;
     img.loading = 'lazy';
@@ -168,84 +187,137 @@ function addCrops(container, files, label) {
   });
 }
 
+function questionCard({entry, content, id}, key) {
+  const card = document.createElement('article');
+  card.className = 'question-card past-card';
+  const head = document.createElement('header');
+  head.className = 'card-head';
+  const title = document.createElement('div');
+  title.className = 'card-meta';
+  const number = document.createElement('span');
+  number.className = 'q-number';
+  number.textContent = `${key === 'esl' ? 'Exercise' : 'Question'} ${content.n}`;
+  const source = document.createElement('span');
+  source.className = 'q-id';
+  source.textContent = `${entry.year} 年 · ${labels[entry.month]} · Paper ${entry.paper}`;
+  title.append(number, source);
+  const actions = document.createElement('div');
+  actions.className = 'card-actions';
+  for (const [state, storage, on, off, filter] of [
+    [saved, 'saved', '已收藏', '收藏', ['saved']],
+    [done, 'done', '已做', '未做', ['done', 'undone']]
+  ]) {
+    const button = document.createElement('button');
+    button.className = 'small-action';
+    const update = () => {
+      button.textContent = state.has(id) ? on : off;
+      button.setAttribute('aria-pressed', String(state.has(id)));
+    };
+    update();
+    button.onclick = () => {
+      if (state.has(id)) state.delete(id); else state.add(id);
+      try { localStorage.setItem(`pure-extra-${storage}-v1`, JSON.stringify([...state])); } catch {}
+      if (filter.includes(record)) form.dispatchEvent(new Event('change'));
+      else update();
+    };
+    actions.append(button);
+  }
+  head.append(title, actions);
+  const images = document.createElement('div');
+  images.className = 'past-images';
+  addCrops(images, content.q, '题目');
+  const answer = document.createElement('section');
+  answer.className = 'past-solution';
+  answer.hidden = true;
+  const footer = document.createElement('div');
+  footer.className = 'card-footer';
+  const toggle = document.createElement('button');
+  toggle.className = 'answer-toggle';
+  toggle.textContent = '查看官方答案';
+  toggle.setAttribute('aria-expanded', 'false');
+  toggle.onclick = () => {
+    answer.hidden = !answer.hidden;
+    toggle.textContent = answer.hidden ? '查看官方答案' : '收起答案';
+    toggle.setAttribute('aria-expanded', String(!answer.hidden));
+    if (answer.hidden || answer.hasChildNodes()) return;
+    if (content.topics?.length) {
+      const heading = document.createElement('h3');
+      heading.textContent = '考点：' + content.topics.map(id => chapterTitles[id]).filter(Boolean).join('、');
+      answer.append(heading);
+    }
+    const crops = document.createElement('div');
+    crops.className = 'official-scheme-images';
+    addCrops(crops, content.a, '官方评分标准');
+    answer.append(crops);
+    addLink(answer, entry.ms + '#page=' + content.aPage, '查看完整评分标准', true);
+  };
+  footer.append(toggle);
+  addLink(footer, entry.qp + '#page=' + content.qPage, '查看完整版题目', true).className = 'text-button';
+  card.append(head, images, footer, answer);
+  return card;
+}
+
 function showQuestions(filtered, key) {
+  const term = query.trim().toLowerCase();
   const rows = filtered.flatMap(entry => {
     const stem = paperKey(key, entry);
     return (practice[stem] || []).map(content => ({entry, content, id: `${stem}-${content.n}`}));
-  }).filter(row => matchesChapters(row.content) && (mode !== 'saved' || saved.has(row.id)));
+  }).filter(({entry, content, id}) => {
+    if (!matchesChapters(content)) return false;
+    if (record === 'saved' && !saved.has(id) || record === 'done' && !done.has(id) || record === 'undone' && done.has(id)) return false;
+    return !term || [entry.year, labels[entry.month], 'Paper ' + entry.paper, 'Question ' + content.n,
+      'Exercise ' + content.n, 'Q' + content.n, '第' + content.n + '题',
+      ...(content.topics || []).map(id => chapterTitles[id])].join(' ').toLowerCase().includes(term);
+  }).sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
   $('paper-count').textContent = `${rows.length} 道题`;
-  page = Math.min(page, Math.max(0, Math.ceil(rows.length/5)-1));
+  sentinel?.disconnect();
   items.replaceChildren();
-  for (const {entry, content, id} of rows.slice(page*5, page*5+5)) {
-    const card = document.createElement('article');
-    card.className = 'exam-question';
-    const head = document.createElement('header');
-    const title = document.createElement('h3');
-    title.textContent = `${entry.year} 年 · ${labels[entry.month]} · ${entry.paper && !math[key] ? 'Paper '+entry.paper+' · ' : ''}${key==='esl'?'Exercise':'Question'} ${content.n}`;
-    head.append(title);
-    const star = document.createElement('button');
-    star.className = 'secondary';
-    function updateStar(){
-      star.textContent = saved.has(id) ? '已收藏' : '收藏';
-      star.setAttribute('aria-pressed',String(saved.has(id)));
-    }
-    updateStar();
-    star.onclick = () => {
-      if (saved.has(id)) saved.delete(id); else saved.add(id);
-      try { localStorage.setItem('pure-extra-saved-v1',JSON.stringify([...saved])); } catch {}
-      if(mode==='saved')showQuestions(filtered,key);else updateStar();
-    };
-    head.append(star);
-    card.append(head);
-    addCrops(card, content.q, '题目');
-    const answer = document.createElement('details');
-    const summary = document.createElement('summary');
-    summary.textContent = '查看官方答案';
-    answer.append(summary);
-    answer.addEventListener('toggle', () => {
-      if (!answer.open || answer.children.length > 1) return;
-      if(content.topics?.length){
-        const title=document.createElement('p');
-        title.className='archive-hint';
-        title.textContent='考点：'+content.topics.map(id=>chapterTitles[id]).filter(Boolean).join('、');
-        answer.append(title);
-      }
-      addCrops(answer, content.a, '官方评分标准');
-      addLink(answer, entry.ms + '#page=' + content.aPage, content.a.length ? '查看完整评分标准' : '打开完整评分标准核对本题', true);
-    });
-    card.append(answer);
-    const links = document.createElement('div');
-    links.className = 'exam-question-links';
-    addLink(links, entry.qp + '#page=' + content.qPage, '查看原卷对应页', true);
-    card.append(links);
-    items.append(card);
+  if (!rows.length) {
+    items.textContent = record === 'saved' ? '当前筛选范围内暂无收藏。' : '当前筛选范围内暂无匹配题目。';
+    return;
   }
-  if (!rows.length) items.textContent = mode === 'saved' ? '当前筛选范围内暂无收藏。' : '当前范围内没有匹配题目。可调整章节或切回全部题目。';
-  if (rows.length > 5) {
-    const nav = document.createElement('nav');
-    nav.className = 'exam-question-pagination';
-    for (const [label, step] of [['上一页',-1],['下一页',1]]) {
-      const button = document.createElement('button');
-      button.className = 'secondary';button.textContent = label;
-      button.disabled = page + step < 0 || (page+step)*5 >= rows.length;
-      button.onclick = () => {page+=step;showQuestions(filtered,key);document.querySelector('.archive-results').scrollIntoView();};
-      nav.append(button);
+  const more = document.createElement('button');
+  more.type = 'button';
+  more.className = 'secondary extra-more';
+  more.textContent = '加载更多';
+  let displayed = 0;
+  const append = () => {
+    const batch = rows.slice(displayed, displayed + batchSize);
+    more.before(...batch.map(row => questionCard(row, key)));
+    displayed += batch.length;
+    if (displayed >= rows.length) {
+      sentinel?.disconnect();
+      more.remove();
     }
-    items.append(nav);
+  };
+  more.onclick = append;
+  items.append(more);
+  append();
+  if (more.isConnected && 'IntersectionObserver' in window) {
+    sentinel = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) append();
+    }, {rootMargin: '240px'});
+    sentinel.observe(more);
   }
 }
 
-function addPdf(target, url, label) {
-  if (new URL(url, location.href).origin === location.origin) {
-    addLink(target, url, '打开'+label, true);
-    addLink(target, url, '下载'+label+' PDF').download = '';
-  } else {
-    addLink(target, url, '打开'+label+' PDF', true);
-  }
+function addPdf(target, url, label, localPath) {
+  const source = localPath || url;
+  const sameOrigin = new URL(source, location.href).origin === location.origin;
+  addLink(target, source, '打开' + label, true);
+  const download = addLink(target, source, '下载' + label + ' PDF', !sameOrigin);
+  download.className = 'pdf-download';
+  download.download = '';
+  if (!sameOrigin) download.title = '来源 PDF 若在浏览器打开，请点击阅读器里的下载按钮';
 }
 
 function show(subject, unit, storageKey) {
-  try { sessionStorage.setItem(storageKey, JSON.stringify([paper.value, from.value, to.value, season.value,scope(),[...selections]])); } catch {}
+  try {
+    const values = [paper.value, from.value, to.value, season.value];
+    if (archive) values.push(...(JSON.parse(sessionStorage.getItem(storageKey)) || []).slice(4));
+    else values.push($('extra-cross').checked, [...selections], query);
+    sessionStorage.setItem(storageKey, JSON.stringify(values));
+  } catch {}
   const filtered = entries.filter(entry => {
     const group = subject === 'esl' && entry.year < 2024 ? 'old' + entry.paper[0] : entry.paper[0];
     return (!paper.value || group === paper.value) && entry.year >= +from.value && entry.year <= +to.value && (!season.value || entry.month === +season.value);
@@ -285,9 +357,9 @@ function show(subject, unit, storageKey) {
         name.append(format);
       }
       const links = document.createElement('div');
-      addPdf(links, entry.qp, '题卷');
+      addPdf(links, entry.qp, '题卷', entry.downloadQp);
       if (entry.insert) addLink(links, entry.insert, '阅读材料 / 附页', true);
-      addPdf(links, entry.ms, '评分标准');
+      addPdf(links, entry.ms, '评分标准', entry.downloadMs);
       row.append(name, links);
       section.append(row);
     }
@@ -313,26 +385,34 @@ async function load() {
     .map(row=>({...row,paper:row.variant,qp:row.pdf,ms:row.markScheme})) : catalog[requestedUnit || subject];
   if (!Array.isArray(entries)) throw Error('真题档案不可用。');
   const storageKey = configure(subject, requestedUnit, entries);
+  if (archive && !originals.includes(requestedUnit)) {
+    const files = await fetch('data/extra-downloads.json?v=1')
+      .then(response => response.ok ? response.json() : {}).catch(() => ({}));
+    entries = entries.map(entry => ({...entry, ...files[paperKey(requestedUnit || subject, entry)]}));
+    if (entries.some(entry => !entry.downloadQp || !entry.downloadMs)) {
+      $('syllabus-note').textContent += ' 外站 PDF 若在浏览器打开，可用 PDF 工具栏下载。';
+    }
+  }
   if (!archive) {
     const [response, taxonomy] = await Promise.all([
-      fetch(`data/extra-practice-${requestedUnit || subject}.json?v=2`),
+      fetch(`data/extra-practice-${requestedUnit || subject}.json?v=4`),
       fetch('data/extra-topics.json?v=1').then(r => r.json())
     ]);
     setChapters(taxonomy[requestedUnit || subject]);
     if (!response.ok) throw Error('逐题资料正在准备，可先打开「整卷」。');
     practice = await response.json();
     try { saved = new Set(JSON.parse(localStorage.getItem('pure-extra-saved-v1')) || []); } catch {}
-    const coverage = Object.keys(practice).length;
-    $('syllabus-note').textContent += ` 逐题已收录 ${coverage} / ${entries.length} 套。章节按原题内容自动归类，未归类题目可在「全部题目」中练习。`;
-  } else if (!originals.includes(requestedUnit)) {
-    $('syllabus-note').textContent += ' 打开来源 PDF 后，可用浏览器的「下载」保存到手机，再用微信分享。';
+    try { done = new Set(JSON.parse(localStorage.getItem('pure-extra-done-v1')) || []); } catch {}
+    $('record-control').hidden = false;
+    $('extra-tools').hidden = false;
+    $('extra-record').value = record;
   }
   try {
     const values = JSON.parse(sessionStorage.getItem(storageKey));
-    if(!archive && Array.isArray(values)){
-      for(const radio of form.querySelectorAll('[name=scope]'))if(radio.value===values[4])radio.checked=true;
-      selections=new Set(Array.isArray(values[5])?values[5]:[]);
-      for(const checkbox of chapterList.querySelectorAll('input'))checkbox.checked=selections.has(Number(checkbox.value));
+    if (!archive && Array.isArray(values)) {
+      if (values[4] !== 'all' && Array.isArray(values[5])) selections = new Set(values[5]);
+      $('extra-cross').checked = values[4] !== false && values[4] !== 'targeted';
+      $('extra-search').value = query = values[6] || '';
     }
     [paper, from, to, season].forEach((control, index) => {
       if ([...control.options].some(option => option.value === values?.[index])) control.value = values[index];
@@ -340,14 +420,38 @@ async function load() {
   } catch {}
   if (+from.value > +to.value) to.value = from.value;
   const render = () => show(subject, requestedUnit, storageKey);
+  if (!archive) {
+    for (const [id, value] of [['subject-tab', 'all'], ['saved-tab', 'saved']]) {
+      $(id).addEventListener('click', event => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        switchRecord(value);
+      });
+    }
+    $('extra-record').onchange = event => switchRecord(event.target.value);
+    $('extra-search').oninput = event => { query = event.target.value; render(); };
+    $('extra-shuffle').onclick = () => {
+      const ids = Object.entries(practice).flatMap(([stem, questions]) => questions.map(row => `${stem}-${row.n}`));
+      order = new Map(shuffle(ids).map((id, index) => [id, index]));
+      render();
+      $('results-title').scrollIntoView({block: 'nearest'});
+    };
+  }
   form.addEventListener('submit', event => event.preventDefault());
   form.addEventListener('change', event => {
     if (+from.value > +to.value) {
       if (event.target === from) to.value = from.value; else from.value = to.value;
     }
-    page=0;render();
+    render();
   });
-  form.addEventListener('reset', () => { openedYears.clear(); selections.clear(); page=0; requestAnimationFrame(render); });
+  form.addEventListener('reset', () => {
+    openedYears.clear();
+    selections = new Set(chapterTitles.keys());
+    query = '';
+    order.clear();
+    $('extra-search').value = '';
+    requestAnimationFrame(() => archive ? render() : switchRecord('all'));
+  });
   if (matchMedia('(max-width: 720px)').matches) $('extra-filter-panel').open=false;
   render();
 }

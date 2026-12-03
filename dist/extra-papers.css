@@ -1,13 +1,4 @@
-.exam-archive { max-width: 1050px; margin: auto; padding: clamp(22px, 5vw, 56px) clamp(16px, 4vw, 36px); }
-.archive-header h1 { font-size: clamp(1.8rem, 4vw, 2.7rem); line-height: 1.24; }
-.archive-header p, .archive-hint, .archive-results p, .archive-sources { color: var(--muted); }
-.archive-header p { margin-top: 5px; }
-.archive-controls { margin: 1.35rem 0 .85rem; display: flex; align-items: end; gap: .65rem; flex-wrap: wrap; padding: 1rem; border-radius: 12px; border: 1px solid var(--line); background: white; }
-.archive-controls label { display: grid; gap: .3rem; flex: 1 1 115px; font-size: .875rem; min-width: 0; }
-.archive-controls select { min-height: 38px; min-width: 0; }
 .archive-hint { margin-bottom: 1rem; font-size: .875rem; }
-.archive-results { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem 1rem; margin-top: 1.5rem; }
-.archive-results h2 { font-size: 1.15rem; }
 .exam-year { margin: .65rem 0; border: 1px solid var(--line); border-radius: 12px; background: white; }
 .exam-year summary { cursor: pointer; padding: .75rem 1rem; font-weight: 650; }
 .exam-year summary span { margin-inline-start: .7rem; color: var(--muted); font-size: .8rem; font-weight: 400; }
@@ -16,32 +7,12 @@
 .exam-row a, .archive-sources a { font-size: .875rem; color: var(--ink); }
 .exam-format { margin-inline-start: .5rem; color: var(--muted); font-size: .8rem; }
 .archive-sources { margin-top: 1.2rem; }
-.exam-question { margin: .75rem 0; padding: .85rem; background: white; border: 1px solid var(--line); border-radius: 12px; }
-.exam-question header { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
-.exam-question h3 { font-size: .95rem; }
-.exam-question img { display: block; width: min(100%, 760px); height: auto; margin: .5rem auto; }
-.exam-question details { padding: .6rem; margin-top: .65rem; background: var(--soft); border-radius: 8px; }
-.exam-question summary { cursor: pointer; font-weight: 650; color: var(--ink); }
-.exam-question-links { margin-top: .6rem; font-size: .875rem; }
-.exam-question-pagination { display: flex; gap: .55rem; justify-content: center; padding: .75rem 0; }
-.exam-archive { max-width: 1260px; }
-.extra-layout { margin-top: 1.35rem; display:grid; gap:1.25rem; grid-template-columns: 240px minmax(0,1fr); align-items:start; }
-.extra-sidebar { position:sticky; top:72px; max-height:calc(100vh - 86px); overflow:auto; border:1px solid var(--line); background:white; border-radius:12px; padding:.85rem; }
-.extra-sidebar summary { cursor:pointer;font-weight:650;color:var(--ink); }
-.extra-sidebar .archive-controls { display:grid; margin:.65rem 0 0; padding:0; border:0; }
-.extra-sidebar label { min-width:0; }
-#chapter-filter { padding:0; border:0; min-width:0; }
-#chapter-filter legend { font-weight:650; }
-#chapter-filter label { display:flex; align-items:center; margin:.3rem 0; gap:.35rem; }
-#extra-chapters { border-top:1px solid var(--line); margin:.5rem 0; padding-top:.35rem; }
-.extra-list { min-width:0; }
-.archive-results { margin-top:.75rem; }
 .exam-image-link { display:block;cursor:zoom-in; }
-@media(max-width:720px){.extra-layout{grid-template-columns:1fr}.extra-sidebar{position:static;max-height:none}}
-@media(max-width:760px){
-  .extra-layout{grid-template-columns:1fr}
-  .extra-sidebar{position:static;inset:auto;width:auto;max-width:none;max-height:none;transform:none;visibility:visible;box-shadow:none;z-index:auto}
-}
-
-.extra-chapter-heading { display:flex;align-items:center;gap:.5rem;margin-top:.6rem; }
-.extra-chapter-heading strong { margin-right:auto; }
+.extra-list { min-width: 0; }
+.archive-controls [hidden], #extra-tools[hidden] { display: none; }
+#extra-chapters .physics-chapter-head { border-bottom: 0; }
+#extra-chapters .physics-chapter-head label { margin: 0; }
+.exam-image-link img { display: block; width: 100%; height: auto; }
+.extra-list .official-scheme-images .exam-image-link { max-width: 760px; margin-inline: auto; }
+.extra-more { display: block; margin: 16px auto; }
+.exam-row .pdf-download { font-weight: 650; }

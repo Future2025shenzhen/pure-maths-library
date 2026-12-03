@@ -7,7 +7,7 @@ import {improveMath,renderMath} from './math-format.js?v=9';
 import {archivePapers,inYearRange,validateArchive} from './paper-archive.js?v=16';
 import {account,mountAccountLink} from './account-client.js';
 import {notePlaceholder,mountNotes} from './question-notes.js?v=9';
-import {ContinuousPdfViewer} from './continuous-pdf.js?v=2';
+import {ContinuousPdfViewer,openPdfDocument} from './continuous-pdf.js?v=3';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const math=renderMath;
 let layout={},data,archive,chapters,stage='P1',yearFrom='',yearTo='',month='',chapter=[],record='all',query='',page=1,randomIds=null;
@@ -38,7 +38,14 @@ function options(){
  $('#past-all-nav').classList.toggle('active',record!=='saved');$('#past-saved-nav').classList.toggle('active',record==='saved');
  $('#past-chapter').innerHTML=chapters[stage].map(c=>`<div class="chapter-row"><button class="chapter-pick ${chapter.includes(c.id)?'selected':''}" data-past-chapter="${c.id}" aria-pressed="${chapter.length===1&&chapter[0]===c.id}"><span>${c.id} · ${esc(c.zh)}</span><small>${data.questions.filter(q=>q.stage===stage&&linkedChapters(q).includes(c.id)).length}</small></button><label class="chapter-add"><input type="checkbox" value="${c.id}" ${chapter.includes(c.id)?'checked':''} aria-label="多选第${c.id}章"></label></div>`).join('');
  const papers=archivePapers(archive,{stage,from:yearFrom,to:yearTo,month,query});
- const row=p=>p.extra?`<div class="paper-row"><b>${esc(p.title)}</b><br><a href="${p.pdf}" target="_blank" rel="noopener">打开题卷 PDF</a> · <a href="${p.markScheme}" target="_blank" rel="noopener">打开评分标准 PDF</a></div>`:`<div class="paper-row"><b>${esc(p.title)}</b><br><button class="text-button" data-doc="${p.pdf}" data-title="${esc(p.title)}">查看整卷试题 ↗</button> <button class="text-button" data-doc="${p.markScheme}" data-title="${esc(p.title)} · 官方评分标准">官方评分标准</button> <a class="text-button" href="${p.pdf}" download>下载题卷 PDF</a> <a class="text-button" href="${p.markScheme}" download>下载评分标准 PDF</a><small>${p.questionPracticeAvailable?'附逐题官方答案与得分点':'整卷原件及官方评分标准'}</small></div>`;
+ const row=p=>{
+  const local=p.pdf.startsWith('assets/');
+  const open=local
+   ? `<button class="text-button" data-doc="${p.pdf}" data-title="${esc(p.title)}">查看整卷试题 ↗</button> <button class="text-button" data-doc="${p.markScheme}" data-title="${esc(p.title)} · 官方评分标准">官方评分标准</button>`
+   : `<a href="${p.pdf}" target="_blank" rel="noopener">打开题卷 PDF</a> · <a href="${p.markScheme}" target="_blank" rel="noopener">打开评分标准 PDF</a>`;
+  const external=local?'':' target="_blank" rel="noopener"';
+  return `<div class="paper-row"><b>${esc(p.title)}</b><br>${open} <a class="text-button" href="${p.pdf}" download${external}>下载题卷 PDF</a> <a class="text-button" href="${p.markScheme}" download${external}>下载评分标准 PDF</a><small>${p.questionPracticeAvailable?'附逐题官方答案与得分点':'整卷原件及官方评分标准'}</small></div>`;
+ };
  $('#paper-directory-title').textContent=`历年整卷档案 · ${stage} · 当前筛选${papers.length}套`;
  $('#paper-directory').innerHTML=papers.map(row).join('')||'<p>此筛选下没有整卷档案。</p>';
  $('#archive-count').textContent=`2019—2025年6月 · ${archive.papers.length}套整卷 · ${data.questions.length}道逐题练习`;
@@ -65,7 +72,7 @@ function mountPdfCrops(root){
 }
 function scopeSummary(q){return `<p class="past-required-scope"><b>所需章节：</b>${chapters[q.stage].filter(c=>q.requiredChapters.includes(c.id)).map(c=>`第${c.id}章 ${esc(c.zh)}`).join('、')}</p>`;}
 function extraImages(files,title){
- return files.map(([name,width,height,page])=>`<figure><a class="past-image-link" href="assets/extra-practice/${name}?v=trim3" target="_blank" rel="noopener"><img src="assets/extra-practice/${name}?v=trim3" width="${width}" height="${height}" loading="lazy" decoding="async" alt="${esc(title)} · 原卷第 ${page} 页"></a></figure>`).join('');
+ return files.map(([name,width,height,page])=>`<figure><a class="past-image-link" href="assets/extra-practice/${name}?v=trim4" target="_blank" rel="noopener"><img src="assets/extra-practice/${name}?v=trim4" width="${width}" height="${height}" loading="lazy" decoding="async" alt="${esc(title)} · 原卷第 ${page} 页"></a></figure>`).join('');
 }
 function extraCard(q,p){
  const saved=isSaved(q),done=isDone(q),expanded=opened.has(q.id);
@@ -91,8 +98,8 @@ function pauseTimer(){watch.pause();clearInterval(timerTick);timerTick=null;pers
 function chooseTimer(url){const paper=archive.papers.find(p=>p.pdf===url||p.markScheme===url),external=data.externalPapers.find(p=>p.url===url||p.markScheme===url),key=paper?.id||(external?`external-${external.stage}-${external.year}-${external.month}`:url);if(key===timerKey){drawTimer();return;}pauseTimer();timerKey=key;let ms=0;try{ms=JSON.parse(sessionStorage.getItem('pure-paper-timer:'+key))?.milliseconds||0;}catch{}watch.restore(ms);drawTimer();}
 let doc=null,pdfjs=null,scale=1,token=0;
 const viewer=new ContinuousPdfViewer({container:$('#reader-scroll'),pagesRoot:$('#reader-pages'),pageLabel:$('#reader-page'),error:error=>{console.error(error);$('#reader-message').textContent='部分页面暂时无法显示，可打开原文件阅读。';}});
-async function openDoc(url,title,start=1){account.activity('book','past').catch(()=>{});const n=++token;chooseTimer(url);if(!$('#past-reader').open)$('#past-reader').showModal();$('#reader-title').textContent=title;$('#reader-source').href=url+'#page='+start;$('#reader-message').textContent='正在读取原文件…';viewer.destroyDocument();doc?.destroy().catch(()=>{});doc=null;scale=1;$('#reader-zoom').textContent='适合宽度';$('#reader-page').textContent='—';
- try{pdfjs??=await import('./assets/pdfjs/pdf.mjs');pdfjs.GlobalWorkerOptions.workerSrc=new URL('./assets/pdfjs/pdf.worker.mjs',import.meta.url).href;const next=await pdfjs.getDocument({url,isEvalSupported:false}).promise;if(n!==token){next.destroy();return;}doc?.destroy();doc=next;$('#reader-message').textContent='';await viewer.open(doc,{page:start,zoom:scale});}catch(e){if(n!==token)return;$('#reader-message').textContent='内嵌阅读暂未载入，可点击“原文件”用浏览器打开。';console.error(e);}}
+async function openDoc(url,title,start=1){account.activity('book','past').catch(()=>{});const n=++token;chooseTimer(url);if(!$('#past-reader').open)$('#past-reader').showModal();$('#reader-title').textContent=title;$('#reader-download').href=url;$('#reader-source').href=url+'#page='+start;$('#reader-message').textContent='正在读取原文件…';viewer.destroyDocument();doc?.destroy().catch(()=>{});doc=null;scale=1;$('#reader-zoom').textContent='适合宽度';$('#reader-page').textContent='—';
+ try{pdfjs??=await import('./assets/pdfjs/pdf.mjs');pdfjs.GlobalWorkerOptions.workerSrc=new URL('./assets/pdfjs/pdf.worker.mjs',import.meta.url).href;const next=await openPdfDocument(pdfjs,url).promise;if(n!==token){next.destroy();return;}doc?.destroy();doc=next;$('#reader-message').textContent='';await viewer.open(doc,{page:start,zoom:scale});}catch(e){if(n!==token)return;$('#reader-message').textContent='内嵌阅读暂未载入，可点击“原文件”用浏览器打开。';console.error(e);}}
 async function loadBank(){
  const read=async(path,optional=false)=>{
   const response=await fetch(path);
@@ -107,7 +114,7 @@ async function loadBank(){
   read('data/past-bank.json?v=21'),
   read('data/maths-chapters.json?v=1'),
   read('data/paper-archive.json?v=18'),
-  read('data/past-layout.json?v=19',true),
+  read('data/past-layout.json?v=20',true),
   read('data/classification.json?v=15'),
   Promise.all(stages.map(unit=>read(`data/${unit.toLowerCase()}-past-scope.json?v=1`)))
  ]);
@@ -120,14 +127,14 @@ async function loadBank(){
 async function loadExtraUnit(unit){
  if(!Object.hasOwn(extraUnits,unit)||loadedUnits.has(unit))return;
  const read=async url=>{const response=await fetch(url);if(!response.ok)throw Error('无法载入 '+unit);return response.json();};
- extraCatalog??=Promise.all([read('data/extra-papers.json?v=1'),read('data/extra-topics.json?v=1')]).catch(error=>{extraCatalog=null;throw error;});
- const [[catalog,topics],bank]=await Promise.all([extraCatalog,read(`data/extra-practice-${unit}.json?v=3`)]);
+ extraCatalog??=Promise.all([read('data/extra-papers.json?v=1'),read('data/extra-topics.json?v=1'),read('data/extra-downloads.json?v=1').catch(()=>({}))]).catch(error=>{extraCatalog=null;throw error;});
+ const [[catalog,topics,downloads],bank]=await Promise.all([extraCatalog,read(`data/extra-practice-${unit}.json?v=4`)]);
  if(loadedUnits.has(unit))return;
  chapters[unit]=topics[unit].map(([zh],i)=>({id:i+1,zh,title:zh}));
  for(const entry of catalog[unit]){
   const id=`${unit}-${entry.year}-${entry.month}-${entry.paper || 'base'}`;
   const title=`${unit} · ${entry.year}年${entry.month}月${entry.paper?' · '+entry.paper+'卷':''}`;
-  const paper={...entry,id,title,stage:unit,variant:entry.paper,pdf:entry.qp,markScheme:entry.ms,extra:true};
+  const paper={...entry,id,title,stage:unit,variant:entry.paper,pdf:downloads[id]?.downloadQp||entry.qp,markScheme:downloads[id]?.downloadMs||entry.ms,extra:true};
   archive.papers.push(paper);data.papers.push(paper);
   for(const row of bank[id]||[]){
    const requiredChapters=(row.topics||[]).map(i=>i+1);

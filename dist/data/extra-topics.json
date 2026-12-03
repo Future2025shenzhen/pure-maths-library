@@ -368,7 +368,7 @@
     [
       "生产要素",
       "Factors of production",
-      "factors? of production|\\blabour\\b.{0,30}\\bcapital\\b|reward for (?:enterprise|capital|land|labour)|occupational mobility|geographical mobility"
+      "factors? of production|\\blabour\\b.{0,30}\\bcapital\\b|reward for (?:enterprise|capital|land|labour)|occupational mobility|geographical mobility|\\blabour mobility\\b|factor of production|working in another country"
     ],
     [
       "机会成本",
@@ -408,7 +408,7 @@
     [
       "需求价格弹性",
       "Price elasticity of demand (PED)",
-      "price elasticity of demand|\\bPED\\b|inelastic demand|elastic demand|unitary elasticity of demand"
+      "price elasticity of demand|\\bPED\\b|inelastic demand|elastic demand|unitary elasticity of demand|\\bprice elastic\\b|\\bprice inelastic\\b|demand.{0,50}be.{0,12}elastic"
     ],
     [
       "供给价格弹性",
@@ -433,7 +433,7 @@
     [
       "货币与银行",
       "Money and banking",
-      "functions? of money|medium of exchange|store of value|commercial banks?|banking services|barter"
+      "functions? of money|medium of exchange|store of value|commercial banks?|banking services|barter|foreign bank|bank branch|\\bcentral bank\\b|borrowing from a bank"
     ],
     [
       "家庭",
@@ -443,12 +443,12 @@
     [
       "劳动者",
       "Workers",
-      "\\bwages?\\b|labour market|\\bearnings\\b|choice of occupation|wage differentials"
+      "\\bwages?\\b|labour market|\\bearnings\\b|choice of occupation|wage differentials|older workers|working in another country|worker.{0,35}leaving|employment opportunities|working conditions"
     ],
     [
       "企业",
       "Firms",
-      "sole trader|public limited compan|private limited compan|multinational compan|\\bmerger\\b|\\btakeover\\b|horizontal integration|vertical integration"
+      "sole trader|public limited compan|private limited compan|multinational compan|\\bmerger\\b|\\btakeover\\b|horizontal integration|vertical integration|\\bmerging with another firm\\b|\\bmerging firms\\b|merged with|firms.{0,25}merge"
     ],
     [
       "企业与生产",
@@ -463,7 +463,7 @@
     [
       "市场类型",
       "Types of markets",
-      "\\bmonopol|perfect competition|competitive market|market structure|barriers to entry"
+      "\\bmonopol|perfect competition|competitive market|market structure|barriers to entry|only one firm|\\bsingle seller\\b|sole producer"
     ],
     [
       "政府的宏观经济干预",
@@ -493,7 +493,7 @@
     [
       "就业与失业",
       "Employment and unemployment",
-      "\\bunemployment\\b|labour force|\\bemployment rate\\b|frictional unemployment|structural unemployment"
+      "\\bunemployment\\b|labour force|\\bemployment rate\\b|frictional unemployment|structural unemployment|losing their jobs|loses?.{0,15}(?:his|her|their) job|job losses"
     ],
     [
       "通货膨胀",
@@ -503,7 +503,7 @@
     [
       "生活水平",
       "Living standards",
-      "standards? of living|living standards?|human development index|\\bHDI\\b|GDP per (?:head|capita)"
+      "standards? of living|living standards?|human development index|\\bHDI\\b|GDP per (?:head|capita)|\\blife expectancy\\b|healthcare spending.{0,45}GDP"
     ],
     [
       "贫困",
@@ -523,7 +523,7 @@
     [
       "专业化与自由贸易",
       "Specialisation and free trade",
-      "absolute advantage|comparative advantage|free trade|international specialisation|speciali[sz]ation in (?:production|the production)"
+      "absolute advantage|comparative advantage|free trade|international specialisation|speciali[sz]ation in (?:production|the production)|increase in imports|\\bimports and exports\\b"
     ],
     [
       "全球化与贸易限制",

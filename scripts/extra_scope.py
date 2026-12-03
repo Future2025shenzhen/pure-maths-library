@@ -118,12 +118,11 @@ def question_scope(key, text, *, number, year, mcq=False, answer=None, paper=Non
 
     found = [hits(key, normalize(prompt)) for prompt in prompts]
     chapters = set().union(*found)
-    # The source passage or figure may supply context for a generic subpart.
-    # Include that evidence for cross-chapter discovery, but never infer that
-    # the topic set is exhaustive solely from the accompanying context.
-    if not all(found):
+    # A topic can appear only in the context. Use the context as a fallback
+    # when no prompt can be classified, never to fill a missing requirement.
+    if not chapters:
         chapters.update(hits(key, normalize(setup)))
-    return sorted(chapters), all(len(part) == 1 for part in found)
+    return sorted(chapters), all(found)
 
 
 def migrate_physics(dist):

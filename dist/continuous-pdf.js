@@ -1,4 +1,5 @@
 let pdfModule;
+const workers = new Map();
 
 export function loadPdfJs() {
   pdfModule ??= import('./assets/pdfjs/pdf.mjs').then(module => {
@@ -13,17 +14,31 @@ export function loadPdfJs() {
 
 export function warmPdfControls(root) {
   const warm = event => {
-    if (event.target.closest?.('button[data-doc]')) loadPdfJs().catch(() => {});
+    if (event.target.closest?.('button[data-doc]')) {
+      loadPdfJs().then(pdfjs => getPdfWorker(pdfjs, 'reader').promise).catch(() => {});
+    }
   };
   for (const event of ['pointerover', 'pointerdown', 'focusin']) {
     root.addEventListener(event, warm, {passive: true});
   }
 }
 
-export function openPdfDocument(pdfjs, url) {
-  const options = {url, isEvalSupported: false};
+function getPdfWorker(pdfjs, channel) {
+  let worker = workers.get(channel);
+  if (!worker || worker.destroyed) {
+    worker = new pdfjs.PDFWorker();
+    workers.set(channel, worker);
+    worker.promise.catch(() => {
+      if (workers.get(channel) === worker) workers.delete(channel);
+    });
+  }
+  return worker;
+}
+
+export function openPdfDocument(pdfjs, url, channel = 'reader') {
+  const options = {url, worker: getPdfWorker(pdfjs, channel), isEvalSupported: false};
   if (new URL(url, location.href).origin === location.origin) {
-    Object.assign(options, {disableAutoFetch: true, disableStream: true, rangeChunkSize: 131072});
+    Object.assign(options, {disableAutoFetch: true, disableStream: true, rangeChunkSize: 65536});
   }
   return pdfjs.getDocument(options);
 }
@@ -177,8 +192,9 @@ export class ContinuousPdfViewer {
     if (this.pageLabel && this.pdf) this.pageLabel.textContent = `${this.current} / ${this.pdf.numPages}`;
   }
 
-  go(number, smooth = true) {
+  go(number, smooth = false) {
     if (!this.pdf) return;
+    clearTimeout(this.scrollTimer);
     this.current = Math.max(1, Math.min(this.pdf.numPages, number));
     const section = this.sections[this.current - 1];
     section?.scrollIntoView({block: 'start', behavior: smooth ? 'smooth' : 'instant'});

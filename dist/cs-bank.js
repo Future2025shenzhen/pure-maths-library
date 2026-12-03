@@ -1,7 +1,7 @@
-import {createCropLoader} from './pdf-crops.js?v=2';
+import {createCropLoader} from './pdf-crops.js?v=3';
 import {applyCsPastScope,csScopeMatches} from './cs-past-scope.js?v=1';
 import {shuffle} from './core.js?v=15';
-import {ContinuousPdfViewer,loadPdfJs,openPdfDocument,warmPdfControls} from './continuous-pdf.js?v=4';
+import {ContinuousPdfViewer,loadPdfJs,openPdfDocument,warmPdfControls} from './continuous-pdf.js?v=5';
 import {account,mountAccountLink} from './account-client.js';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const seasons={m:'2–3月',s:'5–6月',w:'10–11月'},groups=Object.fromEntries([1,2].map(n=>[`paper${n}`,`Paper ${n}`]));

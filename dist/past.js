@@ -1,4 +1,4 @@
-import {createCropLoader} from './pdf-crops.js?v=2';
+import {createCropLoader} from './pdf-crops.js?v=3';
 import {applyPastScope} from './past-scope.js?v=1';
 import {shuffle,chapterMatches} from './core.js?v=15';
 import {Stopwatch} from './stopwatch.js?v=9';
@@ -7,7 +7,7 @@ import {improveMath,renderMath} from './math-format.js?v=9';
 import {archivePapers,inYearRange,validateArchive} from './paper-archive.js?v=16';
 import {account,mountAccountLink} from './account-client.js';
 import {notePlaceholder,mountNotes} from './question-notes.js?v=9';
-import {ContinuousPdfViewer,loadPdfJs,openPdfDocument,warmPdfControls} from './continuous-pdf.js?v=4';
+import {ContinuousPdfViewer,loadPdfJs,openPdfDocument,warmPdfControls} from './continuous-pdf.js?v=5';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const math=renderMath;
 let layout={},data,archive,chapters,stage='P1',yearFrom='',yearTo='',month='',chapter=[],record='all',query='',page=1,randomIds=null;

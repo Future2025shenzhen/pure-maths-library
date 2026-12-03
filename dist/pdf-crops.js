@@ -1,4 +1,4 @@
-import {loadPdfJs, openPdfDocument} from './continuous-pdf.js?v=4';
+import {loadPdfJs, openPdfDocument} from './continuous-pdf.js?v=5';
 
 // Keep PDF work close to the viewport and reuse previews across list renders.
 export function createCropLoader(scale) {
@@ -28,7 +28,7 @@ export function createCropLoader(scale) {
 
     let entry = documents.get(url);
     if (!entry) {
-      const task = openPdfDocument(pdfjs, url);
+      const task = openPdfDocument(pdfjs, url, 'preview');
       entry = {task, users: 0};
     }
     documents.delete(url);

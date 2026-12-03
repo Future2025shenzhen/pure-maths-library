@@ -107,7 +107,7 @@ context.fetch = restored.fetch = async url => {
  if(url.startsWith('data/extra-practice-P4.json')){
   const first=extraCatalog.P4[0],key=`P4-${first.year}-${first.month}-${first.paper||'base'}`;
   const crop=['fixture.webp',1048,300,2];
-  return {ok:true,json:async()=>({[key]:[{n:1,topics:[0],q:[crop],a:[crop],qPage:2},{n:2,topics:[],q:[crop],a:[],qPage:2}]})};
+  return {ok:true,json:async()=>({[key]:[{n:1,topics:[2],scopeComplete:true,q:[crop],a:[crop],qPage:2},{n:2,topics:[],q:[crop],a:[],qPage:2}]})};
  }
  return originalFetch(url);
 };
@@ -117,7 +117,7 @@ assert.equal(vm.runInContext('stage', restored),'P4');
 assert.equal(vm.runInContext('pool().length', restored),2);
 assert.match(nodes.get('past-results').innerHTML,/fixture\.webp\?v=trim4/);
 assert.match(nodes.get('past-chapter').innerHTML,/部分分式/);
-await nodes.get('past-chapter').listeners.click({target:{closest:()=>({dataset:{pastChapter:'1'}})}});
+await nodes.get('past-chapter').listeners.click({target:{closest:()=>({dataset:{pastChapter:'2'}})}});
 assert.equal(vm.runInContext('pool().length', restored),1);
 await nodes.get('past-stage').listeners.change({target:{value:'P3'}});
 assert(vm.runInContext("stage==='P3'&&pool().length>2",restored));

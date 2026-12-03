@@ -34,3 +34,7 @@ button.nav-link{border:0;background:transparent;cursor:pointer}
 .past-page .past-year-range > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .past-page .past-year-range label { margin: 0; }
 .past-page .past-year-range select { min-width: 0; padding-inline: 5px; }
+
+.chapter-english,.chapter-pick .chapter-english { display:block; margin-top:3px; color:var(--muted); font-size:.72rem; font-weight:400; line-height:1.35; }
+
+.past-scope-modes [hidden] { display:none; }

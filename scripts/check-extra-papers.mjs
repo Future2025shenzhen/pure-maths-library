@@ -43,3 +43,13 @@ for (const [subject, code] of Object.entries(codes)) {
   assert(math ? read('past.html').includes(`<option>${subject}</option>`) : read('index.html').includes(`extra-papers.html?${key}=${subject}`));
 }
 console.log('PASS 766 distinct exam and mark-scheme pairs, date cutoffs, current maths units and ESL reading/writing scope');
+
+const topics = JSON.parse(read('data/extra-topics.json'));
+for (const [unit, count] of Object.entries({P4:7, S1:7, M1:8, biology:20, chemistry:22, economics:36, esl:7})) {
+  assert.equal(topics[unit].length, count);
+  assert(topics[unit].every(([zh,title]) => zh && /[A-Za-z]/.test(title) && title !== zh));
+  assert(topics.sources[unit].startsWith('https://'));
+  assert(topics.legacy[unit].flat().every(id => id >= 1 && id <= count));
+}
+assert.deepEqual(topics.P4.slice(0,2).map(chapter => chapter[1]), ['Proof','Partial fractions']);
+assert.deepEqual(topics.S1.slice(1,3).map(chapter => chapter[1]), ['Measures of location and spread','Representations of data']);

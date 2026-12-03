@@ -16,3 +16,7 @@
 .extra-list .official-scheme-images .exam-image-link { max-width: 760px; margin-inline: auto; }
 .extra-more { display: block; margin: 16px auto; }
 .exam-row .pdf-download { font-weight: 650; }
+
+.archive-controls:has(#extra-chapters) .past-scope-modes { margin-bottom:.7rem; }
+#extra-chapters .physics-chapter-head { align-items:start; }
+#extra-chapters .physics-chapter-head .text-button { white-space:nowrap; }

@@ -1,4 +1,4 @@
-import {shuffle} from './core.js?v=15';
+import {chapterMatches, shuffle} from './core.js?v=15';
 import {mountAccountLink} from './account-client.js';
 
 const $ = id => document.getElementById(id);
@@ -32,13 +32,19 @@ let practice = {}, saved = new Set(), done = new Set(), selections = new Set(), 
 let record = mode === 'saved' ? 'saved' : 'all', query = '';
 const batchSize = 8;
 let order = new Map(), sentinel;
+const scopeControls = Array.from(form.querySelectorAll('[name="extra-scope"]'));
+const scopeMode = () => scopeControls.find(control => control.checked).value;
+function setScope(value) {
+  scopeControls.find(control => control.value === value).checked = true;
+}
 const chapterList = $('extra-chapters');
 
 function setChapters(topics) {
   $('chapter-filter').hidden = false;
-  chapterTitles = topics.map(([name]) => name);
-  selections = new Set(topics.keys());
-  for (const [id, [name]] of topics.entries()) {
+  chapterTitles = Object.fromEntries(topics.map(([zh, title], index) => [index + 1, {zh, title}]));
+  selections = new Set(topics.map((_, index) => index + 1));
+  for (const [index, [name, english]] of topics.entries()) {
+    const id = index + 1;
     const section = document.createElement('section');
     section.className = 'physics-section';
     const head = document.createElement('div');
@@ -49,14 +55,23 @@ function setChapters(topics) {
     checkbox.value = id;
     checkbox.addEventListener('change', () => {
       if (checkbox.checked) selections.add(id); else selections.delete(id);
+      if (scopeMode() === 'all') setScope('targeted');
     });
-    label.append(checkbox, `${id + 1} · ${name}`);
+    const title = document.createElement('span');
+    title.textContent = `${id} · ${name}`;
+    const translation = document.createElement('small');
+    translation.className = 'chapter-english';
+    translation.lang = 'en';
+    translation.textContent = english;
+    title.append(translation);
+    label.append(checkbox, title);
     const only = document.createElement('button');
     only.type = 'button';
     only.className = 'text-button';
     only.textContent = '只看本章';
     only.onclick = () => {
       selections = new Set([id]);
+      if (scopeMode() === 'all') setScope('targeted');
       form.dispatchEvent(new Event('change'));
     };
     head.append(label, only);
@@ -65,7 +80,8 @@ function setChapters(topics) {
   }
   for (const [id, all] of [['extra-all', true], ['extra-clear', false]]) {
     $(id).onclick = () => {
-      selections = new Set(all ? topics.keys() : []);
+      selections = new Set(all ? topics.map((_, index) => index + 1) : []);
+      if (scopeMode() === 'all') setScope('targeted');
       form.dispatchEvent(new Event('change'));
     };
   }
@@ -77,13 +93,23 @@ function updateChapterControls() {
   }
 }
 
-function matchesChapters(content) {
-  if (selections.size === chapterTitles.length) return true;
-  const topics = content.topics || [];
-  if (!topics.length || !selections.size) return false;
-  return $('extra-cross').checked
-    ? topics.some(id => selections.has(id))
-    : topics.every(id => selections.has(id));
+function matchesChapters(content, mode, selected) {
+  if (mode === 'all') return true;
+  if (mode === 'targeted' && content.scopeComplete !== true) return false;
+  return chapterMatches({requiredChapters: content.topics}, selected, mode === 'cross');
+}
+
+function updateScopeHelp() {
+  $('extra-scope-help').textContent = {
+    all: '显示所有题目，包括尚未确认章节的题目。',
+    targeted: '整道题的必需考点都须在勾选范围内。',
+    cross: '至少涉及一个勾选章节，也可能用到其他章节。'
+  }[scopeMode()];
+}
+
+function shufflePractice() {
+  const ids = Object.entries(practice).flatMap(([stem, questions]) => questions.map(row => `${stem}-${row.n}`));
+  order = new Map(shuffle(ids).map((id, index) => [id, index]));
 }
 
 function switchRecord(value) {
@@ -242,7 +268,7 @@ function questionCard({entry, content, id}, key) {
     if (answer.hidden || answer.hasChildNodes()) return;
     if (content.topics?.length) {
       const heading = document.createElement('h3');
-      heading.textContent = '考点：' + content.topics.map(id => chapterTitles[id]).filter(Boolean).join('、');
+      heading.textContent = (content.scopeComplete ? '考点：' : '已识别的考点：') + content.topics.map(id => chapterTitles[id]?.zh).filter(Boolean).join('、');
       answer.append(heading);
     }
     const crops = document.createElement('div');
@@ -258,16 +284,16 @@ function questionCard({entry, content, id}, key) {
 }
 
 function showQuestions(filtered, key) {
-  const term = query.trim().toLowerCase();
+  const term = query.trim().toLowerCase(), scope = scopeMode(), selected = [...selections];
   const rows = filtered.flatMap(entry => {
     const stem = paperKey(key, entry);
     return (practice[stem] || []).map(content => ({entry, content, id: `${stem}-${content.n}`}));
   }).filter(({entry, content, id}) => {
-    if (!matchesChapters(content)) return false;
+    if (!matchesChapters(content, scope, selected)) return false;
     if (record === 'saved' && !saved.has(id) || record === 'done' && !done.has(id) || record === 'undone' && done.has(id)) return false;
     return !term || [entry.year, labels[entry.month], 'Paper ' + entry.paper, 'Question ' + content.n,
       'Exercise ' + content.n, 'Q' + content.n, '第' + content.n + '题',
-      ...(content.topics || []).map(id => chapterTitles[id])].join(' ').toLowerCase().includes(term);
+      ...(content.topics || []).flatMap(id => [chapterTitles[id]?.zh, chapterTitles[id]?.title])].join(' ').toLowerCase().includes(term);
   }).sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
   $('paper-count').textContent = `${rows.length} 道题`;
   sentinel?.disconnect();
@@ -315,14 +341,14 @@ function show(subject, unit, storageKey) {
   try {
     const values = [paper.value, from.value, to.value, season.value];
     if (archive) values.push(...(JSON.parse(sessionStorage.getItem(storageKey)) || []).slice(4));
-    else values.push($('extra-cross').checked, [...selections], query);
+    else values.push(scopeMode(), [...selections], query, 2);
     sessionStorage.setItem(storageKey, JSON.stringify(values));
   } catch {}
   const filtered = entries.filter(entry => {
     const group = subject === 'esl' && entry.year < 2024 ? 'old' + entry.paper[0] : entry.paper[0];
     return (!paper.value || group === paper.value) && entry.year >= +from.value && entry.year <= +to.value && (!season.value || entry.month === +season.value);
   });
-  if (!archive) { updateChapterControls(); showQuestions(filtered,unit || subject); return; }
+  if (!archive) { updateChapterControls(); updateScopeHelp(); showQuestions(filtered,unit || subject); return; }
   $('paper-count').textContent = `${filtered.length} 套，均附评分标准`;
   const years = new Map();
   for (const entry of filtered) {
@@ -393,14 +419,19 @@ async function load() {
       $('syllabus-note').textContent += ' 外站 PDF 若在浏览器打开，可用 PDF 工具栏下载。';
     }
   }
+  let previousChapters = [];
   if (!archive) {
     const [response, taxonomy] = await Promise.all([
-      fetch(`data/extra-practice-${requestedUnit || subject}.json?v=4`),
-      fetch('data/extra-topics.json?v=1').then(r => r.json())
+      fetch(`data/extra-practice-${requestedUnit || subject}.json?v=5`),
+      fetch('data/extra-topics.json?v=2').then(r => r.json())
     ]);
-    setChapters(taxonomy[requestedUnit || subject]);
+    setChapters(taxonomy[subject]);
+    previousChapters = taxonomy.legacy[subject];
+    if (subject === 'esl') $('extra-chapter-title').textContent = '读写题型';
+    addLink($('archive-sources'), taxonomy.sources[subject], subject === 'esl' ? '题型来源' : '教材目录来源', true);
     if (!response.ok) throw Error('逐题资料正在准备，可先打开「整卷」。');
     practice = await response.json();
+    shufflePractice();
     try { saved = new Set(JSON.parse(localStorage.getItem('pure-extra-saved-v1')) || []); } catch {}
     try { done = new Set(JSON.parse(localStorage.getItem('pure-extra-done-v1')) || []); } catch {}
     $('record-control').hidden = false;
@@ -410,8 +441,17 @@ async function load() {
   try {
     const values = JSON.parse(sessionStorage.getItem(storageKey));
     if (!archive && Array.isArray(values)) {
-      if (values[4] !== 'all' && Array.isArray(values[5])) selections = new Set(values[5]);
-      $('extra-cross').checked = values[4] !== false && values[4] !== 'targeted';
+      if (Array.isArray(values[5])) {
+        const old = values[7] !== 2;
+        if (!(old && values[4] === 'all')) {
+          const ids = old ? values[5].flatMap(id => previousChapters[id] || []) : values[5];
+          selections = new Set(ids.filter(id => Object.hasOwn(chapterTitles, id)));
+          const mode = old && values[5].length === previousChapters.length ? 'all'
+            : values[4] === true || values[4] === 'cross' ? 'cross'
+            : values[4] === 'all' ? 'all' : 'targeted';
+          setScope(mode);
+        }
+      }
       $('extra-search').value = query = values[6] || '';
     }
     [paper, from, to, season].forEach((control, index) => {
@@ -431,8 +471,7 @@ async function load() {
     $('extra-record').onchange = event => switchRecord(event.target.value);
     $('extra-search').oninput = event => { query = event.target.value; render(); };
     $('extra-shuffle').onclick = () => {
-      const ids = Object.entries(practice).flatMap(([stem, questions]) => questions.map(row => `${stem}-${row.n}`));
-      order = new Map(shuffle(ids).map((id, index) => [id, index]));
+      shufflePractice();
       render();
       $('results-title').scrollIntoView({block: 'nearest'});
     };
@@ -446,9 +485,10 @@ async function load() {
   });
   form.addEventListener('reset', () => {
     openedYears.clear();
-    selections = new Set(chapterTitles.keys());
+    selections = new Set(Object.keys(chapterTitles).map(Number));
     query = '';
-    order.clear();
+    setScope('all');
+    if (!archive) shufflePractice();
     $('extra-search').value = '';
     requestAnimationFrame(() => archive ? render() : switchRecord('all'));
   });

@@ -13,11 +13,11 @@ import tempfile
 import fitz
 from PIL import Image
 from question_crops import compact_question, compact_legacy, page_geometry
+from extra_scope import answer_key, migrate_physics, question_scope
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / 'dist'
 KEYS = ('P4', 'S1', 'M1')
-TOPICS = json.loads((DIST/'data/extra-topics.json').read_text())
 
 
 def positions(document, key, row, scheme=False, skip=None, seed=None):
@@ -171,17 +171,16 @@ def build(item, cache, dest, fetch):
                     raise ValueError('question numbering not verified')
             qrects=question_ranges(qp,qstarts,key)
             arects=question_ranges(ms,astarts,key,True)
+            choice_answers=answer_key(ms) if is_mcq else {}
             out=[]
             for number,rects in qrects.items():
                 if number in omitted:
                     continue
                 answer=arects.get(number,[]) if number+1 in astarts or astarts.keys()==qstarts.keys() else []
-                qtext=' '.join(qp[p-1].get_text('text',clip=fitz.Rect(rect)*qp[p-1].derotation_matrix) for p,rect in rects)
-                qtext=re.sub(r'\s+', ' ', qtext).replace('−','-')
-                topics = [i for i,(_label,pattern) in enumerate(TOPICS[key])
-                          if (pattern==f'@{number}' if key=='esl' else re.search(pattern,qtext,re.I))]
-
-                record={'n':number,'topics':topics,'qPage':rects[0][0],'aPage':answer[0][0] if answer else 1}
+                qtext='\n'.join(qp[p-1].get_text('text',clip=fitz.Rect(rect)*qp[p-1].derotation_matrix,sort=is_mcq) for p,rect in rects)
+                topics, complete = question_scope(key, qtext, number=number, year=row['year'], mcq=is_mcq,
+                                                  answer=choice_answers.get(number), paper=stem)
+                record={'n':number,'topics':topics,'scopeComplete':complete,'qPage':rects[0][0],'aPage':answer[0][0] if answer else 1}
                 if dest:
                     record.update(q=render(qp,rects,dest,f'{stem}-q{number}'),a=render(ms,answer,dest,f'{stem}-a{number}'))
                 else:
@@ -237,6 +236,7 @@ def main():
             (args.output/'data/extra-downloads.json').write_text(json.dumps(downloads, separators=(',', ':'))+'\n')
             if args.output.resolve() == DIST.resolve():
                 compact_legacy(DIST)
+                migrate_physics(DIST)
         workers=max(1,min(8,len(os.sched_getaffinity(0))))
         with ProcessPoolExecutor(max_workers=workers) as pool:
             for key,stem,rows,error in pool.map(partial(build,cache=cache,dest=assets,fetch=False),jobs,chunksize=1):
@@ -245,7 +245,7 @@ def main():
                 else:
                     grouped[key][stem]=rows
         for key,papers in grouped.items():
-            print(key,len(papers),'of',len(catalog[key]),'papers;',sum(map(len,papers.values())),'questions;',sum(bool(q.get('a')) for rows in papers.values() for q in rows),'answer crops;',sum(bool(q['topics']) for rows in papers.values() for q in rows),'chapter matches',flush=True)
+            print(key,len(papers),'of',len(catalog[key]),'papers;',sum(map(len,papers.values())),'questions;',sum(bool(q.get('a')) for rows in papers.values() for q in rows),'answer crops;',sum(bool(q['topics']) for rows in papers.values() for q in rows),'chapter matches;',sum(q['scopeComplete'] for rows in papers.values() for q in rows),'complete scopes',flush=True)
             if assets:
                 if len(papers) < len(catalog[key]) * .95:
                     raise SystemExit(f'Unexpected extraction shortfall for {key}; previous site remains live')

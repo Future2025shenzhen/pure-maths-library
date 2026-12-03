@@ -1,62 +1,779 @@
 {
   "P4": [
-    ["代数与部分分式", "partial fractions|algebraic division|improper fraction|in partial fractions"],
-    ["证明", "prove by contradiction|proof by contradiction|counter.example|disprove|prove that there are no"],
-    ["坐标几何", "parametric|cartesian equation|parameter t"],
-    ["二项式展开", "binomial|expansion in ascending|validity of the expansion"],
-    ["三角函数", "double.angle|compound angle|\\bsin\\b|\\bcos\\b|\\btan\\b|trigonometric"],
-    ["微分", "differentiat|gradient|stationary point|rate of change|normal to the curve|tangent to|implicit differentiation"],
-    ["积分", "integrat|volume of revolution|area of the region|trapezium rule"],
-    ["微分方程", "differential equation|general solution"],
-    ["向量", "vectors?|scalar product|position vector|angle between the lines"]
+    [
+      "证明",
+      "Proof",
+      "proof by contradiction|prove by contradiction|irrational|no (?:positive|integer|real) solutions|integer solutions"
+    ],
+    [
+      "部分分式",
+      "Partial fractions",
+      "partial fractions|partial fraction|algebraic division|find the values of (?:the )?constants A, B and C|≡ Ax"
+    ],
+    [
+      "平面坐标几何",
+      "Coordinate geometry in the (x, y) plane",
+      "parametric|cartesian equation|parameter t"
+    ],
+    [
+      "二项式展开",
+      "Binomial expansion",
+      "binomial|expan(?:d|sion).{0,65}(?:ascending|powers of|valid|terms)|validity of the expansion"
+    ],
+    [
+      "微分",
+      "Differentiation",
+      "implicit(?:ly)?|differentiat|tangent to (?:c|the curve)|normal to (?:c|the curve)|stationary point|rate of (?:change|increase|decrease)|decreas\\w* at a constant rate|increas\\w* at a constant rate|turning point|d\\s+d\\s+y\\s+x|rate at which|[fg]\\s*[′\\x27]\\s*\\("
+    ],
+    [
+      "积分",
+      "Integration",
+      "integrat|volume of (?:revolution|the solid)|area of (?:the )?(?:shaded )?region|differential equation|general solution|constant of integration|trapezium rule|find the exact area|\\bsubstitution\\b.{0,70}\\b(?:transform|find|show)\\b|\\bintegral\\b|∫|volume.{0,60}solid|d\\s+d\\s+[hv]\\s+t|substitution.{0,55}transforms"
+    ],
+    [
+      "向量",
+      "Vectors",
+      "\\bvectors?\\b|scalar product|position vector|skew lines|angle between the lines|\\b(?:P[QR]|R[QP]|Q[RP])\\s*→|with respect to a fixed origin.{0,35}equations of (?:the )?lines|equations? of lines?\\s*l"
+    ]
   ],
   "S1": [
-    ["数据描述与图表", "quartile|histogram|frequency density|standard deviation|median|box plot|skewness|outlier"],
-    ["概率与事件", "independent events|mutually exclusive|venn diagram|tree diagram|conditional probability"],
-    ["离散随机变量", "discrete random|probability distribution|probability function|\\bvar\\s*\\(|expectation"],
-    ["相关与回归", "regression|product moment correlation|scatter diagram|least squares"],
-    ["正态分布", "normal distribution|normally distributed|standard normal|normal random variable"]
+    [
+      "数学建模",
+      "Mathematical modelling",
+      "mathematical model|stages of (?:a|the) model|mathematical modelling|statistical models?"
+    ],
+    [
+      "位置量数与离散量数",
+      "Measures of location and spread",
+      "mean (?:of|mark|and)|standard deviation|quartile|interquartile range|\\bmedian\\b|variance|\\bcoding\\b|estimate the mean|linear interpolation|class boundaries"
+    ],
+    [
+      "数据表示",
+      "Representations of data",
+      "histogram|frequency density|box (?:and whisker )?(?:plot|diagram)|stem.and.leaf|\\bskew(?:ed|ness)?\\b|\\boutliers?\\b|cumulative frequency"
+    ],
+    [
+      "概率",
+      "Probability",
+      "probability|\\bP\\(|independent events|mutually exclusive|venn diagram|tree diagram|conditional probability|randomly selected|chosen at random|exactly \\d+ of"
+    ],
+    [
+      "相关与回归",
+      "Correlation and regression",
+      "regression|product moment correlation|scatter diagram|least squares|correlation coefficient"
+    ],
+    [
+      "离散随机变量",
+      "Discrete random variables",
+      "discrete random|probability distribution|probability function|cumulative distribution|\\bVar\\s*\\(|\\bE\\s*\\([A-Z]|expectation"
+    ],
+    [
+      "正态分布",
+      "The normal distribution",
+      "normal distribution|normally distributed|standard normal|normal random variable"
+    ]
   ],
   "M1": [
-    ["运动学", "acceleration|velocity|displacement|comes to rest|uniformly accelerating|speed.time"],
-    ["力、摩擦与牛顿定律", "friction|coefficient of friction|resultant force|normal reaction|newton"],
-    ["连接物体", "pulley|connected by|light inextensible|tension in the string"],
-    ["动量与冲量", "impulse|momentum|collid|collision"],
-    ["力矩与平衡", "\\bmoments?\\b|uniform rod|in equilibrium|pivot|hinge"]
-  ],
-  "chemistry": [
-    ["物质状态与扩散", "diffusion|boiling point|melting point|kinetic particle|state of matter"],
-    ["原子、元素与化学键", "proton|neutron|electron shell|ionic bond|covalent|metallic bonding|isotope|dot.and.cross"],
-    ["化学计量", "moles? of|avogadro|relative formula mass|empirical formula|percentage yield|limiting reactant"],
-    ["电化学", "electrolysis|electrode|cathode|anode|fuel cell"],
-    ["能量、反应速率与平衡", "enthalpy|exothermic|endothermic|activation energy|rate of reaction|equilibrium|bond entr"],
-    ["酸、碱与盐", "neutralis|alkali|acidic|titration|salt preparation|universal indicator|\\bpH\\b"],
-    ["周期表与金属", "group vii|group i\\b|transition element|periodic table|reactivity series|alloy|extraction of|blast furnace"],
-    ["环境化学", "greenhouse|climate change|air pollution|sulfur dioxide|water treatment"],
-    ["有机化学", "alkane|alkene|alcohol|carboxylic|ester|polymer|cracking|homologous series|structural formula"],
-    ["实验技能与化学分析", "chromatograph|distillation|filter paper|precipitate|test for|gas syringe|independent variable"]
+    [
+      "力学中的数学模型",
+      "Mathematical models in mechanics",
+      "modelling assumption|mathematical model|justify.{0,50}as a particle|reason.{0,55}modelled as"
+    ],
+    [
+      "匀加速运动",
+      "Constant acceleration",
+      "constant acceleration|constant deceleration|uniform(?:ly)? accelerat|velocity.time|speed.time|displacement.time|comes? to rest|distance (?:travelled|moved|fallen)|released from rest|vertical motion|under gravity|greatest height|find the speed|constant speed.{0,50}straight horizontal road"
+    ],
+    [
+      "力学中的向量",
+      "Vectors in mechanics",
+      "position vectors?|unit vectors?|vector form|in terms of i and j|\\bbearing of\\b|\\bvector\\s*\\(|direction.{0,35}vector"
+    ],
+    [
+      "直线运动质点的动力学",
+      "Dynamics of a particle moving in a straight line",
+      "connected.{0,50}(?:particle|string)|light inextensible|\\bpulley\\b|find.{0,40}(?:acceleration|tension)|resultant force|equation of motion|force F|towbar|vertical cable|\\bresultant of\\b|light(?:,)? inextensible"
+    ],
+    [
+      "力与摩擦",
+      "Forces and friction",
+      "coefficient of friction|rough (?:inclined|horizontal|plane|surface)|\\bfriction\\b|resolve horizontally|resolve vertically|inclined plane|two horizontal forces|pulled along.{0,20}river"
+    ],
+    [
+      "动量与冲量",
+      "Momentum and impulse",
+      "\\bmomentum\\b|\\bimpulse\\b|collid|\\bcollision\\b"
+    ],
+    [
+      "质点静力学",
+      "Statics of a particle",
+      "limiting equilibrium|held in equilibrium|particle.{0,65}in equilibrium|in equilibrium.{0,45}particle"
+    ],
+    [
+      "力矩",
+      "Moments",
+      "\\bmoments?\\b|uniform (?:rod|beam|plank|ladder)|\\bpivot\\b|\\bhinge\\b|about to tilt|centre of mass.{0,45}(?:rod|beam)|non.uniform (?:rod|beam|plank)"
+    ]
   ],
   "biology": [
-    ["生物分类与细胞", "classification|binomial system|dichotomous key|cell structure|organelle|nucleus|magnification"],
-    ["细胞物质运输", "osmosis|diffusion|active transport|water potential|partially permeable"],
-    ["生物分子与酶", "enzyme|catalase|protein structure|biuret|benedict|amylase"],
-    ["植物营养与运输", "photosynth|chlorophyll|stomata|transpiration|xylem|phloem|root hair"],
-    ["人体营养、循环与免疫", "digestion|alimentary|villi|blood vessel|ventricle|artery|antibod|vaccin|pathogen"],
-    ["呼吸与气体交换", "aerobic respiration|anaerobic respiration|alveol|gas exchange|lactic acid|oxygen debt"],
-    ["排泄、协调与体内平衡", "kidney|urea|nephron|homeostasis|insulin|glucagon|reflex|neurone|auxin"],
-    ["生殖、遗传与进化", "fertilisation|menstrual|pollination|gamete|meiosis|allele|inheritance|mutation|natural selection|genotyp"],
-    ["生态与生物技术", "food chain|food web|population growth|ecosystem|conservation|carbon cycle|genetic modification|fermenter"]
+    [
+      "生物的特征与分类",
+      "Characteristics and classification of living organisms",
+      "dichotomous key|binomial|\\bgenus\\b|vertebrate|arthropod|characteristics of living|species name|classification|binominal|characteristics of fish"
+    ],
+    [
+      "细胞",
+      "Cells",
+      "magnification|\\borganelles?\\b|\\bcytoplasm\\b|cell membrane|ribosome|\\bmitochondri\\w*\\b|cell wall|chloroplasts?|specialised cell"
+    ],
+    [
+      "物质进出细胞",
+      "Movement into and out of cells",
+      "\\bosmosis\\b|\\bdiffusion\\b|active transport|water potential|partially permeable|concentration gradient|turgid|plasmolys"
+    ],
+    [
+      "生物分子",
+      "Biological molecules",
+      "benedict|biuret|emulsion test|iodine.{0,40}starch|reducing sugars|fatty acid|glycerol|\\bnucleotide|base pair"
+    ],
+    [
+      "酶",
+      "Enzymes",
+      "\\benzyme\\w*\\b|active site|\\bdenatur|\\bcatalase\\b|\\bamylase\\b|\\bprotease\\b"
+    ],
+    [
+      "植物营养",
+      "Plant nutrition",
+      "photosynth|\\bchlorophyll\\b|limiting factor.{0,45}light|plant.{0,25}mineral ions|compensation point"
+    ],
+    [
+      "人类营养",
+      "Human nutrition",
+      "digest|alimentary canal|\\bvilli?\\b|peristalsis|\\bbile\\b|balanced diet|\\bscurvy\\b|\\bpancreatic juice"
+    ],
+    [
+      "植物运输",
+      "Transport in plants",
+      "\\bxylem\\b|\\bphloem\\b|\\btranspiration\\b|\\btranslocation\\b|root hair|\\bpotometer\\b|vascular bundle"
+    ],
+    [
+      "动物运输",
+      "Transport in animals",
+      "blood vessels?|\\bventricles?\\b|\\batri(?:um|a)\\b|\\barter(?:y|ies)\\b|\\bcapillar|\\bhaemoglobin\\b|blood circulation|\\bplatelets?\\b"
+    ],
+    [
+      "疾病与免疫",
+      "Disease and immunity",
+      "\\bpathogen|\\bantibod|\\bantigen|\\bvaccin|\\bimmun|transmissible disease|cholera|\\bphagocyt"
+    ],
+    [
+      "呼吸与气体交换",
+      "Respiration and gas exchange",
+      "\\brespiration\\b|alveol|gas exchange|lactic acid|oxygen debt|intercostal|breathing rate|\\bventilation\\b"
+    ],
+    [
+      "协调与反应",
+      "Coordination and response",
+      "\\bneurone?|reflex|\\bsynapse|\\bauxin\\b|\\btropism|\\bphototrop|\\bgravitrop|pupil reflex|\\badrenaline\\b|\\bgravitropism"
+    ],
+    [
+      "排泄与内稳态",
+      "Excretion and homeostasis",
+      "\\bkidneys?\\b|\\burea\\b|\\bnephron\\b|\\bhomeostasis\\b|\\binsulin\\b|\\bglucagon\\b|negative feedback|\\bultrafiltration\\b"
+    ],
+    [
+      "植物生殖",
+      "Reproduction in plants",
+      "\\bpollinat|\\bgerminat|\\bpollen\\b|\\bsepal|\\bstigma\\b|\\banther\\b|seed dispersal"
+    ],
+    [
+      "人类生殖",
+      "Reproduction in humans",
+      "\\bmenstrual|\\bplacenta\\b|\\bsperm\\b|oviduct|\\btestes\\b|\\bovulation\\b|\\bcontracep|\\bHIV\\b|\\bumbilical\\b"
+    ],
+    [
+      "染色体、基因与蛋白质",
+      "Chromosomes, genes and proteins",
+      "\\bchromosome|\\bmitosis\\b|\\bmeiosis\\b|\\balleles?\\b|\\binheritance\\b|\\bgenotyp|\\bphenotyp|\\bheterozyg|\\bprotein synthesis\\b|\\bgenetic diagram"
+    ],
+    [
+      "变异与选择",
+      "Variation and selection",
+      "continuous variation|discontinuous variation|\\bmutation|natural selection|selective breeding|antibiotic resistance|\\badaptation\\b"
+    ],
+    [
+      "生物及其环境",
+      "Organisms and their environment",
+      "food chain|food web|trophic level|carbon cycle|nitrogen cycle|population growth|energy transfer|\\bdecompos|\\becosystem\\b|\\bbiodiversity\\b"
+    ],
+    [
+      "人类对生态系统的影响",
+      "Human influences on ecosystems",
+      "\\bconservation\\b|\\bdeforestation\\b|\\beutrophication\\b|\\boverfishing\\b|\\bpollution\\b|\\bhabitat destruction|endangered species|sustainable resource"
+    ],
+    [
+      "生物技术与基因改造",
+      "Biotechnology and genetic modification",
+      "\\bgenetic(?:ally)? modif|\\bfermenters?\\b|\\bbiotechnology\\b|\\bplasmid|recombinant DNA|\\bpectinase\\b"
+    ]
   ],
-  "economics": [
-    ["基本经济问题", "scarcity|opportunity cost|production possibility|factors of production|economic goods|free goods"],
-    ["市场、供求与弹性", "demand curve|supply curve|price elasticity|market equilibrium|market failure|external cost|price mechanism"],
-    ["家庭、企业与劳动力", "trade union|labour market|division of labour|economies of scale|production costs|monopoly|profit maxim|wage rate"],
-    ["政府与宏观经济", "inflation|unemployment|fiscal policy|monetary policy|interest rate|aggregate demand|economic growth|tax revenue"],
-    ["发展与人口", "living standards|human development index|poverty|population growth|birth rate|death rate|developing countr"],
-    ["国际贸易与汇率", "exchange rate|balance of payments|current account|trade protection|tariff|quota|free trade|specialisation"]
+  "chemistry": [
+    [
+      "物质状态",
+      "States of matter",
+      "\\bdiffusion\\b|kinetic particle|state of matter|particle arrangement|\\bsublim|\\bcondensation\\b|\\bfreezing\\b|condens(?:ation|ing)|particle motion"
+    ],
+    [
+      "原子结构",
+      "Atomic structure",
+      "\\bisotop|electron shell|electronic configuration|\\bneutrons?\\b|atomic number|mass number"
+    ],
+    [
+      "化学键",
+      "Chemical bonding",
+      "ionic bond|\\bcovalent\\b|metallic bond|dot.and.cross|giant (?:ionic|molecular|covalent)|intermolecular forces|delocalised electrons"
+    ],
+    [
+      "化学式与方程式",
+      "Chemical formulae and equations",
+      "balance (?:the|this) equation|state symbols|symbol equation|word equation|formula for|formula of"
+    ],
+    [
+      "化学计算",
+      "Chemical calculations",
+      "\\bmoles?\\b|\\bavogadro\\b|relative formula mass|empirical formula|percentage yield|limiting reactant|atom economy|percentage purity|concentration.{0,40}mol\\b"
+    ],
+    [
+      "电化学",
+      "Electrochemistry",
+      "\\belectrolys|\\belectrolyte\\b|\\bcathode\\b|\\banode\\b|electroplat|fuel cell"
+    ],
+    [
+      "化学能量学",
+      "Chemical energetics",
+      "\\benthalpy\\b|exothermic|endothermic|energy level diagram|bond energy|bond enthalp"
+    ],
+    [
+      "反应速率",
+      "Rates of reaction",
+      "rate of reaction|reaction rate|collision theory|\\bcatalyst\\b|activation energy|surface area.{0,35}reaction"
+    ],
+    [
+      "可逆反应与平衡",
+      "Reversible reactions and equilibrium",
+      "equilibrium|reversible reaction|contact process|haber process"
+    ],
+    [
+      "氧化还原反应",
+      "Redox reactions",
+      "\\bredox\\b|oxidation (?:state|number)|oxidis(?:ation|ing agent|ed)|reducing agent|\\boxidised\\b"
+    ],
+    [
+      "酸与碱",
+      "Acids and bases",
+      "neutralis|\\balkalis?\\b|universal indicator|\\bpH\\b|bronsted|proton donor|proton acceptor|strong acid|weak acid"
+    ],
+    [
+      "盐的制备",
+      "Preparation of salts",
+      "salt preparation|prepare.{0,45}(?:a salt|crystals)|crystalli[sz]ation of|insoluble salt|excess.{0,25}(?:solid|carbonate)"
+    ],
+    [
+      "元素周期表",
+      "The Periodic Table",
+      "periodic table|group\\s+[017]|group\\s+(?:i|vii|viii)\\b|transition elements?|halogen|noble gas|alkali metal"
+    ],
+    [
+      "金属元素与合金",
+      "Metallic elements and alloys",
+      "\\balloy|\\bbrass\\b|\\bsteel\\b|malleable|\\bductile\\b|properties of metals"
+    ],
+    [
+      "金属的反应性",
+      "Reactivity of metals",
+      "reactivity series|displacement reaction|reactivity of.{0,20}metals|more reactive than"
+    ],
+    [
+      "金属的提取与腐蚀",
+      "Extraction and corrosion of metals",
+      "blast furnace|extraction of.{0,15}(?:metals?|iron|aluminium|zinc)|\\bcorrosion\\b|\\brusting\\b|\\bgalvanis|\\bhematite\\b|\\bbauxite\\b"
+    ],
+    [
+      "环境化学",
+      "Chemistry of our environment",
+      "greenhouse gas|climate change|air pollution|\\bacid rain\\b|water treatment|\\bpotable\\b|flue gas|catalytic converter"
+    ],
+    [
+      "有机化学导论",
+      "Introduction to organic chemistry",
+      "homologous series|structural isomer|displayed formula|structural formula|name the.{0,20}(?:alkane|alkene|alcohol)|functional group"
+    ],
+    [
+      "有机化合物的反应",
+      "Reactions of organic compounds",
+      "addition reaction|substitution reaction|\\besterification\\b|bromine water|\\bfermentation\\b|hydrogenation|carboxylic acid.{0,50}react"
+    ],
+    [
+      "石油化工与聚合物",
+      "Petrochemicals and polymers",
+      "\\bpolymer|\\bmonomer|\\bcracking\\b|\\bpetroleum\\b|\\bcrude oil\\b|fractional distillation of (?:crude oil|petroleum)|\\bnylon\\b"
+    ],
+    [
+      "实验设计与分离技术",
+      "Experimental design and separation techniques",
+      "\\bchromatograph|\\bRf value\\b|filter paper|\\bfiltrat|\\bdistill|gas syringe|independent variable|\\bcontrol variable|experimental design|\\bseparating funnel"
+    ],
+    [
+      "化学分析",
+      "Chemical analysis",
+      "flame test|test for|identify the.{0,25}(?:gas|cation|anion)|\\btitration\\b|precipitate with|limewater|relights?.{0,10}splint|squeaky pop|aqueous silver nitrate|barium nitrate"
+    ]
   ],
   "esl": [
-    ["细节理解", "@1"], ["信息匹配", "@2"], ["笔记提取", "@3"],
-    ["阅读理解", "@4"], ["短篇写作", "@5"], ["长篇写作", "@6"]
-  ]
+    [
+      "简答阅读",
+      "Short-answer questions /"
+    ],
+    [
+      "多项匹配",
+      "Multiple matching /"
+    ],
+    [
+      "笔记提取",
+      "Note completion /"
+    ],
+    [
+      "选择题阅读",
+      "Multiple-choice questions /"
+    ],
+    [
+      "电子邮件写作",
+      "Email writing /"
+    ],
+    [
+      "正式语体写作",
+      "Formal writing /"
+    ],
+    [
+      "旧版阅读摘要",
+      "Summary writing (legacy) /"
+    ]
+  ],
+  "economics": [
+    [
+      "基本经济问题的性质",
+      "The nature of the basic economic problem",
+      "\\bscarcity\\b|scarce resources|finite resources|unlimited wants|basic economic problem"
+    ],
+    [
+      "生产要素",
+      "Factors of production",
+      "factors? of production|\\blabour\\b.{0,30}\\bcapital\\b|reward for (?:enterprise|capital|land|labour)|occupational mobility|geographical mobility"
+    ],
+    [
+      "机会成本",
+      "Opportunity cost",
+      "opportunity cost|next best alternative"
+    ],
+    [
+      "生产可能性曲线图",
+      "Production possibility curve diagrams",
+      "production possibility|production possibilities|\\bPPC\\b"
+    ],
+    [
+      "市场在资源配置中的作用",
+      "The role of markets in allocating resources",
+      "price mechanism|resource allocation|price signals|allocat\\w* resources|market forces"
+    ],
+    [
+      "需求",
+      "Demand",
+      "demand curve|law of demand|conditions of demand|shift.{0,32}demand|substitute goods|complementary goods|normal good|inferior good"
+    ],
+    [
+      "供给",
+      "Supply",
+      "supply curve|law of supply|conditions of supply|shift.{0,32}supply|joint supply"
+    ],
+    [
+      "价格决定",
+      "Price determination",
+      "equilibrium price|market equilibrium|excess demand|excess supply|market clearing"
+    ],
+    [
+      "价格变动",
+      "Price changes",
+      "demand and supply diagram|demand and supply analysis|changes? in market price|effect.{0,55}price and quantity|effect.{0,55}price and output"
+    ],
+    [
+      "需求价格弹性",
+      "Price elasticity of demand (PED)",
+      "price elasticity of demand|\\bPED\\b|inelastic demand|elastic demand|unitary elasticity of demand"
+    ],
+    [
+      "供给价格弹性",
+      "Price elasticity of supply (PES)",
+      "price elasticity of supply|\\bPES\\b|inelastic supply|elastic supply"
+    ],
+    [
+      "市场经济制度",
+      "Market economic system",
+      "market economic system|market economy|free market economy"
+    ],
+    [
+      "市场失灵",
+      "Market failure",
+      "market failure|\\bexternalit|external (?:cost|benefit)|merit goods?|demerit goods?|public goods?|private cost|social cost"
+    ],
+    [
+      "混合经济制度",
+      "Mixed economic system",
+      "mixed economic system|mixed economy|\\bprivatis|\\bnationalis|maximum price|minimum price"
+    ],
+    [
+      "货币与银行",
+      "Money and banking",
+      "functions? of money|medium of exchange|store of value|commercial banks?|banking services|barter"
+    ],
+    [
+      "家庭",
+      "Households",
+      "households?.{0,35}(?:saving|spending|borrowing)|propensity to save|disposable income|consumer expenditure"
+    ],
+    [
+      "劳动者",
+      "Workers",
+      "\\bwages?\\b|labour market|\\bearnings\\b|choice of occupation|wage differentials"
+    ],
+    [
+      "企业",
+      "Firms",
+      "sole trader|public limited compan|private limited compan|multinational compan|\\bmerger\\b|\\btakeover\\b|horizontal integration|vertical integration"
+    ],
+    [
+      "企业与生产",
+      "Firms and production",
+      "division of labour|labour.intensive|capital.intensive|economies of scale|diseconomies of scale|labour productivity"
+    ],
+    [
+      "企业成本、收益与目标",
+      "Firms’ costs, revenue and objectives",
+      "profit maxim|total revenue|total costs?|average costs?|average revenue|fixed costs?|variable costs?|break.even"
+    ],
+    [
+      "市场类型",
+      "Types of markets",
+      "\\bmonopol|perfect competition|competitive market|market structure|barriers to entry"
+    ],
+    [
+      "政府的宏观经济干预",
+      "Government macroeconomic intervention",
+      "macroeconomic aims|government objectives|conflict between.{0,42}(?:aims|objectives)|government spending on public services"
+    ],
+    [
+      "财政政策",
+      "Fiscal policy",
+      "fiscal policy|direct tax|indirect tax|progressive tax|regressive tax|budget deficit|budget surplus|tax revenue"
+    ],
+    [
+      "货币政策",
+      "Monetary policy",
+      "monetary policy|interest rates?|money supply|credit controls?"
+    ],
+    [
+      "供给侧政策",
+      "Supply-side policy",
+      "supply.side polic|deregulat|education and training|policies to increase productivity"
+    ],
+    [
+      "经济增长",
+      "Economic growth",
+      "economic growth|real GDP|gross domestic product|recession|\\breal output\\b"
+    ],
+    [
+      "就业与失业",
+      "Employment and unemployment",
+      "\\bunemployment\\b|labour force|\\bemployment rate\\b|frictional unemployment|structural unemployment"
+    ],
+    [
+      "通货膨胀",
+      "Inflation",
+      "\\binflation\\b|\\bdeflation\\b|consumer price index|cost.push|demand.pull|price level"
+    ],
+    [
+      "生活水平",
+      "Living standards",
+      "standards? of living|living standards?|human development index|\\bHDI\\b|GDP per (?:head|capita)"
+    ],
+    [
+      "贫困",
+      "Poverty",
+      "\\bpoverty\\b|poverty line|income inequality|basic necessities"
+    ],
+    [
+      "人口",
+      "Population",
+      "population growth|\\bbirth rate\\b|\\bdeath rate\\b|\\bmigration\\b|ageing population|dependency ratio|\\bfertility rate\\b"
+    ],
+    [
+      "国家间经济发展差异",
+      "Differences in economic development between countries",
+      "economic development|developing countr|developed countr|levels of development"
+    ],
+    [
+      "专业化与自由贸易",
+      "Specialisation and free trade",
+      "absolute advantage|comparative advantage|free trade|international specialisation|speciali[sz]ation in (?:production|the production)"
+    ],
+    [
+      "全球化与贸易限制",
+      "Globalisation and trade restrictions",
+      "\\bglobali[sz]ation\\b|trade protection|trade restrictions?|\\btariffs?\\b|import quota|\\bembargo\\b"
+    ],
+    [
+      "外汇汇率",
+      "Foreign exchange rates",
+      "exchange rate|exchange value|currency appreciat|currency depreciat|\\bdevaluation\\b|floating exchange"
+    ],
+    [
+      "国际收支经常账户",
+      "Current account of the balance of payments",
+      "balance of payments|current account|trade deficit|trade surplus|balance of trade|trade in goods|trade in services"
+    ]
+  ],
+  "sources": {
+    "P4": "https://www.pearson.com/international-schools/international-a-level-answers.html",
+    "S1": "https://www.pearson.com/content/dam/one-dot-com/one-dot-com/international-schools/pdfs/secondary-curriculum/international-a-levels/mathematics/International-A-Level-Mathematics-Statistics-1-Student-Book-sample.pdf",
+    "M1": "https://www.pearson.com/content/dam/one-dot-com/one-dot-com/international-schools/pdfs/secondary-curriculum/international-a-levels/mathematics/International-A-Level-Mathematics-Mechanics-1-Student-Book-sample.pdf",
+    "biology": "https://www.cambridge.org/9781108936767",
+    "chemistry": "https://www.cambridge.org/9781108951609",
+    "economics": "https://www.cambridge.org/9781009814577",
+    "esl": "https://www.cambridgeinternational.org/Images/721337-2027-2029-syllabus.pdf"
+  },
+  "legacy": {
+    "P4": [
+      [
+        2
+      ],
+      [
+        1
+      ],
+      [
+        3
+      ],
+      [
+        4
+      ],
+      [
+        3,
+        5,
+        6
+      ],
+      [
+        5
+      ],
+      [
+        6
+      ],
+      [
+        6
+      ],
+      [
+        7
+      ]
+    ],
+    "S1": [
+      [
+        2,
+        3
+      ],
+      [
+        4
+      ],
+      [
+        6
+      ],
+      [
+        5
+      ],
+      [
+        7
+      ]
+    ],
+    "M1": [
+      [
+        2,
+        3
+      ],
+      [
+        4,
+        5
+      ],
+      [
+        4
+      ],
+      [
+        6
+      ],
+      [
+        7,
+        8
+      ]
+    ],
+    "biology": [
+      [
+        1,
+        2
+      ],
+      [
+        3
+      ],
+      [
+        4,
+        5
+      ],
+      [
+        6,
+        8
+      ],
+      [
+        7,
+        9,
+        10
+      ],
+      [
+        11
+      ],
+      [
+        12,
+        13
+      ],
+      [
+        14,
+        15,
+        16,
+        17
+      ],
+      [
+        18,
+        19,
+        20
+      ]
+    ],
+    "chemistry": [
+      [
+        1
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        4,
+        5
+      ],
+      [
+        6
+      ],
+      [
+        7,
+        8,
+        9,
+        10
+      ],
+      [
+        11,
+        12
+      ],
+      [
+        13,
+        14,
+        15,
+        16
+      ],
+      [
+        17
+      ],
+      [
+        18,
+        19,
+        20
+      ],
+      [
+        21,
+        22
+      ]
+    ],
+    "economics": [
+      [
+        1,
+        2,
+        3,
+        4
+      ],
+      [
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14
+      ],
+      [
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21
+      ],
+      [
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28
+      ],
+      [
+        29,
+        30,
+        31,
+        32
+      ],
+      [
+        33,
+        34,
+        35,
+        36
+      ]
+    ],
+    "esl": [
+      [
+        1
+      ],
+      [
+        2
+      ],
+      [
+        3
+      ],
+      [
+        4,
+        7
+      ],
+      [
+        5
+      ],
+      [
+        6
+      ]
+    ]
+  }
 }

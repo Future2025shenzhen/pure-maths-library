@@ -18,6 +18,10 @@ MATH_REVIEW = {
     ('P4-2025-6-base', 4): [2, 6],
     ('P4-2024-6-base', 1): [6],
     ('P4-2021-1-base', 8): [7],
+    ('addmaths-2025-6-12', 1): [3, 4],
+    ('addmaths-2025-6-12', 12): [12, 15],
+    ('addmaths-2019-6-12', 2): [2, 3],
+    ('addmaths-2019-6-12', 10): [12],
 }
 
 
@@ -107,8 +111,13 @@ def addmaths_scope(text, scheme, year):
         chapters.discard(15)
     if 16 in chapters and not re.search(r'stationary point|tangent|normal|differentiate|integrat', prompt, re.I):
         chapters.difference_update((12, 15))
-    if 8 in chapters and not re.search(r'solve.{0,35}(?:sin|cos|tan)|trigonometr|identity', prompt, re.I):
-        chapters.discard(9)
+    if 8 in chapters:
+        if not re.search(r'solve.{0,35}(?:sin|cos|tan)|trigonometr|identity', prompt, re.I):
+            chapters.discard(9)
+        if not re.search(r'equation of (?:the|a) circle|coordinates of the centre', combined, re.I):
+            chapters.discard(7)
+        if not re.search(r'integrat|∫|\bdx\b|area under (?:the|a) curve', combined, re.I):
+            chapters.discard(15)
     if year >= 2025:
         chapters.discard(17)
     direct = hits('addmaths', prompt) & chapters

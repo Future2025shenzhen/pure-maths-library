@@ -96,8 +96,11 @@ def question_ranges(document, starts, key, scheme=False):
             cut = fitz.Rect(33,top,rect.width-33,bottom)
             if page_number != start:
                 content = page.get_text('text', clip=cut * page.derotation_matrix)
-                if re.search(r'BLANK PAGE|Copyright Acknowledgements', content, re.I):
-                    if key == 'addmaths' or len(re.sub(r'BLANK PAGE|Copyright Acknowledgements', '', content, flags=re.I).strip()) < 20 or 'Copyright Acknowledgements' in content:
+                if key == 'addmaths':
+                    if re.search(r'^\s*BLANK PAGE\s*$', content, re.I | re.M):
+                        continue
+                elif re.search(r'BLANK PAGE|Copyright Acknowledgements', content, re.I):
+                    if len(re.sub(r'BLANK PAGE|Copyright Acknowledgements', '', content, flags=re.I).strip()) < 20 or 'Copyright Acknowledgements' in content:
                         continue
                 if not content.strip() and not page.get_image_info() and not page.get_drawings():
                     continue
@@ -114,6 +117,16 @@ def question_ranges(document, starts, key, scheme=False):
                 geometry[page_number] = page_geometry(page)
             if key in KEYS:
                 cut = pearson_content_box(page, cut, geometry[page_number])
+            if key == 'addmaths':
+                # Cambridge prints registration marks near the top and bottom
+                # of the page outside its working area.
+                top_margin = 58.5 if page_number == start and y < 60 else 60
+                cut = fitz.Rect(42, max(cut.y0, top_margin), rect.width - 42, min(cut.y1, rect.height - 52))
+                for box, line in geometry[page_number][0]:
+                    if line.startswith('Permission to reproduce items'):
+                        cut.y1 = min(cut.y1, box.y0 - 2)
+                if cut.height <= 8:
+                    continue
             compact = compact_question(page, cut, geometry=geometry[page_number], pearson=key in KEYS)
             if not compact and page_number == start:
                 compact = [cut]
@@ -198,11 +211,14 @@ def build(item, cache, dest, fetch):
                 raise ValueError('question or answer crop is missing')
             choice_answers=answer_key(ms) if is_mcq else {}
             out=[]
+            detected_marks = 0
             for number,rects in qrects.items():
                 if number in omitted:
                     continue
                 answer=arects.get(number,[]) if number+1 in astarts or astarts.keys()==qstarts.keys() else []
                 qtext='\n'.join(qp[p-1].get_text('text',clip=fitz.Rect(rect)*qp[p-1].derotation_matrix,sort=is_mcq) for p,rect in rects)
+                if key == 'addmaths':
+                    detected_marks += sum(int(mark) for mark in re.findall(r'\[\s*(\d{1,2})\s*\]', qtext))
                 topics, complete = question_scope(key, qtext, number=number, year=row['year'], mcq=is_mcq,
                                                   answer=choice_answers.get(number), paper=stem,
                                                   scheme_text='\n'.join(ms[p-1].get_text('text', clip=fitz.Rect(c)*ms[p-1].derotation_matrix)
@@ -213,6 +229,8 @@ def build(item, cache, dest, fetch):
                 else:
                     record['a']=bool(answer)
                 out.append(record)
+            if key == 'addmaths' and detected_marks != 80:
+                raise ValueError(f'expected all 80 marks in question crops, found {detected_marks}')
             return key,stem,out,None
     except (ValueError,RuntimeError,IndexError,FileNotFoundError) as error:
         return key,stem,[],str(error)

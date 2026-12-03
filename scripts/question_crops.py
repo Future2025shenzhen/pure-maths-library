@@ -7,6 +7,7 @@ import fitz
 ANSWER_RULE = re.compile(r'[_.·…–— \-]{8,}')
 PAGE_LABEL = re.compile(
     r'Question\s+\d+\s+continued|BLANK PAGE|\[?Turn over\]?|'
+    r'Question\s+\d+\s+is printed on the next page\.?|'
     r'DO NOT WRITE IN THIS AREA|Leave\s*blank|\*[A-Z0-9]{8,}\*', re.I
 )
 

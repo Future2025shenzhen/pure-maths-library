@@ -36,8 +36,16 @@ function setChapters(topics) {
   chapterList.hidden=false;
   chapterTitles=topics.map(([name])=>name);
   for (const [id, [name]] of topics.entries()) {
-    const label = document.createElement('label');
-    label.className = 'extra-chapter-option';
+    const label = document.createElement('div');
+    label.className = 'chapter-row';
+    const only=document.createElement('button');
+    only.type='button';only.className='chapter-pick';only.textContent=`${id+1} · ${name}`;
+    only.onclick=()=>{
+      selections=new Set([id]);
+      updateChapterControls();
+      form.querySelector('[name=scope][value=targeted]').checked=true;
+      form.dispatchEvent(new Event('change'));
+    };
     const input = document.createElement('input');
     input.type = 'checkbox';
     input.value = id;
@@ -45,9 +53,28 @@ function setChapters(topics) {
       if(input.checked) selections.add(id); else selections.delete(id);
       if(scope()==='all')form.querySelector('[name=scope][value=targeted]').checked=true;
     });
-    label.append(input, document.createTextNode(name));
+    const checkLabel=document.createElement('label');
+    checkLabel.className='chapter-add';
+    input.setAttribute('aria-label','多选 · '+name);checkLabel.append(input);
+    label.append(only,checkLabel);
     chapterList.append(label);
   }
+  for(const [selector, all] of [['extra-all',true],['extra-clear',false]]){
+    $(selector).onclick=()=>{
+      selections=new Set(all?topics.map((_,id)=>id):[]);
+      form.querySelector('[name=scope][value=targeted]').checked=true;
+      updateChapterControls();
+      form.dispatchEvent(new Event('change'));
+    };
+  }
+}
+
+function updateChapterControls(){
+ for(const item of chapterList.querySelectorAll('.chapter-row')){
+   const input=item.querySelector('input'),button=item.querySelector('button');
+   input.checked=selections.has(Number(input.value));
+   button.classList.toggle('selected',input.checked);
+ }
 }
 
 function matchesChapters(content) {
@@ -81,8 +108,8 @@ function configure(subject, unit, records) {
   $('subject-title').textContent = title + '真题';
   $('subject-details').textContent = `${isMath ? 'Pearson Edexcel IAL' : 'Cambridge IGCSE'} · ${code} · 2019–2025 年 6 月`;
   const tabs = {
-    'subject-tab': isMath && originals.includes(unit) ? `past.html?stage=${unit}` : href,
-    'saved-tab': isMath && originals.includes(unit) ? `past.html?stage=${unit}&record=saved` : href + '&view=saved',
+    'subject-tab': isMath ? `past.html?stage=${unit}` : href,
+    'saved-tab': isMath ? `past.html?stage=${unit}&record=saved` : href + '&view=saved',
     'archive-tab': href + '&view=archive'
   };
   for (const [id, target] of Object.entries(tabs)) $(id).href = target;
@@ -94,15 +121,10 @@ function configure(subject, unit, records) {
   $('syllabus-note').textContent = note;
   document.title = title + '真题 · Pure Practice';
   if (isMath) {
-    const nav = $('math-units');
-    nav.hidden = false;
-    units.forEach(value => {
-      const target = archive ? `extra-papers.html?unit=${value}&view=archive` :
-        originals.includes(value) ? `past.html?stage=${value}${mode==='saved'?'&record=saved':''}` :
-        `extra-papers.html?unit=${value}${mode==='saved'?'&view=saved':''}`;
-      const a = addLink(nav, target, value);
-      if (value === unit) a.setAttribute('aria-current', 'page');
-    });
+    $('archive-unit-control').hidden=false;
+    const control=$('archive-unit');
+    for(const value of units)control.add(new Option(value,value,value===unit,value===unit));
+    control.addEventListener('change',()=>location.assign(`extra-papers.html?unit=${control.value}&view=archive`));
     addLink($('archive-sources'), 'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/mathematics-2018.html', 'Pearson IAL 数学大纲', true);
   } else {
     addLink($('archive-sources'), syllabus + official, 'Cambridge 2027 考试大纲', true);
@@ -134,9 +156,9 @@ function paperKey(key, entry) {
 function addCrops(container, files, label) {
   files.forEach(([name, width, height, sourcePage]) => {
     const preview=document.createElement('a');
-    preview.href='assets/extra-practice/'+name;preview.target='_blank';preview.rel='noopener';preview.className='exam-image-link';
+    preview.href='assets/extra-practice/'+name+'?v=trim3';preview.target='_blank';preview.rel='noopener';preview.className='exam-image-link';
     const img = document.createElement('img');
-    img.src = 'assets/extra-practice/' + name;
+    img.src = 'assets/extra-practice/' + name + '?v=trim3';
     img.width = width;
     img.height = height;
     img.loading = 'lazy';
@@ -228,7 +250,7 @@ function show(subject, unit, storageKey) {
     const group = subject === 'esl' && entry.year < 2024 ? 'old' + entry.paper[0] : entry.paper[0];
     return (!paper.value || group === paper.value) && entry.year >= +from.value && entry.year <= +to.value && (!season.value || entry.month === +season.value);
   });
-  if (!archive) { showQuestions(filtered,unit || subject); return; }
+  if (!archive) { updateChapterControls(); showQuestions(filtered,unit || subject); return; }
   $('paper-count').textContent = `${filtered.length} 套，均附评分标准`;
   const years = new Map();
   for (const entry of filtered) {
@@ -280,7 +302,7 @@ async function load() {
   if (requestedUnit && !Object.hasOwn(math, requestedUnit)) throw Error('未知数学单元。');
   const subject = requestedUnit ? 'maths' : params.get('subject');
   if (!requestedUnit && !Object.hasOwn(subjects, subject)) throw Error('请从首页选择学科。');
-  if (originals.includes(requestedUnit) && !archive) {
+  if (requestedUnit && !archive) {
     location.replace(`past.html?stage=${requestedUnit}${mode==='saved'?'&record=saved':''}`);
     return;
   }

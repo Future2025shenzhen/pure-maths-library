@@ -100,3 +100,26 @@ await restored.initialized;
 assert(vm.runInContext("stage==='P3'&&String(chapter)==='3,4'&&yearFrom==='2021'&&yearTo==='2024'&&record==='undone'",restored));
 assert.deepEqual(errors,[]);
 console.log('PASS math question filters survive switching to favorites and a fresh page load');
+
+const extraCatalog = JSON.parse(read('data/extra-papers.json'));
+const originalFetch = context.fetch;
+context.fetch = restored.fetch = async url => {
+ if(url.startsWith('data/extra-practice-P4.json')){
+  const first=extraCatalog.P4[0],key=`P4-${first.year}-${first.month}-${first.paper||'base'}`;
+  const crop=['fixture.webp',1048,300,2];
+  return {ok:true,json:async()=>({[key]:[{n:1,topics:[0],q:[crop],a:[crop],qPage:2},{n:2,topics:[],q:[crop],a:[],qPage:2}]})};
+ }
+ return originalFetch(url);
+};
+restored.alert=message=>{throw Error(message);};
+await nodes.get('past-stage').listeners.change({target:{value:'P4'}});
+assert.equal(vm.runInContext('stage', restored),'P4');
+assert.equal(vm.runInContext('pool().length', restored),2);
+assert.match(nodes.get('past-results').innerHTML,/fixture\.webp\?v=trim3/);
+assert.match(nodes.get('past-chapter').innerHTML,/部分分式/);
+await nodes.get('past-chapter').listeners.click({target:{closest:()=>({dataset:{pastChapter:'1'}})}});
+assert.equal(vm.runInContext('pool().length', restored),1);
+await nodes.get('past-stage').listeners.change({target:{value:'P3'}});
+assert(vm.runInContext("stage==='P3'&&pool().length>2",restored));
+assert.deepEqual(errors,[]);
+console.log('PASS additional maths units use the original sidebar and question list');

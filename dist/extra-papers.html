@@ -9,8 +9,8 @@
 <link rel="stylesheet" href="account.css?v=5">
 <link rel="stylesheet" href="theme-minimal.css?v=12">
 <link rel="stylesheet" href="site-theme.css?v=2">
-<link rel="stylesheet" href="extra-papers.css?v=3">
-<script type="module" src="extra-papers.js?v=3"></script>
+<link rel="stylesheet" href="extra-papers.css?v=4">
+<script type="module" src="extra-papers.js?v=4"></script>
 </head>
 <body>
 <header class="topbar">
@@ -22,11 +22,11 @@
   <header class="archive-header">
     <h1 id="subject-title">真题档案</h1>
     <p id="subject-details"></p>
-    <nav id="math-units" class="exam-units" aria-label="数学单元" hidden></nav>
   </header>
   <div class="extra-layout">
   <aside class="extra-sidebar" aria-label="练习筛选"><details open id="extra-filter-panel"><summary>筛选范围</summary>
   <form class="archive-controls">
+    <label id="archive-unit-control" hidden>阶段<select id="archive-unit"></select></label>
     <label id="paper-control">卷别<select id="paper"></select></label>
     <label>起始年<select id="from"></select></label>
     <label>结束年<select id="to"></select></label>
@@ -36,7 +36,7 @@
       <label class="scope-option"><input type="radio" name="scope" value="all" checked> 全部题目</label>
       <label class="scope-option"><input type="radio" name="scope" value="targeted"> 针对练习</label>
       <label class="scope-option"><input type="radio" name="scope" value="cross"> 允许跨章节</label>
-      <div id="extra-chapters" hidden></div>
+      <div class="extra-chapter-heading"><strong>章节</strong><button type="button" class="text-button" id="extra-all">全选</button><button type="button" class="text-button" id="extra-clear">清空</button></div><div id="extra-chapters" hidden></div>
     </fieldset>
     <button class="secondary" type="reset">重置筛选</button>
   </form>

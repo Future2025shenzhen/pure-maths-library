@@ -66,6 +66,42 @@ def positions(document, key, row, scheme=False, skip=None, seed=None):
     return result
 
 
+def compact_math_question(page, cut):
+    """Remove ruled writing space while preserving printed text and diagrams."""
+    cut = fitz.Rect(max(cut.x0, 36), cut.y0, min(cut.x1, page.rect.width-36), min(cut.y1, 792))
+    native = cut * page.derotation_matrix
+    words = page.get_text('words', clip=native)
+    lines = {}
+    for word in words:
+        lines.setdefault(word[5:7], []).append(word)
+    meaningful = []
+    ruled = False
+    for line in lines.values():
+        value = ' '.join(w[4] for w in line)
+        if re.fullmatch(r'[_.·–— \-]{8,}', value):
+            ruled = True
+            continue
+        if re.fullmatch(r'Question\s+\d+\s+continued|\(?Total for Question \d+ is \d+ marks?\)?|BLANK PAGE|\[?Turn over\]?', value, re.I):
+            continue
+        meaningful.extend((fitz.Rect(w[:4]) * page.rotation_matrix).y1 for w in line)
+    for drawing in page.get_drawings():
+        rect = drawing['rect'] * page.rotation_matrix
+        if rect.is_infinite or not (cut.x0 <= rect.x0 < rect.x1 <= cut.x1 and cut.y0 <= rect.y0 <= rect.y1 <= cut.y1):
+            continue
+        if rect.height < 2 and rect.width > cut.width*.67:
+            continue
+        meaningful.append(rect.y1)
+    for picture in page.get_image_info():
+        rect = fitz.Rect(picture['bbox']) * page.rotation_matrix
+        if cut.contains(rect):
+            meaningful.append(rect.y1)
+    if not meaningful:
+        return None
+    if ruled:
+        cut.y1 = min(cut.y1, max(meaningful) + 9)
+    return cut if cut.height>8 else None
+
+
 def question_ranges(document, starts, key, scheme=False):
     values = sorted(starts.items(), key=lambda item: item[1])
     output = {}
@@ -86,6 +122,10 @@ def question_ranges(document, starts, key, scheme=False):
                     if len(re.sub(r'BLANK PAGE|Copyright Acknowledgements', '', content, flags=re.I).strip()) < 20 or 'Copyright Acknowledgements' in content:
                         continue
                 if not content.strip() and not page.get_image_info() and not page.get_drawings():
+                    continue
+            if key in KEYS and not scheme:
+                cut=compact_math_question(page,cut)
+                if cut is None:
                     continue
             rectangles.append([page_number+1,list(cut)])
         output[number] = rectangles

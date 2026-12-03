@@ -40,6 +40,6 @@ for (const [subject, code] of Object.entries(codes)) {
     }
   }
   const key = math ? 'unit' : 'subject';
-  assert(read(math ? 'past.html' : 'index.html').includes(`extra-papers.html?${key}=${subject}`));
+  assert(math ? read('past.html').includes(`<option>${subject}</option>`) : read('index.html').includes(`extra-papers.html?${key}=${subject}`));
 }
 console.log('PASS 766 distinct exam and mark-scheme pairs, date cutoffs, current maths units and ESL reading/writing scope');

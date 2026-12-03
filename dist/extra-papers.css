@@ -2,9 +2,6 @@
 .archive-header h1 { font-size: clamp(1.8rem, 4vw, 2.7rem); line-height: 1.24; }
 .archive-header p, .archive-hint, .archive-results p, .archive-sources { color: var(--muted); }
 .archive-header p { margin-top: 5px; }
-.exam-units { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.15rem; }
-.exam-units a { min-width: 46px; padding: .35rem .75rem; border: 1px solid var(--line); border-radius: 7px; background: white; text-align: center; text-decoration: none; }
-.exam-units [aria-current] { background: var(--ink); color: white; border-color: var(--ink); }
 .archive-controls { margin: 1.35rem 0 .85rem; display: flex; align-items: end; gap: .65rem; flex-wrap: wrap; padding: 1rem; border-radius: 12px; border: 1px solid var(--line); background: white; }
 .archive-controls label { display: grid; gap: .3rem; flex: 1 1 115px; font-size: .875rem; min-width: 0; }
 .archive-controls select { min-height: 38px; min-width: 0; }
@@ -37,7 +34,6 @@
 #chapter-filter legend { font-weight:650; }
 #chapter-filter label { display:flex; align-items:center; margin:.3rem 0; gap:.35rem; }
 #extra-chapters { border-top:1px solid var(--line); margin:.5rem 0; padding-top:.35rem; }
-.extra-chapter-option { padding:.2rem 0; }
 .extra-list { min-width:0; }
 .archive-results { margin-top:.75rem; }
 .exam-image-link { display:block;cursor:zoom-in; }
@@ -46,3 +42,6 @@
   .extra-layout{grid-template-columns:1fr}
   .extra-sidebar{position:static;inset:auto;width:auto;max-width:none;max-height:none;transform:none;visibility:visible;box-shadow:none;z-index:auto}
 }
+
+.extra-chapter-heading { display:flex;align-items:center;gap:.5rem;margin-top:.6rem; }
+.extra-chapter-heading strong { margin-right:auto; }

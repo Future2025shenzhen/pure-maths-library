@@ -27,7 +27,35 @@ const openedYears = new Set();
 const originals = ['P1','P2','P3'];
 const mode = ['saved','archive'].includes(params.get('view')) ? params.get('view') : 'practice';
 const archive = mode === 'archive';
-let practice = {}, saved = new Set(), page = 0;
+let practice = {}, saved = new Set(), page = 0, selections = new Set(), chapterTitles=[];
+const scope = () => form.querySelector('[name=scope]:checked').value;
+const chapterList = $('extra-chapters');
+
+function setChapters(topics) {
+  $('chapter-filter').hidden = false;
+  chapterList.hidden=false;
+  chapterTitles=topics.map(([name])=>name);
+  for (const [id, [name]] of topics.entries()) {
+    const label = document.createElement('label');
+    label.className = 'extra-chapter-option';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.value = id;
+    input.addEventListener('change', () => {
+      if(input.checked) selections.add(id); else selections.delete(id);
+      if(scope()==='all')form.querySelector('[name=scope][value=targeted]').checked=true;
+    });
+    label.append(input, document.createTextNode(name));
+    chapterList.append(label);
+  }
+}
+
+function matchesChapters(content) {
+  if (scope() === 'all') return true;
+  const topics = content.topics || [];
+  if (!topics.length || !selections.size) return false;
+  return scope() === 'cross' ? topics.some(id => selections.has(id)) : topics.every(id => selections.has(id));
+}
 
 function addLink(target, href, label, external = false) {
   const a = document.createElement('a');
@@ -105,6 +133,8 @@ function paperKey(key, entry) {
 
 function addCrops(container, files, label) {
   files.forEach(([name, width, height, sourcePage]) => {
+    const preview=document.createElement('a');
+    preview.href='assets/extra-practice/'+name;preview.target='_blank';preview.rel='noopener';preview.className='exam-image-link';
     const img = document.createElement('img');
     img.src = 'assets/extra-practice/' + name;
     img.width = width;
@@ -112,7 +142,7 @@ function addCrops(container, files, label) {
     img.loading = 'lazy';
     img.decoding = 'async';
     img.alt = `${label} · 原卷第 ${sourcePage} 页`;
-    container.append(img);
+    preview.append(img);container.append(preview);
   });
 }
 
@@ -120,7 +150,7 @@ function showQuestions(filtered, key) {
   const rows = filtered.flatMap(entry => {
     const stem = paperKey(key, entry);
     return (practice[stem] || []).map(content => ({entry, content, id: `${stem}-${content.n}`}));
-  }).filter(row => mode !== 'saved' || saved.has(row.id));
+  }).filter(row => matchesChapters(row.content) && (mode !== 'saved' || saved.has(row.id)));
   $('paper-count').textContent = `${rows.length} 道题`;
   page = Math.min(page, Math.max(0, Math.ceil(rows.length/5)-1));
   items.replaceChildren();
@@ -152,6 +182,12 @@ function showQuestions(filtered, key) {
     answer.append(summary);
     answer.addEventListener('toggle', () => {
       if (!answer.open || answer.children.length > 1) return;
+      if(content.topics?.length){
+        const title=document.createElement('p');
+        title.className='archive-hint';
+        title.textContent='考点：'+content.topics.map(id=>chapterTitles[id]).filter(Boolean).join('、');
+        answer.append(title);
+      }
       addCrops(answer, content.a, '官方评分标准');
       addLink(answer, entry.ms + '#page=' + content.aPage, content.a.length ? '查看完整评分标准' : '打开完整评分标准核对本题', true);
     });
@@ -162,7 +198,7 @@ function showQuestions(filtered, key) {
     card.append(links);
     items.append(card);
   }
-  if (!rows.length) items.textContent = mode === 'saved' ? '当前筛选范围内暂无收藏。' : '当前筛选范围暂无可用的逐题裁图，可切换到「整卷」。';
+  if (!rows.length) items.textContent = mode === 'saved' ? '当前筛选范围内暂无收藏。' : '当前范围内没有匹配题目。可调整章节或切回全部题目。';
   if (rows.length > 5) {
     const nav = document.createElement('nav');
     nav.className = 'exam-question-pagination';
@@ -187,7 +223,7 @@ function addPdf(target, url, label) {
 }
 
 function show(subject, unit, storageKey) {
-  try { sessionStorage.setItem(storageKey, JSON.stringify([paper.value, from.value, to.value, season.value])); } catch {}
+  try { sessionStorage.setItem(storageKey, JSON.stringify([paper.value, from.value, to.value, season.value,scope(),[...selections]])); } catch {}
   const filtered = entries.filter(entry => {
     const group = subject === 'esl' && entry.year < 2024 ? 'old' + entry.paper[0] : entry.paper[0];
     return (!paper.value || group === paper.value) && entry.year >= +from.value && entry.year <= +to.value && (!season.value || entry.month === +season.value);
@@ -256,17 +292,26 @@ async function load() {
   if (!Array.isArray(entries)) throw Error('真题档案不可用。');
   const storageKey = configure(subject, requestedUnit, entries);
   if (!archive) {
-    const response = await fetch(`data/extra-practice-${requestedUnit || subject}.json?v=1`);
+    const [response, taxonomy] = await Promise.all([
+      fetch(`data/extra-practice-${requestedUnit || subject}.json?v=2`),
+      fetch('data/extra-topics.json?v=1').then(r => r.json())
+    ]);
+    setChapters(taxonomy[requestedUnit || subject]);
     if (!response.ok) throw Error('逐题资料正在准备，可先打开「整卷」。');
     practice = await response.json();
     try { saved = new Set(JSON.parse(localStorage.getItem('pure-extra-saved-v1')) || []); } catch {}
     const coverage = Object.keys(practice).length;
-    $('syllabus-note').textContent += ` 逐题已收录 ${coverage} / ${entries.length} 套；全部题卷可在「整卷」查看。`;
+    $('syllabus-note').textContent += ` 逐题已收录 ${coverage} / ${entries.length} 套。章节按原题内容自动归类，未归类题目可在「全部题目」中练习。`;
   } else if (!originals.includes(requestedUnit)) {
     $('syllabus-note').textContent += ' 打开来源 PDF 后，可用浏览器的「下载」保存到手机，再用微信分享。';
   }
   try {
     const values = JSON.parse(sessionStorage.getItem(storageKey));
+    if(!archive && Array.isArray(values)){
+      for(const radio of form.querySelectorAll('[name=scope]'))if(radio.value===values[4])radio.checked=true;
+      selections=new Set(Array.isArray(values[5])?values[5]:[]);
+      for(const checkbox of chapterList.querySelectorAll('input'))checkbox.checked=selections.has(Number(checkbox.value));
+    }
     [paper, from, to, season].forEach((control, index) => {
       if ([...control.options].some(option => option.value === values?.[index])) control.value = values[index];
     });
@@ -280,7 +325,8 @@ async function load() {
     }
     page=0;render();
   });
-  form.addEventListener('reset', () => { openedYears.clear(); page=0; requestAnimationFrame(render); });
+  form.addEventListener('reset', () => { openedYears.clear(); selections.clear(); page=0; requestAnimationFrame(render); });
+  if (matchMedia('(max-width: 720px)').matches) $('extra-filter-panel').open=false;
   render();
 }
 mountAccountLink().catch(console.error);

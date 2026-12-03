@@ -1,0 +1,62 @@
+{
+  "P4": [
+    ["代数与部分分式", "partial fractions|algebraic division|improper fraction|in partial fractions"],
+    ["证明", "prove by contradiction|proof by contradiction|counter.example|disprove|prove that there are no"],
+    ["坐标几何", "parametric|cartesian equation|parameter t"],
+    ["二项式展开", "binomial|expansion in ascending|validity of the expansion"],
+    ["三角函数", "double.angle|compound angle|\\bsin\\b|\\bcos\\b|\\btan\\b|trigonometric"],
+    ["微分", "differentiat|gradient|stationary point|rate of change|normal to the curve|tangent to|implicit differentiation"],
+    ["积分", "integrat|volume of revolution|area of the region|trapezium rule"],
+    ["微分方程", "differential equation|general solution"],
+    ["向量", "vectors?|scalar product|position vector|angle between the lines"]
+  ],
+  "S1": [
+    ["数据描述与图表", "quartile|histogram|frequency density|standard deviation|median|box plot|skewness|outlier"],
+    ["概率与事件", "independent events|mutually exclusive|venn diagram|tree diagram|conditional probability"],
+    ["离散随机变量", "discrete random|probability distribution|probability function|\\bvar\\s*\\(|expectation"],
+    ["相关与回归", "regression|product moment correlation|scatter diagram|least squares"],
+    ["正态分布", "normal distribution|normally distributed|standard normal|normal random variable"]
+  ],
+  "M1": [
+    ["运动学", "acceleration|velocity|displacement|comes to rest|uniformly accelerating|speed.time"],
+    ["力、摩擦与牛顿定律", "friction|coefficient of friction|resultant force|normal reaction|newton"],
+    ["连接物体", "pulley|connected by|light inextensible|tension in the string"],
+    ["动量与冲量", "impulse|momentum|collid|collision"],
+    ["力矩与平衡", "\\bmoments?\\b|uniform rod|in equilibrium|pivot|hinge"]
+  ],
+  "chemistry": [
+    ["物质状态与扩散", "diffusion|boiling point|melting point|kinetic particle|state of matter"],
+    ["原子、元素与化学键", "proton|neutron|electron shell|ionic bond|covalent|metallic bonding|isotope|dot.and.cross"],
+    ["化学计量", "moles? of|avogadro|relative formula mass|empirical formula|percentage yield|limiting reactant"],
+    ["电化学", "electrolysis|electrode|cathode|anode|fuel cell"],
+    ["能量、反应速率与平衡", "enthalpy|exothermic|endothermic|activation energy|rate of reaction|equilibrium|bond entr"],
+    ["酸、碱与盐", "neutralis|alkali|acidic|titration|salt preparation|universal indicator|\\bpH\\b"],
+    ["周期表与金属", "group vii|group i\\b|transition element|periodic table|reactivity series|alloy|extraction of|blast furnace"],
+    ["环境化学", "greenhouse|climate change|air pollution|sulfur dioxide|water treatment"],
+    ["有机化学", "alkane|alkene|alcohol|carboxylic|ester|polymer|cracking|homologous series|structural formula"],
+    ["实验技能与化学分析", "chromatograph|distillation|filter paper|precipitate|test for|gas syringe|independent variable"]
+  ],
+  "biology": [
+    ["生物分类与细胞", "classification|binomial system|dichotomous key|cell structure|organelle|nucleus|magnification"],
+    ["细胞物质运输", "osmosis|diffusion|active transport|water potential|partially permeable"],
+    ["生物分子与酶", "enzyme|catalase|protein structure|biuret|benedict|amylase"],
+    ["植物营养与运输", "photosynth|chlorophyll|stomata|transpiration|xylem|phloem|root hair"],
+    ["人体营养、循环与免疫", "digestion|alimentary|villi|blood vessel|ventricle|artery|antibod|vaccin|pathogen"],
+    ["呼吸与气体交换", "aerobic respiration|anaerobic respiration|alveol|gas exchange|lactic acid|oxygen debt"],
+    ["排泄、协调与体内平衡", "kidney|urea|nephron|homeostasis|insulin|glucagon|reflex|neurone|auxin"],
+    ["生殖、遗传与进化", "fertilisation|menstrual|pollination|gamete|meiosis|allele|inheritance|mutation|natural selection|genotyp"],
+    ["生态与生物技术", "food chain|food web|population growth|ecosystem|conservation|carbon cycle|genetic modification|fermenter"]
+  ],
+  "economics": [
+    ["基本经济问题", "scarcity|opportunity cost|production possibility|factors of production|economic goods|free goods"],
+    ["市场、供求与弹性", "demand curve|supply curve|price elasticity|market equilibrium|market failure|external cost|price mechanism"],
+    ["家庭、企业与劳动力", "trade union|labour market|division of labour|economies of scale|production costs|monopoly|profit maxim|wage rate"],
+    ["政府与宏观经济", "inflation|unemployment|fiscal policy|monetary policy|interest rate|aggregate demand|economic growth|tax revenue"],
+    ["发展与人口", "living standards|human development index|poverty|population growth|birth rate|death rate|developing countr"],
+    ["国际贸易与汇率", "exchange rate|balance of payments|current account|trade protection|tariff|quota|free trade|specialisation"]
+  ],
+  "esl": [
+    ["细节理解", "@1"], ["信息匹配", "@2"], ["笔记提取", "@3"],
+    ["阅读理解", "@4"], ["短篇写作", "@5"], ["长篇写作", "@6"]
+  ]
+}

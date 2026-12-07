@@ -100,14 +100,13 @@ def orient_cambridge_scheme(document):
                 break
 
 
-def positions(document, key, row, scheme=False, skip=None, seed=None):
+def positions(document, key, row, scheme=False, skip=None, seed=None, pages=None):
     result = {}
     math = key in PEARSON_LAYOUTS
     esl = key == 'esl'
     mcq = multiple_choice_paper(key, row)
-    for index, page in enumerate(document):
-        if index == 0:
-            continue
+    for index in pages if pages is not None else range(1, len(document)):
+        page = document[index]
         words = sorted(
             [(*tuple(fitz.Rect(w[:4]) * page.rotation_matrix), *w[4:]) for w in page.get_text('words')],
             key=lambda w: (round(w[1], 1), w[0]))
@@ -163,14 +162,15 @@ def positions(document, key, row, scheme=False, skip=None, seed=None):
     return result
 
 
-def question_ranges(document, starts, key, scheme=False):
+def question_ranges(document, starts, key, scheme=False, end=None, include_fallback=True):
     values = sorted(starts.items(), key=lambda item: item[1])
     output = {}
     geometry = {}
+    end = len(document) if end is None else end
     for i, (number, (start, y)) in enumerate(values):
-        next_page, boundary = values[i+1][1] if i+1<len(values) else (len(document), 0)
+        next_page, boundary = values[i+1][1] if i+1<len(values) else (end, 0)
         rectangles = []
-        for page_number in range(start, min(next_page + 1, len(document))):
+        for page_number in range(start, min(next_page + 1, end)):
             page = document[page_number]
             rect = page.rect
             top_margin, bottom_margin = (20, 18) if scheme and key == 'edexcel-further' else (36, 33)
@@ -181,8 +181,6 @@ def question_ranges(document, starts, key, scheme=False):
             cut = fitz.Rect(33,top,rect.width-33,bottom)
             if page_number != start:
                 content = page.get_text('text', clip=cut * page.derotation_matrix)
-                if key == 'edexcel-further' and not scheme and 'Do not return the question paper with the answer book' in content:
-                    break
                 if key in CAMBRIDGE_MATH_LAYOUTS:
                     if re.search(r'^\s*BLANK PAGE\s*$', content, re.I | re.M):
                         continue
@@ -215,11 +213,26 @@ def question_ranges(document, starts, key, scheme=False):
                 if cut.height <= 8:
                     continue
             compact = compact_question(page, cut, geometry=geometry[page_number], pearson=key in PEARSON_LAYOUTS)
-            if not compact and page_number == start:
+            if not compact and page_number == start and include_fallback:
                 compact = [cut]
             rectangles.extend([page_number + 1, list(part)] for part in compact)
         output[number] = rectangles
     return output
+
+
+def pearson_decision_sections(document):
+    """Locate the question paper and its bound-in answer book in either order."""
+    pages = [page.get_text() for page in document]
+    book = next((i for i, text in enumerate(pages) if re.search(r'^\s*Answer Book\s*$', text, re.M)), None)
+    if book is None:
+        return range(1, len(document)), None
+    if book:
+        return range(1, book), range(book + 1, len(document))
+    cover = next((i for i, text in enumerate(pages[1:], 1)
+                  if 'Candidates may use any calculator' in text and 'total mark' in text.lower()), None)
+    if cover is None:
+        raise ValueError('decision mathematics question paper is missing')
+    return range(cover + 1, len(document)), range(1, cover)
 
 
 def download(folder, name, url):
@@ -266,7 +279,9 @@ def build(item, cache, dest, fetch):
         with fitz.open(paths[0]) as qp, fitz.open(paths[1]) as ms:
             if key == 'cambridge-maths':
                 orient_cambridge_scheme(ms)
-            qstarts=positions(qp,key,row)
+            decision = key == 'edexcel-further' and row['paper'].startswith('D1')
+            qpages, book_pages = pearson_decision_sections(qp) if decision else (None, None)
+            qstarts=positions(qp,key,row,pages=qpages)
             astarts=pearson_further_answers(ms,len(qstarts),row['paper']) if key == 'edexcel-further' else positions(ms,key,row,True)
             is_mcq=multiple_choice_paper(key,row)
             omitted = set()
@@ -294,7 +309,12 @@ def build(item, cache, dest, fetch):
                 astarts = {number: start for number, start in astarts.items() if number in qstarts}
                 if (key == 'addmaths' and len(qstarts) < 8) or qstarts.keys() != astarts.keys():
                     raise ValueError(f'question and mark-scheme numbering differ: {list(qstarts)} / {list(astarts)}')
-            qrects=question_ranges(qp,qstarts,key)
+            qrects=question_ranges(qp,qstarts,key,end=qpages.stop if qpages is not None else None)
+            booklet = {}
+            if book_pages:
+                book_starts = positions(qp,key,row,pages=book_pages)
+                if book_starts.keys() == qstarts.keys():
+                    booklet = question_ranges(qp,book_starts,key,end=book_pages.stop,include_fallback=False)
             arects=question_ranges(ms,astarts,key,True)
             if key in (*CAMBRIDGE_MATH_LAYOUTS, 'edexcel-further') and (qrects.keys() != arects.keys() or not all(qrects.values()) or not all(arects.values())):
                 raise ValueError('question or answer crop is missing')
@@ -315,6 +335,9 @@ def build(item, cache, dest, fetch):
                 record={'n':number,'topics':topics,'scopeComplete':complete,'qPage':rects[0][0],'aPage':answer[0][0] if answer else 1}
                 if dest:
                     scale = 1.65 if key in NEW_MATH_SUBJECTS else 2
+                    reference = re.search(r'\banswer book\b', re.sub(r'\s+', ' ', qtext), re.I)
+                    if reference and number in booklet:
+                        rects = [*rects, *booklet[number]]
                     record.update(q=render(qp,rects,dest,f'{stem}-q{number}', scale),
                                   a=render(ms,answer,dest,f'{stem}-a{number}', scale))
                 else:

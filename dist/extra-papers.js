@@ -42,7 +42,7 @@ const originals = ['P1','P2','P3'];
 const mode = ['saved','archive'].includes(params.get('view')) ? params.get('view') : 'practice';
 const archive = mode === 'archive';
 let practice = {}, saved = new Set(), done = new Set(), selections = new Set(), chapterTitles = [];
-let chapterGroups = [];
+let chapterGroups = {};
 let record = mode === 'saved' ? 'saved' : 'all', query = '';
 const batchSize = 8;
 let orderedQuestions = [], sentinel;
@@ -53,12 +53,12 @@ function setScope(value) {
 }
 const chapterList = $('extra-chapters');
 
-function setChapters(topics) {
+function setChapters(topics, ids = topics.map((_, index) => index + 1)) {
   $('chapter-filter').hidden = false;
-  chapterTitles = Object.fromEntries(topics.map(([zh, title], index) => [index + 1, {zh, title}]));
-  selections = new Set(topics.map((_, index) => index + 1));
+  chapterTitles = Object.fromEntries(topics.map(([zh, title], index) => [ids[index], {zh, title}]));
+  selections = new Set(ids);
   for (const [index, [name, english]] of topics.entries()) {
-    const id = index + 1;
+    const id = ids[index];
     const section = document.createElement('section');
     section.className = 'physics-section';
     const head = document.createElement('div');
@@ -72,7 +72,7 @@ function setChapters(topics) {
       if (scopeMode() === 'all') setScope('targeted');
     });
     const title = document.createElement('span');
-    title.textContent = `${id} · ${name}`;
+    title.textContent = `${index + 1} · ${name}`;
     const translation = document.createElement('small');
     translation.className = 'chapter-english';
     translation.lang = 'en';
@@ -108,7 +108,7 @@ function updateChapterControls() {
     const checkbox = section.querySelector('input');
     const id = Number(checkbox.value);
     checkbox.checked = selections.has(id);
-    section.hidden = Boolean(group && chapterGroups.length && !chapterGroups[id - 1].includes(group));
+    section.hidden = Boolean(group && chapterGroups[id] && !chapterGroups[id].includes(group));
   }
 }
 
@@ -259,9 +259,9 @@ function paperKey(key, entry) {
 function addCrops(container, files, label) {
   files.forEach(([name, width, height, sourcePage]) => {
     const preview=document.createElement('a');
-    preview.href='assets/extra-practice/'+name+'?v=trim5';preview.target='_blank';preview.rel='noopener';preview.className='exam-image-link';
+    preview.href='assets/extra-practice/'+name+'?v=clear1';preview.target='_blank';preview.rel='noopener';preview.className='exam-image-link';
     const img = document.createElement('img');
-    img.src = 'assets/extra-practice/' + name + '?v=trim5';
+    img.src = 'assets/extra-practice/' + name + '?v=clear1';
     img.width = width;
     img.height = height;
     img.loading = 'lazy';
@@ -468,13 +468,13 @@ async function load() {
   };
   const advanced = Object.hasOwn(advancedSubjects, subject);
   const archiveUrl = builtInArchive ? 'data/paper-archive.json?v=18' :
-    advanced ? 'data/ial-papers.json?v=2' : 'data/extra-papers.json?v=2';
+    advanced ? 'data/ial-papers.json?v=3' : 'data/extra-papers.json?v=2';
   const localFiles = (archive && !builtInArchive && !advanced || subject === 'addmaths')
     ? json('data/extra-downloads.json?v=2').catch(() => ({})) : {};
   const [response, files, taxonomy, practiceData] = await Promise.all([
     fetch(archiveUrl), localFiles,
-    archive ? null : json(advanced ? 'data/ial-topics.json?v=1' : 'data/extra-topics.json?v=3'),
-    archive ? null : json(`data/extra-practice-${key}.json?v=6`)
+    archive ? null : json(advanced ? 'data/ial-topics.json?v=2' : 'data/extra-topics.json?v=3'),
+    archive ? null : json(`data/extra-practice-${key}.json?v=7`)
   ]);
   if (!response.ok) throw Error('真题档案暂时无法加载，请刷新重试。');
   const catalog = await response.json();
@@ -488,13 +488,17 @@ async function load() {
   }
   let previousChapters = [];
   if (!archive) {
-    if (advanced) chapterGroups = taxonomy.rules[subject].map(([groups]) => groups.split(','));
-    setChapters(taxonomy[subject]);
+    const ids = taxonomy.chapterIds?.[subject];
+    if (advanced) {
+      chapterGroups = Object.fromEntries(taxonomy.rules[subject].map(([groups], index) =>
+        [ids?.[index] ?? index + 1, groups.split(',')]));
+    }
+    setChapters(taxonomy[subject], ids);
     previousChapters = taxonomy.legacy[subject];
     if (subject === 'esl') $('extra-chapter-title').textContent = '读写题型';
     addLink($('archive-sources'), taxonomy.sources[subject], subject === 'esl' ? '题型来源' : (subject === 'cambridge-maths' ? '考纲目录来源' : '教材目录来源'), true);
     practice = practiceData;
-    if (advanced && Object.keys(practice).length < entries.length) {
+    if (advanced && entries.some(entry => !Object.hasOwn(practice, paperKey(key, entry)))) {
       $('syllabus-note').textContent += ' 少量暂未完成逐题核对的试卷可在整卷中查看。';
     }
     indexPractice(key);
@@ -515,7 +519,10 @@ async function load() {
           const mode = old && values[5].length === previousChapters.length ? 'all'
             : values[4] === true || values[4] === 'cross' ? 'cross'
             : values[4] === 'all' ? 'all' : 'targeted';
-          setScope(mode);
+          if (subject === 'edexcel-further' && ids.length > 0 && selections.size === 0) {
+            selections = new Set(Object.keys(chapterTitles).map(Number));
+            setScope('all');
+          } else setScope(mode);
         }
       }
       $('extra-search').value = query = values[6] || '';

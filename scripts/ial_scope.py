@@ -5,7 +5,8 @@ import re
 
 data = json.loads((Path(__file__).resolve().parents[1] / 'dist/data/ial-topics.json').read_text())
 RULES = {
-    key: [(pos, group, re.compile(pattern, re.I)) for pos, (group, pattern) in enumerate(rules, 1)]
+    key: [(chapter, group, re.compile(pattern, re.I))
+          for chapter, (group, pattern) in zip(data.get('chapterIds', {}).get(key, range(1, len(rules) + 1)), rules, strict=True)]
     for key, rules in data['rules'].items()
 }
 PART = re.compile(r'^\s*(?:\([a-l]\)|\((?:ii|iii|iv|v|vi)\))', re.M)

@@ -1,4 +1,4 @@
-import {createCropLoader} from './pdf-crops.js?v=3';
+import {createCropLoader} from './pdf-crops.js?v=4';
 import {applyPastScope} from './past-scope.js?v=1';
 import {shuffle,chapterMatches} from './core.js?v=15';
 import {Stopwatch} from './stopwatch.js?v=9';
@@ -55,26 +55,34 @@ function options(){
 }
 function pool(){const term=query.trim().toLowerCase();return data.questions.filter(q=>q.stage===stage&&inYearRange(q.year,yearFrom,yearTo)&&(!month||q.month===+month)&&((q.extra&&showAllScopes)||((!q.extra||allowCrossChapter||q.scopeComplete)&&chapterMatches(q,chapter,allowCrossChapter)))&&(record==='all'||record==='saved'&&isSaved(q)||record==='done'&&isDone(q)||record==='undone'&&!isDone(q))&&(!term||[q.id,q.titleZh,q.paper,q.searchText,...q.topics,...chapters[stage].filter(c=>linkedChapters(q).includes(c.id)).flatMap(c=>[c.zh,c.title,'第'+c.id+'章'])].join(' ').toLowerCase().includes(term))).sort((a,b)=>order.get(a.id)-order.get(b.id));}
 function solutionSections(q){if(!q.solutionSections?.length)return `<p>${esc(improveMath(q.solutionZh)).replace(/\n/g,'</p><p>')}</p>`;return q.solutionSections.map(s=>`<section class="past-answer-section"><h4>${esc(s.label)}</h4>${s.approach?`<p class="answer-approach"><b>思路：</b>${esc(improveMath(s.approach))}</p>`:''}<ol class="solution-steps">${s.steps.map(t=>`<li>${esc(improveMath(t))}</li>`).join('')}</ol></section>`).join('');}
-// Display crops reference untouched source images. Full original pages remain in the reader.
+// Render the question crop from the original PDF and keep older images as a fallback.
 function questionImages(q,p){return (layout[q.id]||q.pages).map(v=>{
  const label=`${p.title} 原卷第${q.number}题，第${v.page}页；点击查看完整原页`;
- if(v.renderFromPdf)return `<figure><button class="past-image-link" data-doc="${v.pdf}" data-page="${v.page}" data-title="${esc(p.title)} · Q${q.number}" aria-label="${esc(label)}"><canvas class="source-pdf-crop" data-pdf-crop="${encodeURIComponent(JSON.stringify(v))}" aria-label="${esc(label)}"></canvas></button></figure>`;
- if(!v.crop)return `<figure><button class="past-image-link" data-doc="${p.pdf}" data-page="${v.page}" data-title="${esc(p.title)} · Q${q.number}"><img src="${v.image}" width="${v.width}" height="${v.height}" loading="lazy" decoding="async" alt="${esc(label)}"></button></figure>`;
- const [x,y,w,h]=v.crop,ratio=(v.width*w)/(v.height*h);
- return `<figure><button class="past-image-link" data-doc="${p.pdf}" data-page="${v.page}" data-title="${esc(p.title)} · Q${q.number}" aria-label="${esc(label)}"><span class="past-crop" style="aspect-ratio:${ratio}"><img src="${v.image}" loading="lazy" decoding="async" alt="${esc(label)}" style="width:${100/w}%;max-width:none;left:${-100*x/w}%;top:${-100*y/h}%"></span></button></figure>`;
+ const source=v.pdf||p.pdf;
+ const image=v.image?`<img src="${v.image}" width="${v.width}" height="${v.height}" loading="lazy" decoding="async" alt="${esc(label)}">`:'';
+ let preview=image;
+ if(v.crop){
+  const [x,y,w,h]=v.crop,ratio=(v.width*w)/(v.height*h);
+  const usePdf=v.renderFromPdf||source.startsWith('assets/');
+  const cropImage=v.image?`<span class="past-crop" ${usePdf?'data-crop-fallback hidden':''} style="aspect-ratio:${ratio}"><img src="${v.image}" loading="lazy" decoding="async" alt="${esc(label)}" style="width:${100/w}%;max-width:none;left:${-100*x/w}%;top:${-100*y/h}%"></span>`:'';
+  const cropData=encodeURIComponent(JSON.stringify({pdf:source,page:v.page,crop:v.crop,width:v.width,height:v.height}));
+  const canvas=usePdf?`<canvas class="source-pdf-crop" data-pdf-crop="${cropData}" aria-label="${esc(label)}"></canvas>`:'';
+  preview=canvas+cropImage;
+ }
+ return `<figure><button class="past-image-link" data-doc="${source}" data-page="${v.page}" data-title="${esc(p.title)} · Q${q.number}" aria-label="${esc(label)}">${preview}</button></figure>`;
 }).join('');}
 function officialMarkScheme(q,p){
  const images=(q.markSchemePages||[]).map(v=>{const label=`${p.title} 第${q.number}题官方评分标准，第${v.sourcePage||v.page}页`;return `<figure><button class="past-image-link" data-doc="${p.markScheme}" data-page="${v.sourcePage||v.page}" data-title="${esc(p.title)} · Q${q.number} · 官方评分标准" aria-label="${esc(label)}"><canvas class="source-pdf-crop" data-pdf-crop="${encodeURIComponent(JSON.stringify(v))}" aria-label="${esc(label)}"></canvas></button></figure>`;}).join('');
  return `<div class="official-scheme-images">${images}</div>`;
 }
-const cropObserver=createCropLoader(1.55);
+const cropObserver=createCropLoader();
 function mountPdfCrops(root){
  if(!root?.querySelectorAll)return;
  for(const canvas of root.querySelectorAll('canvas[data-pdf-crop]:not([data-ready])'))cropObserver.observe(canvas);
 }
 function scopeSummary(q){return `<p class="past-required-scope"><b>${q.extra&&!q.scopeComplete?'已识别的章节：':'所需章节：'}</b>${chapters[q.stage].filter(c=>q.requiredChapters.includes(c.id)).map(c=>`第${c.id}章 ${esc(c.zh)}`).join('、')}</p>`;}
 function extraImages(files,title){
- return files.map(([name,width,height,page])=>`<figure><a class="past-image-link" href="assets/extra-practice/${name}?v=trim5" target="_blank" rel="noopener"><img src="assets/extra-practice/${name}?v=trim5" width="${width}" height="${height}" loading="lazy" decoding="async" alt="${esc(title)} · 原卷第 ${page} 页"></a></figure>`).join('');
+ return files.map(([name,width,height,page])=>`<figure><a class="past-image-link" href="assets/extra-practice/${name}?v=clear1" target="_blank" rel="noopener"><img src="assets/extra-practice/${name}?v=clear1" width="${width}" height="${height}" loading="lazy" decoding="async" alt="${esc(title)} · 原卷第 ${page} 页"></a></figure>`).join('');
 }
 function extraCard(q,p){
  const saved=isSaved(q),done=isDone(q),expanded=opened.has(q.id);
@@ -130,7 +138,7 @@ async function loadExtraUnit(unit){
  if(!Object.hasOwn(extraUnits,unit)||loadedUnits.has(unit))return;
  const read=async url=>{const response=await fetch(url);if(!response.ok)throw Error('无法载入 '+unit);return response.json();};
  extraCatalog??=Promise.all([read('data/extra-papers.json?v=2'),read('data/extra-topics.json?v=3'),read('data/extra-downloads.json?v=2').catch(()=>({}))]).catch(error=>{extraCatalog=null;throw error;});
- const [[catalog,topics,downloads],bank]=await Promise.all([extraCatalog,read(`data/extra-practice-${unit}.json?v=6`)]);
+ const [[catalog,topics,downloads],bank]=await Promise.all([extraCatalog,read(`data/extra-practice-${unit}.json?v=7`)]);
  if(loadedUnits.has(unit))return;
  chapters[unit]=topics[unit].map(([zh,title],i)=>({id:i+1,zh,title}));
  extraChapterMigration=topics.legacy;

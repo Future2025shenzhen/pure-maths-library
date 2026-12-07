@@ -341,66 +341,6 @@
     [
       "线性规划",
       "Linear programming"
-    ],
-    [
-      "力学中的数学模型",
-      "Mathematical models in mechanics"
-    ],
-    [
-      "匀加速运动",
-      "Constant acceleration"
-    ],
-    [
-      "力学中的向量",
-      "Vectors in mechanics"
-    ],
-    [
-      "直线运动质点的动力学",
-      "Dynamics of a particle moving in a straight line"
-    ],
-    [
-      "力与摩擦",
-      "Forces and friction"
-    ],
-    [
-      "动量与冲量",
-      "Momentum and impulse"
-    ],
-    [
-      "质点静力学",
-      "Statics of a particle"
-    ],
-    [
-      "力矩",
-      "Moments"
-    ],
-    [
-      "数学建模",
-      "Mathematical modelling"
-    ],
-    [
-      "位置量数与离散量数",
-      "Measures of location and spread"
-    ],
-    [
-      "数据表示",
-      "Representations of data"
-    ],
-    [
-      "概率",
-      "Probability"
-    ],
-    [
-      "相关与回归",
-      "Correlation and regression"
-    ],
-    [
-      "离散随机变量",
-      "Discrete random variables"
-    ],
-    [
-      "正态分布",
-      "The normal distribution"
     ]
   ],
   "rules": {
@@ -746,66 +686,6 @@
       [
         "D1",
         "linear programming|feasible region|objective function|inequalities"
-      ],
-      [
-        "M1",
-        "modelling assumption|mathematical model|justify.{0,50}as a particle|reason.{0,55}modelled as"
-      ],
-      [
-        "M1",
-        "constant acceleration|constant deceleration|uniform(?:ly)? accelerat|velocity.time|speed.time|displacement.time|comes? to rest|distance (?:travelled|moved|fallen)|released from rest|vertical motion|under gravity|greatest height|find the speed|constant speed.{0,50}straight horizontal road"
-      ],
-      [
-        "M1",
-        "position vectors?|unit vectors?|vector form|in terms of i and j|\\bbearing of\\b|\\bvector\\s*\\(|direction.{0,35}vector"
-      ],
-      [
-        "M1",
-        "connected.{0,50}(?:particle|string)|light inextensible|\\bpulley\\b|find.{0,40}(?:acceleration|tension)|resultant force|equation of motion|force F|towbar|vertical cable|\\bresultant of\\b|light(?:,)? inextensible"
-      ],
-      [
-        "M1",
-        "coefficient of friction|rough (?:inclined|horizontal|plane|surface)|\\bfriction\\b|resolve horizontally|resolve vertically|inclined plane|two horizontal forces|pulled along.{0,20}river"
-      ],
-      [
-        "M1",
-        "\\bmomentum\\b|\\bimpulse\\b|collid|\\bcollision\\b"
-      ],
-      [
-        "M1",
-        "limiting equilibrium|held in equilibrium|particle.{0,65}in equilibrium|in equilibrium.{0,45}particle"
-      ],
-      [
-        "M1",
-        "\\bmoments?\\b|uniform (?:rod|beam|plank|ladder)|\\bpivot\\b|\\bhinge\\b|about to tilt|centre of mass.{0,45}(?:rod|beam)|non.uniform (?:rod|beam|plank)"
-      ],
-      [
-        "S1",
-        "mathematical model|stages of (?:a|the) model|mathematical modelling|statistical models?"
-      ],
-      [
-        "S1",
-        "mean (?:of|mark|and)|standard deviation|quartile|interquartile range|\\bmedian\\b|variance|\\bcoding\\b|estimate the mean|linear interpolation|class boundaries"
-      ],
-      [
-        "S1",
-        "histogram|frequency density|box (?:and whisker )?(?:plot|diagram)|stem.and.leaf|\\bskew(?:ed|ness)?\\b|\\boutliers?\\b|cumulative frequency"
-      ],
-      [
-        "S1",
-        "probability|\\bP\\(|independent events|mutually exclusive|venn diagram|tree diagram|conditional probability|randomly selected|chosen at random|exactly \\d+ of"
-      ],
-      [
-        "S1",
-        "regression|product moment correlation|scatter diagram|least squares|correlation coefficient"
-      ],
-      [
-        "S1",
-        "discrete random|probability distribution|probability function|cumulative distribution|\\bVar\\s*\\(|\\bE\\s*\\([A-Z]|expectation"
-      ],
-      [
-        "S1",
-        "normal distribution|normally distributed|standard normal|normal random variable"
       ]
     ]
   },
@@ -816,5 +696,63 @@
   "legacy": {
     "cambridge-maths": [],
     "edexcel-further": []
+  },
+  "chapterIds": {
+    "edexcel-further": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54
+    ]
   }
 }

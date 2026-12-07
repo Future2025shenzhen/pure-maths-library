@@ -23,12 +23,15 @@ LOCAL_PDF_SUBJECTS = (*KEYS, 'addmaths')
 PEARSON_LAYOUTS = (*KEYS, 'edexcel-further')
 CAMBRIDGE_MATH_LAYOUTS = ('addmaths', 'cambridge-maths')
 NEW_MATH_SUBJECTS = ('cambridge-maths', 'edexcel-further')
+CROP_SCALE = 2.55
+INK_BOUNDS = [255 if level < 245 else 0 for level in range(256)]
+GRAYSCALE_PALETTE = [round(level / 17) * 17 for level in range(256)]
 
 
 def multiple_choice_paper(key, row):
     return key not in (*PEARSON_LAYOUTS, *CAMBRIDGE_MATH_LAYOUTS, 'esl') and int(row['paper'][0]) <= (1 if key == 'economics' else 2)
 
-def pearson_further_answers(document, count, component):
+def pearson_scheme_positions(document, count, component):
     starts = {}
     columns = {}
     pages = {index: sorted(page.get_text('words'), key=lambda word: (round(word[1]), word[0]))
@@ -252,21 +255,21 @@ def download(folder, name, url):
     return path
 
 
-def render(document, rects, folder, stem, scale=2):
+def render(document, rects, folder, stem):
+    matrix = fitz.Matrix(CROP_SCALE, CROP_SCALE)
     output = []
     for segment, (page, coordinates) in enumerate(rects):
         cut = fitz.Rect(coordinates)
-        pix = document[page-1].get_pixmap(matrix=fitz.Matrix(scale,scale),clip=cut,colorspace=fitz.csGRAY,alpha=False)
+        pix = document[page-1].get_pixmap(matrix=matrix,clip=cut,colorspace=fitz.csGRAY,alpha=False)
         name = f'{stem}-{segment}.webp'
         image = Image.frombytes('L', (pix.width, pix.height), pix.samples)
-        bbox = image.point(lambda pixel: 255 if pixel < 217 else 0).getbbox()
+        bbox = image.point(INK_BOUNDS).getbbox()
         if bbox:
             image = image.crop((0, max(0, bbox[1]-7), image.width, min(image.height, bbox[3]+7)))
         elif segment:
             continue
-        # Keep anti-aliasing in fine typesetting while compressing flat page graphics.
-        image.point(lambda value: round(value*7/255)*255//7).convert('RGB').save(
-            folder/name, 'WEBP', lossless=True, method=3)
+        # Preserve anti-aliased strokes and pale graph lines with a compact grayscale palette.
+        image.point(GRAYSCALE_PALETTE).save(folder/name, 'WEBP', lossless=True, method=4)
         output.append([name,image.width,image.height,page])
     return output
 
@@ -282,7 +285,11 @@ def build(item, cache, dest, fetch):
             decision = key == 'edexcel-further' and row['paper'].startswith('D1')
             qpages, book_pages = pearson_decision_sections(qp) if decision else (None, None)
             qstarts=positions(qp,key,row,pages=qpages)
-            astarts=pearson_further_answers(ms,len(qstarts),row['paper']) if key == 'edexcel-further' else positions(ms,key,row,True)
+            astarts = positions(ms, key, row, True) if key != 'edexcel-further' else {}
+            if key == 'edexcel-further' or (key in KEYS and qstarts.keys() != astarts.keys()):
+                alternative = pearson_scheme_positions(ms, len(qstarts), key if key in KEYS else row['paper'])
+                if key == 'edexcel-further' or alternative.keys() == qstarts.keys():
+                    astarts = alternative
             is_mcq=multiple_choice_paper(key,row)
             omitted = set()
             if stem in {'economics-2021-10-11','economics-2021-10-12','economics-2021-10-13'}:
@@ -334,12 +341,11 @@ def build(item, cache, dest, fetch):
                                                                          for p,c in answer) if key in ('addmaths', *NEW_MATH_SUBJECTS) else '')
                 record={'n':number,'topics':topics,'scopeComplete':complete,'qPage':rects[0][0],'aPage':answer[0][0] if answer else 1}
                 if dest:
-                    scale = 1.65 if key in NEW_MATH_SUBJECTS else 2
                     reference = re.search(r'\banswer book\b', re.sub(r'\s+', ' ', qtext), re.I)
                     if reference and number in booklet:
                         rects = [*rects, *booklet[number]]
-                    record.update(q=render(qp,rects,dest,f'{stem}-q{number}', scale),
-                                  a=render(ms,answer,dest,f'{stem}-a{number}', scale))
+                    record.update(q=render(qp,rects,dest,f'{stem}-q{number}'),
+                                  a=render(ms,answer,dest,f'{stem}-a{number}'))
                 else:
                     record['a']=bool(answer)
                 out.append(record)

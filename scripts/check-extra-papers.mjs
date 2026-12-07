@@ -57,8 +57,8 @@ assert.deepEqual(topics.S1.slice(1,3).map(chapter => chapter[1]), ['Measures of 
 
 const ialPapers = JSON.parse(read('data/ial-papers.json'));
 const ialTopics = JSON.parse(read('data/ial-topics.json'));
-const ialCodes = {FP1:'WFM01', FP2:'WFM02', FP3:'WFM03', M1:'WME01', M2:'WME02', M3:'WME03',
-  S1:'WST01', S2:'WST02', S3:'WST03', D1:'WDM11'};
+const ialCodes = {FP1:'WFM01', FP2:'WFM02', FP3:'WFM03', M2:'WME02', M3:'WME03',
+  S2:'WST02', S3:'WST03', D1:'WDM11'};
 const home = read('index.html');
 const subjectTemplate = read('extra-papers.html');
 assert(home.includes('<title>Pure Practice · Mathematics / Physics / Computer Science</title>'));
@@ -67,7 +67,7 @@ for (const id of ['subject-tab', 'saved-tab', 'archive-tab', 'cloud-account-link
 }
 for (const [subject, rows] of Object.entries(ialPapers)) {
   assert(home.includes(`extra-papers.html?subject=${subject}`));
-  assert(rows.length > 150 && rows.some(row => row.year === 2019) && rows.some(row => row.year === 2025 && row.month === 6));
+  assert(rows.length > 100 && rows.some(row => row.year === 2019) && rows.some(row => row.year === 2025 && row.month === 6));
   assert.equal(new Set(rows.map(row => `${row.year}-${row.month}-${row.paper}`)).size, rows.length);
   assert.equal(ialTopics[subject].length, ialTopics.rules[subject].length);
   assert(ialTopics[subject].every(([zh, en]) => zh && /[A-Za-z]/.test(en) && zh !== en));
@@ -97,4 +97,11 @@ for (const [subject, rows] of Object.entries(ialPapers)) {
   }
 }
 assert.deepEqual([...new Set(ialPapers['edexcel-further'].map(row => row.paper.replace(/[AR]$/, '')))].sort(), Object.keys(ialCodes).sort());
+const remainingChapters = ialTopics.chapterIds['edexcel-further'];
+assert.equal(remainingChapters.length, ialTopics['edexcel-further'].length);
+assert.equal(new Set(remainingChapters).size, remainingChapters.length);
+assert(ialTopics.rules['edexcel-further'].every(([unit]) => Object.hasOwn(ialCodes, unit)));
+for (const unit of ['S1', 'M1']) {
+  assert(data[unit].length && read('past.html').includes(`<option>${unit}</option>`));
+}
 console.log('PASS independent 9709 and YFM01 routes, shared template, syllabus indexes and paired whole-paper archives');

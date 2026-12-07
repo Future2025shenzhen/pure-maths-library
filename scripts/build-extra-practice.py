@@ -28,7 +28,7 @@ NEW_MATH_SUBJECTS = ('cambridge-maths', 'edexcel-further')
 def multiple_choice_paper(key, row):
     return key not in (*PEARSON_LAYOUTS, *CAMBRIDGE_MATH_LAYOUTS, 'esl') and int(row['paper'][0]) <= (1 if key == 'economics' else 2)
 
-def pearson_further_answers(document, count):
+def pearson_further_answers(document, count, component):
     starts = {}
     columns = {}
     pages = {index: sorted(page.get_text('words'), key=lambda word: (round(word[1]), word[0]))
@@ -81,7 +81,8 @@ def pearson_further_answers(document, count):
             subpart = bool(re.fullmatch(rf'Q?{number}\.?(?:[a-i]\)?|(?:\([a-zivx]+\))+(?:\+\([ivx]+\))?)', token))
             if not aligned and not (wide_column and x < 105 and y < 165 and subpart):
                 continue
-            if subpart or re.fullmatch(rf'Q?\.?{number}[.*]', token) or (token == str(number) and y < 190):
+            bare = token == str(number) and (not component.startswith('D1') or y < 190)
+            if subpart or re.fullmatch(rf'Q?\.?{number}[.*]', token) or bare:
                 starts[number] = (index, y)
     return starts
 
@@ -266,7 +267,7 @@ def build(item, cache, dest, fetch):
             if key == 'cambridge-maths':
                 orient_cambridge_scheme(ms)
             qstarts=positions(qp,key,row)
-            astarts=pearson_further_answers(ms,len(qstarts)) if key == 'edexcel-further' else positions(ms,key,row,True)
+            astarts=pearson_further_answers(ms,len(qstarts),row['paper']) if key == 'edexcel-further' else positions(ms,key,row,True)
             is_mcq=multiple_choice_paper(key,row)
             omitted = set()
             if stem in {'economics-2021-10-11','economics-2021-10-12','economics-2021-10-13'}:

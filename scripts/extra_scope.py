@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 import re
 
+from ial_scope import ial_scope
+
 DATA = Path(__file__).resolve().parents[1] / 'dist/data'
 TAXONOMY = json.loads((DATA / 'extra-topics.json').read_text())
 PATTERNS = {
@@ -124,10 +126,12 @@ def addmaths_scope(text, scheme, year):
     return sorted(chapters), bool(chapters and (direct or chapters & answer_topics))
 
 
-def question_scope(key, text, *, number, year, mcq=False, answer=None, paper=None, scheme_text=''):
+def question_scope(key, text, *, number, year, mcq=False, answer=None, paper=None, scheme_text='', component=None):
     """Return detected chapter IDs and whether all identifiable prompts have evidence."""
     if (paper, number) in MATH_REVIEW:
         return MATH_REVIEW[paper, number], True
+    if key in ('cambridge-maths', 'edexcel-further'):
+        return ial_scope(key, text, scheme_text, component, year)
     if key == 'addmaths':
         return addmaths_scope(text, scheme_text, year)
     if key == 'esl':

@@ -11,7 +11,19 @@ const math = {
   M1: ['力学 1', 'WME01']
 };
 const syllabus = 'https://www.cambridgeinternational.org/Images/';
+const advancedSubjects = {
+  'cambridge-maths': {
+    provider: 'Cambridge International AS & A Level',
+    source: 'https://www.cambridgeinternational.org/Images/697427-2026-2027-syllabus.pdf'
+  },
+  'edexcel-further': {
+    provider: 'Pearson Edexcel IAL',
+    source: 'https://qualifications.pearson.com/content/dam/pdf/International%20Advanced%20Level/Mathematics/2018/Specification-and-Sample-Assessment/international-a-level-maths-spec.pdf'
+  }
+};
 const subjects = {
+  'cambridge-maths': ['剑桥 A Level 数学', '9709', '', '2019 年的 Paper 5–7 按当年卷别单列。'],
+  'edexcel-further': ['爱德思 A Level 进阶数学', 'YFM01', '', '按 FP1–FP3 和 IAL 选修单元筛选。'],
   addmaths: ['附加数学', '0606', '662470-2025-2027-syllabus.pdf', '2025 年起 Paper 1 不允许使用计算器，Paper 2 可使用计算器。早年试卷请参照当年原卷说明。'],
   chemistry: ['化学', '0620', '697205-2026-2028-syllabus.pdf', '按学校报考的 Core 或 Extended 选卷，并以 2027 大纲核对内容。'],
   biology: ['生物', '0610', '697203-2026-2028-syllabus.pdf', '按学校报考的 Core 或 Extended 选卷，并以 2027 大纲核对内容。'],
@@ -30,6 +42,7 @@ const originals = ['P1','P2','P3'];
 const mode = ['saved','archive'].includes(params.get('view')) ? params.get('view') : 'practice';
 const archive = mode === 'archive';
 let practice = {}, saved = new Set(), done = new Set(), selections = new Set(), chapterTitles = [];
+let chapterGroups = [];
 let record = mode === 'saved' ? 'saved' : 'all', query = '';
 const batchSize = 8;
 let orderedQuestions = [], sentinel;
@@ -81,7 +94,8 @@ function setChapters(topics) {
   }
   for (const [id, all] of [['extra-all', true], ['extra-clear', false]]) {
     $(id).onclick = () => {
-      selections = new Set(all ? topics.map((_, index) => index + 1) : []);
+      selections = new Set(all ? [...chapterList.querySelectorAll('.physics-section:not([hidden]) input')]
+        .map(checkbox => Number(checkbox.value)) : []);
       if (scopeMode() === 'all') setScope('targeted');
       form.dispatchEvent(new Event('change'));
     };
@@ -89,8 +103,12 @@ function setChapters(topics) {
 }
 
 function updateChapterControls() {
-  for (const checkbox of chapterList.querySelectorAll('input')) {
-    checkbox.checked = selections.has(Number(checkbox.value));
+  const group = {old5: '5旧', old6: '5', old7: '6'}[paper.value] || paper.value;
+  for (const section of chapterList.children) {
+    const checkbox = section.querySelector('input');
+    const id = Number(checkbox.value);
+    checkbox.checked = selections.has(id);
+    section.hidden = Boolean(group && chapterGroups.length && !chapterGroups[id - 1].includes(group));
   }
 }
 
@@ -117,7 +135,7 @@ function indexPractice(key) {
     const stem = paperKey(key, entry);
     return (practice[stem] || []).map(content => ({
       entry, content, id: `${stem}-${content.n}`,
-      search: [entry.year, labels[entry.month], 'Paper ' + entry.paper, 'Question ' + content.n,
+      search: [entry.year, labels[entry.month], paperName(entry.paper, key), 'Question ' + content.n,
         'Exercise ' + content.n, 'Q' + content.n, '第' + content.n + '题',
         ...(content.topics || []).flatMap(id => [chapterTitles[id]?.zh, chapterTitles[id]?.title])].join(' ').toLowerCase()
     }));
@@ -151,7 +169,28 @@ function addLink(target, href, label, external = false) {
   return a;
 }
 
+function paperGroup(entry, subject) {
+  if (subject === 'edexcel-further') return entry.paper.replace(/[AR]$/, '');
+  if ((subject === 'esl' && entry.year < 2024) ||
+      (subject === 'cambridge-maths' && entry.year === 2019 && '567'.includes(entry.paper[0]))) {
+    return 'old' + entry.paper[0];
+  }
+  return entry.paper[0];
+}
+
+function paperName(value, subject) {
+  return subject === 'edexcel-further' ? value : 'Paper ' + value;
+}
+
 function paperLabel(value, subject, year) {
+  if (subject === 'cambridge-maths') {
+    if (year === 2019 && '567'.includes(value)) return {5:'力学 2 · 旧考纲',6:'概率与统计 1 · 旧卷号',7:'概率与统计 2 · 旧卷号'}[value];
+    return ['纯数 1','纯数 2','纯数 3','力学','概率与统计 1','概率与统计 2'][Number(value) - 1];
+  }
+  if (subject === 'edexcel-further') {
+    const unit = value.replace(/[AR]$/, '');
+    return {FP:'进阶纯数', M:'力学', S:'统计', D:'决策数学'}[unit.slice(0,-1)] + ' ' + unit.at(-1);
+  }
   if (subject === 'addmaths') return year >= 2025 ? (value === '1' ? '非计算器卷' : '计算器卷') : '旧考季卷';
   if (subject === 'economics') return value === '1' ? '选择题' : '结构题';
   if (subject === 'esl') return year < 2024 ? (value === '1' ? '旧版读写 · Core' : '旧版读写 · Extended') : '新版读写';
@@ -165,7 +204,8 @@ function configure(subject, unit, records) {
     : subjects[subject];
   const href = isMath ? `extra-papers.html?unit=${unit}` : `extra-papers.html?subject=${subject}`;
   $('subject-title').textContent = title + '真题';
-  $('subject-details').textContent = `${isMath ? 'Pearson Edexcel IAL' : 'Cambridge IGCSE'} · ${code} · 2019–2025 年 6 月`;
+  const advanced = advancedSubjects[subject];
+  $('subject-details').textContent = `${isMath ? 'Pearson Edexcel IAL' : advanced?.provider || 'Cambridge IGCSE'} · ${code} · 2019–2025 年 6 月`;
   const tabs = {
     'subject-tab': isMath ? `past.html?stage=${unit}` : href,
     'saved-tab': isMath ? `past.html?stage=${unit}&record=saved` : href + '&view=saved',
@@ -185,6 +225,8 @@ function configure(subject, unit, records) {
     for(const value of units)control.add(new Option(value,value,value===unit,value===unit));
     control.addEventListener('change',()=>location.assign(`extra-papers.html?unit=${control.value}&view=archive`));
     addLink($('archive-sources'), 'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/mathematics-2018.html', 'Pearson IAL 数学大纲', true);
+  } else if (advanced) {
+    addLink($('archive-sources'), advanced.source, '官方考试大纲', true);
   } else {
     addLink($('archive-sources'), syllabus + official, 'Cambridge 2027 考试大纲', true);
     if (subject === 'economics') addLink($('archive-sources'), 'https://www.cambridgeinternational.org/programmes-and-qualifications/cambridge-igcse-economics-0455/past-papers/', 'Cambridge 真题与样卷', true);
@@ -192,11 +234,12 @@ function configure(subject, unit, records) {
   $('paper-control').hidden = isMath;
   paper.add(new Option('全部卷别', ''));
   if (!isMath) {
-    const groups = [...new Set(records.map(entry => subject === 'esl' && entry.year < 2024 ? 'old' + entry.paper[0] : entry.paper[0]))].sort();
+    const groups = [...new Set(records.map(entry => paperGroup(entry, subject)))].sort();
     groups.forEach(group => {
-      const component = group.at(-1);
-      const description = subject === 'addmaths' ? '' : ' · ' + paperLabel(component, subject, group.startsWith('old') ? 2023 : 2025);
-      paper.add(new Option(`Paper ${component}${description}`, group));
+      const old = group.startsWith('old');
+      const component = old ? group.at(-1) : group;
+      const description = subject === 'addmaths' ? '' : ' · ' + paperLabel(component, subject, old ? 2019 : 2025);
+      paper.add(new Option(paperName(component, subject) + description, group));
     });
   }
   for (let year = 2019; year <= 2025; year++) {
@@ -204,7 +247,7 @@ function configure(subject, unit, records) {
     to.add(new Option(String(year), year, year === 2025, year === 2025));
   }
   [...new Set(records.map(entry => entry.month))].sort((a,b) => a-b).forEach(month => {
-    season.add(new Option((isMath ? mathsLabels : labels)[month], month));
+    season.add(new Option((isMath || subject === 'edexcel-further' ? mathsLabels : labels)[month], month));
   });
   return 'pure-extra-archive:' + (isMath ? unit : subject);
 }
@@ -240,7 +283,7 @@ function questionCard({entry, content, id}, key) {
   number.textContent = `${key === 'esl' ? 'Exercise' : 'Question'} ${content.n}`;
   const source = document.createElement('span');
   source.className = 'q-id';
-  source.textContent = `${entry.year} 年 · ${labels[entry.month]} · Paper ${entry.paper}`;
+  source.textContent = `${entry.year} 年 · ${(key === 'edexcel-further' ? mathsLabels : labels)[entry.month]} · ${paperName(entry.paper, key)}`;
   title.append(number, source);
   const actions = document.createElement('div');
   actions.className = 'card-actions';
@@ -356,7 +399,7 @@ function show(subject, unit, storageKey) {
     sessionStorage.setItem(storageKey, JSON.stringify(values));
   } catch {}
   const filtered = entries.filter(entry => {
-    const group = subject === 'esl' && entry.year < 2024 ? 'old' + entry.paper[0] : entry.paper[0];
+    const group = paperGroup(entry, subject);
     return (!paper.value || group === paper.value) && entry.year >= +from.value && entry.year <= +to.value && (!season.value || entry.month === +season.value);
   });
   if (!archive) { updateChapterControls(); updateScopeHelp(); showQuestions(filtered,unit || subject); return; }
@@ -386,11 +429,12 @@ function show(subject, unit, storageKey) {
       const row = document.createElement('article');
       row.className = 'exam-row';
       const name = document.createElement('span');
-      name.textContent = unit ? mathsLabels[entry.month] + (entry.paper ? ' · ' + entry.paper + ' 卷' : '') : `${labels[entry.month]} · Paper ${entry.paper}`;
+      const monthLabel = (unit || subject === 'edexcel-further' ? mathsLabels : labels)[entry.month];
+      name.textContent = unit ? monthLabel + (entry.paper ? ' · ' + entry.paper + ' 卷' : '') : `${monthLabel} · ${paperName(entry.paper, subject)}`;
       if (!unit) {
         const format = document.createElement('span');
         format.className = 'exam-format';
-        format.textContent = paperLabel(entry.paper[0], subject, entry.year);
+        format.textContent = paperLabel(subject === 'edexcel-further' ? entry.paper : entry.paper[0], subject, entry.year);
         name.append(format);
       }
       const links = document.createElement('div');
@@ -422,12 +466,14 @@ async function load() {
     if (!response.ok) throw Error('真题资料暂时无法加载，请刷新重试。');
     return response.json();
   };
-  const archiveUrl = builtInArchive ? 'data/paper-archive.json?v=18' : 'data/extra-papers.json?v=2';
-  const localFiles = (archive && !builtInArchive || subject === 'addmaths')
+  const advanced = Object.hasOwn(advancedSubjects, subject);
+  const archiveUrl = builtInArchive ? 'data/paper-archive.json?v=18' :
+    advanced ? 'data/ial-papers.json?v=1' : 'data/extra-papers.json?v=2';
+  const localFiles = (archive && !builtInArchive && !advanced || subject === 'addmaths')
     ? json('data/extra-downloads.json?v=2').catch(() => ({})) : {};
   const [response, files, taxonomy, practiceData] = await Promise.all([
     fetch(archiveUrl), localFiles,
-    archive ? null : json('data/extra-topics.json?v=3'),
+    archive ? null : json(advanced ? 'data/ial-topics.json?v=1' : 'data/extra-topics.json?v=3'),
     archive ? null : json(`data/extra-practice-${key}.json?v=6`)
   ]);
   if (!response.ok) throw Error('真题档案暂时无法加载，请刷新重试。');
@@ -442,11 +488,15 @@ async function load() {
   }
   let previousChapters = [];
   if (!archive) {
+    if (advanced) chapterGroups = taxonomy.rules[subject].map(([groups]) => groups.split(','));
     setChapters(taxonomy[subject]);
     previousChapters = taxonomy.legacy[subject];
     if (subject === 'esl') $('extra-chapter-title').textContent = '读写题型';
-    addLink($('archive-sources'), taxonomy.sources[subject], subject === 'esl' ? '题型来源' : '教材目录来源', true);
+    addLink($('archive-sources'), taxonomy.sources[subject], subject === 'esl' ? '题型来源' : (subject === 'cambridge-maths' ? '考纲目录来源' : '教材目录来源'), true);
     practice = practiceData;
+    if (advanced && Object.keys(practice).length < entries.length) {
+      $('syllabus-note').textContent += ' 少量暂未完成逐题核对的试卷可在整卷中查看。';
+    }
     indexPractice(key);
     try { saved = new Set(JSON.parse(localStorage.getItem('pure-extra-saved-v1')) || []); } catch {}
     try { done = new Set(JSON.parse(localStorage.getItem('pure-extra-done-v1')) || []); } catch {}

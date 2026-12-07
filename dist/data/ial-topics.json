@@ -1,0 +1,820 @@
+{
+  "cambridge-maths": [
+    [
+      "二次式",
+      "Quadratics"
+    ],
+    [
+      "函数",
+      "Functions"
+    ],
+    [
+      "坐标几何",
+      "Coordinate geometry"
+    ],
+    [
+      "圆的度量",
+      "Circular measure"
+    ],
+    [
+      "三角函数",
+      "Trigonometry"
+    ],
+    [
+      "级数",
+      "Series"
+    ],
+    [
+      "微分",
+      "Differentiation"
+    ],
+    [
+      "积分",
+      "Integration"
+    ],
+    [
+      "代数",
+      "Algebra"
+    ],
+    [
+      "对数与指数函数",
+      "Logarithmic and exponential functions"
+    ],
+    [
+      "方程的数值解",
+      "Numerical solution of equations"
+    ],
+    [
+      "向量",
+      "Vectors"
+    ],
+    [
+      "微分方程",
+      "Differential equations"
+    ],
+    [
+      "复数",
+      "Complex numbers"
+    ],
+    [
+      "力与平衡",
+      "Forces and equilibrium"
+    ],
+    [
+      "直线运动学",
+      "Kinematics of motion in a straight line"
+    ],
+    [
+      "动量",
+      "Momentum"
+    ],
+    [
+      "牛顿运动定律",
+      "Newton’s laws of motion"
+    ],
+    [
+      "能量、功与功率",
+      "Energy, work and power"
+    ],
+    [
+      "刚体力矩",
+      "Moments"
+    ],
+    [
+      "抛体与圆周运动",
+      "Projectiles and circular motion"
+    ],
+    [
+      "数据表示",
+      "Representation of data"
+    ],
+    [
+      "排列与组合",
+      "Permutations and combinations"
+    ],
+    [
+      "概率",
+      "Probability"
+    ],
+    [
+      "离散随机变量",
+      "Discrete random variables"
+    ],
+    [
+      "正态分布",
+      "The normal distribution"
+    ],
+    [
+      "泊松分布",
+      "The Poisson distribution"
+    ],
+    [
+      "随机变量的线性组合",
+      "Linear combinations of random variables"
+    ],
+    [
+      "连续随机变量",
+      "Continuous random variables"
+    ],
+    [
+      "抽样与估计",
+      "Sampling and estimation"
+    ],
+    [
+      "假设检验",
+      "Hypothesis tests"
+    ]
+  ],
+  "edexcel-further": [
+    [
+      "复数",
+      "Complex numbers"
+    ],
+    [
+      "二次方程的根",
+      "Roots of quadratic equations"
+    ],
+    [
+      "方程数值解",
+      "Numerical solutions of equations"
+    ],
+    [
+      "坐标系",
+      "Coordinate systems"
+    ],
+    [
+      "矩阵",
+      "Matrices"
+    ],
+    [
+      "矩阵变换",
+      "Transformations using matrices"
+    ],
+    [
+      "级数",
+      "Series"
+    ],
+    [
+      "证明",
+      "Proof"
+    ],
+    [
+      "不等式",
+      "Inequalities"
+    ],
+    [
+      "级数",
+      "Series"
+    ],
+    [
+      "复数",
+      "Complex numbers"
+    ],
+    [
+      "复平面进阶",
+      "Further Argand diagrams"
+    ],
+    [
+      "一阶微分方程",
+      "First-order differential equations"
+    ],
+    [
+      "二阶微分方程",
+      "Second-order differential equations"
+    ],
+    [
+      "麦克劳林与泰勒级数",
+      "Maclaurin and Taylor series"
+    ],
+    [
+      "极坐标",
+      "Polar coordinates"
+    ],
+    [
+      "双曲函数",
+      "Hyperbolic functions"
+    ],
+    [
+      "坐标系进阶",
+      "Further coordinate systems"
+    ],
+    [
+      "微分",
+      "Differentiation"
+    ],
+    [
+      "积分",
+      "Integration"
+    ],
+    [
+      "向量",
+      "Vectors"
+    ],
+    [
+      "矩阵判据进阶",
+      "Further matrix criteria"
+    ],
+    [
+      "抛体",
+      "Projectiles"
+    ],
+    [
+      "变加速运动",
+      "Variable acceleration"
+    ],
+    [
+      "质心",
+      "Centres of mass"
+    ],
+    [
+      "功与能",
+      "Work and energy"
+    ],
+    [
+      "冲量与碰撞",
+      "Impulses and collisions"
+    ],
+    [
+      "刚体静力学",
+      "Statics of rigid bodies"
+    ],
+    [
+      "运动学",
+      "Kinematics"
+    ],
+    [
+      "弹性绳与弹簧",
+      "Elastic strings and springs"
+    ],
+    [
+      "动力学",
+      "Dynamics"
+    ],
+    [
+      "圆周运动",
+      "Circular motion"
+    ],
+    [
+      "质心进阶",
+      "Further centres of mass"
+    ],
+    [
+      "刚体静力学",
+      "Statics of rigid bodies"
+    ],
+    [
+      "二项分布",
+      "Binomial distributions"
+    ],
+    [
+      "泊松分布",
+      "Poisson distributions"
+    ],
+    [
+      "分布近似",
+      "Approximations"
+    ],
+    [
+      "连续随机变量",
+      "Continuous random variables"
+    ],
+    [
+      "连续均匀分布",
+      "Continuous uniform distribution"
+    ],
+    [
+      "抽样与抽样分布",
+      "Sampling and sampling distributions"
+    ],
+    [
+      "假设检验",
+      "Hypothesis testing"
+    ],
+    [
+      "抽样",
+      "Sampling"
+    ],
+    [
+      "随机变量的组合",
+      "Combinations of random variables"
+    ],
+    [
+      "估计量与置信区间",
+      "Estimators and confidence intervals"
+    ],
+    [
+      "中心极限定理与均值检验",
+      "Central limit theorem and testing the mean"
+    ],
+    [
+      "相关",
+      "Correlation"
+    ],
+    [
+      "拟合优度与列联表",
+      "Goodness of fit and contingency tables"
+    ],
+    [
+      "算法",
+      "Algorithms"
+    ],
+    [
+      "图与网络",
+      "Graphs and networks"
+    ],
+    [
+      "图算法",
+      "Algorithms on graphs"
+    ],
+    [
+      "路线检查",
+      "Route inspection"
+    ],
+    [
+      "旅行商问题",
+      "The travelling salesman problem"
+    ],
+    [
+      "关键路径分析",
+      "Critical path analysis"
+    ],
+    [
+      "线性规划",
+      "Linear programming"
+    ],
+    [
+      "力学中的数学模型",
+      "Mathematical models in mechanics"
+    ],
+    [
+      "匀加速运动",
+      "Constant acceleration"
+    ],
+    [
+      "力学中的向量",
+      "Vectors in mechanics"
+    ],
+    [
+      "直线运动质点的动力学",
+      "Dynamics of a particle moving in a straight line"
+    ],
+    [
+      "力与摩擦",
+      "Forces and friction"
+    ],
+    [
+      "动量与冲量",
+      "Momentum and impulse"
+    ],
+    [
+      "质点静力学",
+      "Statics of a particle"
+    ],
+    [
+      "力矩",
+      "Moments"
+    ],
+    [
+      "数学建模",
+      "Mathematical modelling"
+    ],
+    [
+      "位置量数与离散量数",
+      "Measures of location and spread"
+    ],
+    [
+      "数据表示",
+      "Representations of data"
+    ],
+    [
+      "概率",
+      "Probability"
+    ],
+    [
+      "相关与回归",
+      "Correlation and regression"
+    ],
+    [
+      "离散随机变量",
+      "Discrete random variables"
+    ],
+    [
+      "正态分布",
+      "The normal distribution"
+    ]
+  ],
+  "rules": {
+    "cambridge-maths": [
+      [
+        "1",
+        "discriminant|complete the square|quadratic equation|quadratic function|equal roots|real roots|intersection.{0,40}line"
+      ],
+      [
+        "1",
+        "domain|range of|inverse function|\\bgf\\b|\\bfg\\b|one.one|composite function"
+      ],
+      [
+        "1",
+        "\\bmidpoint\\b|parallel to the line|perpendicular|equation of the (?:straight )?line|coordinates of the midpoint"
+      ],
+      [
+        "1",
+        "radians|arc length|\\bsector\\b|length of the arc|shaded segment"
+      ],
+      [
+        "1,2,3",
+        "\\bsin\\b|\\bcos\\b|\\btan\\b|\\bsec\\b|\\bcosec\\b|\\bcot\\b|trigonometric|double.angle"
+      ],
+      [
+        "1",
+        "\\bexpand\\b|binomial|arithmetic progression|geometric progression|sum to infinity|common ratio|common difference|coefficient of"
+      ],
+      [
+        "1,2,3",
+        "differentiat|stationary point|tangent to the curve|normal to the curve|\\bdy\\b.{0,15}\\bdx\\b|rate of change|gradient of the curve"
+      ],
+      [
+        "1,2,3",
+        "integrat|∫|area under|exact area|area of the region|volume of revolution"
+      ],
+      [
+        "2,3",
+        "\\bmodulus\\b|factor theorem|remainder theorem|partial fractions|\\bpolynomial\\b"
+      ],
+      [
+        "2,3",
+        "\\blog(?:arithm|\\b)|\\bln\\b|exponential"
+      ],
+      [
+        "2,3",
+        "iterat|change of sign|correct to.{0,15}decimal places.{0,35}root"
+      ],
+      [
+        "3",
+        "\\bvectors?\\b|scalar product|position vector|vector equation|skew lines"
+      ],
+      [
+        "3",
+        "differential equation|separat.{0,10}variables|general solution"
+      ],
+      [
+        "3",
+        "complex number|argand|\\bconjugate\\b|argument of|real and imaginary"
+      ],
+      [
+        "4,5旧",
+        "equilibrium|resolve forces|inclined plane|coefficient of friction|limiting equilibrium"
+      ],
+      [
+        "4,5旧",
+        "acceleration|velocity.time|speed.time|displacement|comes to rest|distance moved"
+      ],
+      [
+        "4,5旧",
+        "\\bmomentum\\b|\\bimpulse\\b|collid|\\bcollision\\b"
+      ],
+      [
+        "4,5旧",
+        "pulleys?|inextensible|tension in the string|newton.s|resultant force|connected particles"
+      ],
+      [
+        "4,5旧",
+        "kinetic energy|potential energy|work done|\\bpower\\b|energy loss"
+      ],
+      [
+        "5旧",
+        "uniform rod|pivot|turning moment|centre of mass"
+      ],
+      [
+        "5旧",
+        "projectile|angular speed|centripetal|horizontal circle|vertical circle|greatest height"
+      ],
+      [
+        "5",
+        "stem.and.leaf|histogram|box.and.whisker|box plot|quartile|standard deviation|sample mean|interquartile"
+      ],
+      [
+        "5",
+        "permutations|combinations|arrang|different ways|selected from|how many different"
+      ],
+      [
+        "5",
+        "probability|tree diagram|mutually exclusive|independent events|given that.{0,30}event"
+      ],
+      [
+        "5",
+        "probability distribution|discrete random variable|\\bbinomial\\b|geometric distribution|\\bvar\\s*\\("
+      ],
+      [
+        "5",
+        "normal distribution|normally distributed|standard normal"
+      ],
+      [
+        "6",
+        "poisson|rate of occurrence"
+      ],
+      [
+        "6",
+        "independent random variables|linear combination|variance of the sum|\\bvar\\s*\\("
+      ],
+      [
+        "6",
+        "continuous random variable|probability density|distribution function|probability density function"
+      ],
+      [
+        "6",
+        "unbiased estimate|confidence interval|sampling distribution|central limit theorem|margin of error"
+      ],
+      [
+        "6",
+        "hypothesis test|null hypothesis|alternative hypothesis|significance level|critical region|type i error|type ii error"
+      ]
+    ],
+    "edexcel-further": [
+      [
+        "FP1",
+        "complex number|argand|\\bconjugate\\b|real and imaginary|argument of"
+      ],
+      [
+        "FP1",
+        "roots of the quadratic|roots of the equation|alpha and beta|α and β|sum of the roots"
+      ],
+      [
+        "FP1",
+        "newton.raphson|linear interpolation|interval bisection|change of sign"
+      ],
+      [
+        "FP1",
+        "parabola|hyperbola|\\bfocus\\b|directrix|parametric equations"
+      ],
+      [
+        "FP1",
+        "matrix|matrices|determinant|singular matrix|inverse matrix"
+      ],
+      [
+        "FP1",
+        "transformation represented|invariant line|invariant point|transformation matrix|maps the point"
+      ],
+      [
+        "FP1",
+        "method of differences|\\bsum\\b.{0,36}\\bseries\\b|summation|\\bsigma\\b"
+      ],
+      [
+        "FP1",
+        "induction|divisible by"
+      ],
+      [
+        "FP2",
+        "inequality|inequalities|\\bmodulus\\b"
+      ],
+      [
+        "FP2",
+        "method of differences|telescoping|sum.{0,32}series|partial fractions"
+      ],
+      [
+        "FP2",
+        "complex|de moivre|roots of unity|real and imaginary|\\bconjugate\\b"
+      ],
+      [
+        "FP2",
+        "argand|\\blocus\\b|region.{0,25}complex plane|\\barg\\b"
+      ],
+      [
+        "FP2",
+        "integrating factor|first.order differential|differential equation"
+      ],
+      [
+        "FP2",
+        "second.order|complementary function|particular integral|auxiliary equation"
+      ],
+      [
+        "FP2",
+        "maclaurin|taylor|series expansion|expansion in ascending"
+      ],
+      [
+        "FP2",
+        "polar coord|polar curve|pole|initial line"
+      ],
+      [
+        "FP3",
+        "hyperbolic|\\bsinh\\b|\\bcosh\\b|\\btanh\\b|\\bsech\\b|\\bcoth\\b"
+      ],
+      [
+        "FP3",
+        "ellipse|hyperbola|eccentricity|directrix|\\bfoci\\b|asymptotes"
+      ],
+      [
+        "FP3",
+        "differenti|normal to the curve|tangent to the curve"
+      ],
+      [
+        "FP3",
+        "integrat|∫|arc length|surface area|reduction formula|volume of revolution"
+      ],
+      [
+        "FP3",
+        "vectors?|vector product|scalar product|equation of the plane|distance from the point to the plane"
+      ],
+      [
+        "FP3",
+        "matrix|matrices|eigenvalue|eigenvector|diagonali|determinant"
+      ],
+      [
+        "M2",
+        "projectile|angle of projection|horizontal range|greatest height"
+      ],
+      [
+        "M2",
+        "variable acceleration|velocity|displacement|speed at time"
+      ],
+      [
+        "M2",
+        "centre of mass|lamina|uniform framework"
+      ],
+      [
+        "M2",
+        "work done|kinetic energy|potential energy|\\bpower\\b"
+      ],
+      [
+        "M2",
+        "impact|impulse|collision|restitution"
+      ],
+      [
+        "M2",
+        "equilibrium|uniform rod|ladder|pivot"
+      ],
+      [
+        "M3",
+        "acceleration|\\bvelocity\\b|\\bdisplacement\\b"
+      ],
+      [
+        "M3",
+        "elastic string|spring|hooke|modulus of elasticity"
+      ],
+      [
+        "M3",
+        "dynamic|resultant force|exerted|resistance"
+      ],
+      [
+        "M3",
+        "circle|angular speed|centripetal"
+      ],
+      [
+        "M3",
+        "centre of mass|solid formed|\\blamina\\b"
+      ],
+      [
+        "M3",
+        "equilibrium|ladder|uniform rod|hinge"
+      ],
+      [
+        "S2",
+        "binomial|bin\\("
+      ],
+      [
+        "S2",
+        "poisson"
+      ],
+      [
+        "S2",
+        "approximation|approximat|continuity correction"
+      ],
+      [
+        "S2",
+        "probability density|continuous random variable|cumulative distribution"
+      ],
+      [
+        "S2",
+        "uniform distribution|uniformly distributed"
+      ],
+      [
+        "S2",
+        "sampling distribution|sample of size|population parameter"
+      ],
+      [
+        "S2",
+        "hypothesis test|significance|critical region"
+      ],
+      [
+        "S3",
+        "sampling|stratified|systematic sample|sample size"
+      ],
+      [
+        "S3",
+        "variance of|independent random variables|linear combination"
+      ],
+      [
+        "S3",
+        "confidence interval|unbiased estimate|estimator"
+      ],
+      [
+        "S3",
+        "central limit|test.{0,28}mean|significance level"
+      ],
+      [
+        "S3",
+        "correlation coefficient|rank correlation|spearman"
+      ],
+      [
+        "S3",
+        "goodness of fit|contingency|chi.squared"
+      ],
+      [
+        "D1",
+        "quick sort|bubble sort|binary search|first fit|bin packing|algorithm"
+      ],
+      [
+        "D1",
+        "connected graph|degree of|bipartite|adjacency matrix"
+      ],
+      [
+        "D1",
+        "dijkstra|kruskal|prim.s|spanning tree|shortest path"
+      ],
+      [
+        "D1",
+        "route inspection|eulerian|chinese postman|odd vertices"
+      ],
+      [
+        "D1",
+        "travelling salesman|nearest neighbour|upper bound|lower bound"
+      ],
+      [
+        "D1",
+        "critical path|activity network|total float|gantt|scheduling"
+      ],
+      [
+        "D1",
+        "linear programming|feasible region|objective function|inequalities"
+      ],
+      [
+        "M1",
+        "modelling assumption|mathematical model|justify.{0,50}as a particle|reason.{0,55}modelled as"
+      ],
+      [
+        "M1",
+        "constant acceleration|constant deceleration|uniform(?:ly)? accelerat|velocity.time|speed.time|displacement.time|comes? to rest|distance (?:travelled|moved|fallen)|released from rest|vertical motion|under gravity|greatest height|find the speed|constant speed.{0,50}straight horizontal road"
+      ],
+      [
+        "M1",
+        "position vectors?|unit vectors?|vector form|in terms of i and j|\\bbearing of\\b|\\bvector\\s*\\(|direction.{0,35}vector"
+      ],
+      [
+        "M1",
+        "connected.{0,50}(?:particle|string)|light inextensible|\\bpulley\\b|find.{0,40}(?:acceleration|tension)|resultant force|equation of motion|force F|towbar|vertical cable|\\bresultant of\\b|light(?:,)? inextensible"
+      ],
+      [
+        "M1",
+        "coefficient of friction|rough (?:inclined|horizontal|plane|surface)|\\bfriction\\b|resolve horizontally|resolve vertically|inclined plane|two horizontal forces|pulled along.{0,20}river"
+      ],
+      [
+        "M1",
+        "\\bmomentum\\b|\\bimpulse\\b|collid|\\bcollision\\b"
+      ],
+      [
+        "M1",
+        "limiting equilibrium|held in equilibrium|particle.{0,65}in equilibrium|in equilibrium.{0,45}particle"
+      ],
+      [
+        "M1",
+        "\\bmoments?\\b|uniform (?:rod|beam|plank|ladder)|\\bpivot\\b|\\bhinge\\b|about to tilt|centre of mass.{0,45}(?:rod|beam)|non.uniform (?:rod|beam|plank)"
+      ],
+      [
+        "S1",
+        "mathematical model|stages of (?:a|the) model|mathematical modelling|statistical models?"
+      ],
+      [
+        "S1",
+        "mean (?:of|mark|and)|standard deviation|quartile|interquartile range|\\bmedian\\b|variance|\\bcoding\\b|estimate the mean|linear interpolation|class boundaries"
+      ],
+      [
+        "S1",
+        "histogram|frequency density|box (?:and whisker )?(?:plot|diagram)|stem.and.leaf|\\bskew(?:ed|ness)?\\b|\\boutliers?\\b|cumulative frequency"
+      ],
+      [
+        "S1",
+        "probability|\\bP\\(|independent events|mutually exclusive|venn diagram|tree diagram|conditional probability|randomly selected|chosen at random|exactly \\d+ of"
+      ],
+      [
+        "S1",
+        "regression|product moment correlation|scatter diagram|least squares|correlation coefficient"
+      ],
+      [
+        "S1",
+        "discrete random|probability distribution|probability function|cumulative distribution|\\bVar\\s*\\(|\\bE\\s*\\([A-Z]|expectation"
+      ],
+      [
+        "S1",
+        "normal distribution|normally distributed|standard normal|normal random variable"
+      ]
+    ]
+  },
+  "sources": {
+    "cambridge-maths": "https://www.cambridgeinternational.org/Images/697427-2026-2027-syllabus.pdf",
+    "edexcel-further": "https://www.pearson.com/international-schools/international-a-level-answers.html"
+  },
+  "legacy": {
+    "cambridge-maths": [],
+    "edexcel-further": []
+  }
+}

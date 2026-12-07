@@ -4,6 +4,7 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from functools import partial
 import os
 import json
+import math
 from pathlib import Path
 import re
 import shutil
@@ -19,15 +20,88 @@ ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / 'dist'
 KEYS = ('P4', 'S1', 'M1')
 LOCAL_PDF_SUBJECTS = (*KEYS, 'addmaths')
+PEARSON_LAYOUTS = (*KEYS, 'edexcel-further')
+CAMBRIDGE_MATH_LAYOUTS = ('addmaths', 'cambridge-maths')
+NEW_MATH_SUBJECTS = ('cambridge-maths', 'edexcel-further')
 
 
 def multiple_choice_paper(key, row):
-    return key not in (*KEYS, 'esl', 'addmaths') and int(row['paper'][0]) <= (1 if key == 'economics' else 2)
+    return key not in (*PEARSON_LAYOUTS, *CAMBRIDGE_MATH_LAYOUTS, 'esl') and int(row['paper'][0]) <= (1 if key == 'economics' else 2)
+
+def pearson_further_answers(document, count):
+    starts = {}
+    columns = {}
+    pages = {index: sorted(page.get_text('words'), key=lambda word: (round(word[1]), word[0]))
+             for index, page in enumerate(document) if index >= 3}
+    for index, words in pages.items():
+        for word in words:
+            if word[4].lower() not in ('q', 'qu', 'question') or word[0] > 112:
+                continue
+            if any(other[4].lower().startswith('scheme') and word[0] < other[0] and abs(word[1]-other[1]) < 30
+                   for other in words):
+                columns[index] = ((word[0]+word[2])/2, word[1])
+                break
+    if not columns:
+        for index, words in pages.items():
+            text = document[index].get_text()[:500].lower()
+            if 'general ' in text or 'all a marks' in text:
+                continue
+            marker = next((word for word in words if word[0] < 115 and word[1] < 180
+                           and re.fullmatch(r'1[.]?(?:a|\([aiv]+\))?', word[4])), None)
+            if marker and any(re.fullmatch(r'[MAB][1-9](?:[A-Z][0-9])?', word[4]) for word in words):
+                columns[index] = ((marker[0]+marker[2])/2, marker[1]-3)
+                break
+        if not columns:
+            return starts
+    first = min(columns)
+    column = columns[first][0]
+    for index, words in pages.items():
+        if index < first - 1:
+            continue
+        if index in columns:
+            column, heading = columns[index]
+        else:
+            heading = 0
+        header_y = heading if 20 < heading < 180 else 20
+        # Continuation layouts can shift the first answer column. An
+        # unheaded page can also precede the first repeated table header.
+        wide_column = index not in columns
+        if index < first and not any(re.fullmatch(r'[MAB][1-9](?:[A-Z][0-9])?', word[4]) for word in words):
+            continue
+        for x, y, right, _, token, *_ in words:
+            number = len(starts) + 1
+            if number > count:
+                return starts
+            if not header_y < y < document[index].rect.height - 16:
+                continue
+            previous = starts.get(number - 1)
+            if previous and previous[0] == index and y < previous[1] + 10:
+                continue
+            aligned = abs((x+right)/2 - column) <= 25
+            subpart = bool(re.fullmatch(rf'Q?{number}\.?(?:[a-i]\)?|(?:\([a-zivx]+\))+(?:\+\([ivx]+\))?)', token))
+            if not aligned and not (wide_column and x < 105 and y < 165 and subpart):
+                continue
+            if subpart or re.fullmatch(rf'Q?\.?{number}[.*]', token) or (token == str(number) and y < 190):
+                starts[number] = (index, y)
+    return starts
+
+
+def orient_cambridge_scheme(document):
+    for page in document:
+        for block in page.get_text('dict', flags=fitz.TEXTFLAGS_DICT & ~fitz.TEXT_PRESERVE_IMAGES)['blocks']:
+            heading = next((line for line in block['lines']
+                            if any(span['text'].strip() == 'Question' for span in line['spans'])), None)
+            if heading:
+                x, y = heading['dir']
+                rotation = (-90 * round(math.atan2(y, x) / (math.pi / 2))) % 360
+                if page.rotation != rotation:
+                    page.set_rotation(rotation)
+                break
 
 
 def positions(document, key, row, scheme=False, skip=None, seed=None):
     result = {}
-    math = key in KEYS
+    math = key in PEARSON_LAYOUTS
     esl = key == 'esl'
     mcq = multiple_choice_paper(key, row)
     for index, page in enumerate(document):
@@ -37,7 +111,7 @@ def positions(document, key, row, scheme=False, skip=None, seed=None):
             [(*tuple(fitz.Rect(w[:4]) * page.rotation_matrix), *w[4:]) for w in page.get_text('words')],
             key=lambda w: (round(w[1], 1), w[0]))
         headers = [w for w in words if w[4].lower() == 'question' and w[0] < 120
-                   and (key == 'addmaths' or w[1] < 160)]
+                   and (key in CAMBRIDGE_MATH_LAYOUTS or w[1] < 160)]
         for i, (x, y, right, bottom, token, *_rest) in enumerate(words):
             if not 38 < y < page.rect.height - 37:
                 continue
@@ -52,6 +126,8 @@ def positions(document, key, row, scheme=False, skip=None, seed=None):
                 continue
             if esl:
                 continue
+            if key == 'cambridge-maths' and scheme:
+                token = token.lstrip('Q.')
             match = re.fullmatch(r'(\d{1,2})(?:[.]|\([a-ziv]+\).*)?', token)
             if not match:
                 continue
@@ -61,17 +137,24 @@ def positions(document, key, row, scheme=False, skip=None, seed=None):
                 continue
             if scheme:
                 eligible = [h for h in headers if h[3] < y and h[0] - 15 < x < h[2] + 25]
-                if key == 'addmaths':
+                if key in CAMBRIDGE_MATH_LAYOUTS:
                     eligible = [h for h in eligible if abs((x + right - h[0] - h[2]) / 2) < 17]
                 if not eligible:
                     continue
-                if key != 'addmaths' and not math and not mcq and not esl and '(' not in token and number > 1:
+                if key not in CAMBRIDGE_MATH_LAYOUTS and not math and not mcq and not esl and '(' not in token and number > 1:
                     continue
             elif math:
-                if x > 90 or not token.endswith('.'):
+                if x > 90:
                     continue
-            elif key == 'addmaths':
-                if not 47 < x < 55 or not token.isdecimal():
+                bare = (key == 'edexcel-further' and token.isdecimal() and 39 < x < 63 and y < 125
+                        and index + 1 < len(document)
+                        and re.search(rf'Question\s+{number}\s+continued', document[index + 1].get_text()[:500], re.I))
+                if not (token.endswith('.') or bare):
+                    continue
+            elif key in CAMBRIDGE_MATH_LAYOUTS:
+                left = 40 if key == 'cambridge-maths' else 47
+                right_edge = 57 if key == 'cambridge-maths' else 55
+                if not left < x < right_edge or not token.isdecimal():
                     continue
             elif not 40 < x < 72:
                 continue
@@ -89,14 +172,17 @@ def question_ranges(document, starts, key, scheme=False):
         for page_number in range(start, min(next_page + 1, len(document))):
             page = document[page_number]
             rect = page.rect
-            top = max(36, y-4) if page_number == start else 38
-            bottom = min(rect.height-33, boundary-5) if page_number == next_page else rect.height-33
+            top_margin, bottom_margin = (20, 18) if scheme and key == 'edexcel-further' else (36, 33)
+            top = max(top_margin, y-4) if page_number == start else top_margin + 2
+            bottom = min(rect.height-bottom_margin, boundary-4) if page_number == next_page else rect.height-bottom_margin
             if bottom<=top+8:
                 continue
             cut = fitz.Rect(33,top,rect.width-33,bottom)
             if page_number != start:
                 content = page.get_text('text', clip=cut * page.derotation_matrix)
-                if key == 'addmaths':
+                if key == 'edexcel-further' and not scheme and 'Do not return the question paper with the answer book' in content:
+                    break
+                if key in CAMBRIDGE_MATH_LAYOUTS:
                     if re.search(r'^\s*BLANK PAGE\s*$', content, re.I | re.M):
                         continue
                 elif re.search(r'BLANK PAGE|Copyright Acknowledgements', content, re.I):
@@ -105,7 +191,7 @@ def question_ranges(document, starts, key, scheme=False):
                 if not content.strip() and not page.get_image_info() and not page.get_drawings():
                     continue
             if scheme:
-                if key == 'addmaths' and page_number != start:
+                if key in CAMBRIDGE_MATH_LAYOUTS and page_number != start:
                     for word in page.get_text('words'):
                         if word[4] == 'Question' and word[0] < 100 and word[1] < 100:
                             cut.y0 = max(cut.y0, word[3] + 2)
@@ -115,9 +201,9 @@ def question_ranges(document, starts, key, scheme=False):
                 continue
             if page_number not in geometry:
                 geometry[page_number] = page_geometry(page)
-            if key in KEYS:
+            if key in PEARSON_LAYOUTS:
                 cut = pearson_content_box(page, cut, geometry[page_number])
-            if key == 'addmaths':
+            if key in CAMBRIDGE_MATH_LAYOUTS:
                 # Cambridge prints registration marks near the top and bottom
                 # of the page outside its working area.
                 top_margin = 58.5 if page_number == start and y < 60 else 60
@@ -127,7 +213,7 @@ def question_ranges(document, starts, key, scheme=False):
                         cut.y1 = min(cut.y1, box.y0 - 2)
                 if cut.height <= 8:
                     continue
-            compact = compact_question(page, cut, geometry=geometry[page_number], pearson=key in KEYS)
+            compact = compact_question(page, cut, geometry=geometry[page_number], pearson=key in PEARSON_LAYOUTS)
             if not compact and page_number == start:
                 compact = [cut]
             rectangles.extend([page_number + 1, list(part)] for part in compact)
@@ -152,11 +238,11 @@ def download(folder, name, url):
     return path
 
 
-def render(document, rects, folder, stem):
+def render(document, rects, folder, stem, scale=2):
     output = []
     for segment, (page, coordinates) in enumerate(rects):
         cut = fitz.Rect(coordinates)
-        pix = document[page-1].get_pixmap(matrix=fitz.Matrix(2,2),clip=cut,colorspace=fitz.csGRAY,alpha=False)
+        pix = document[page-1].get_pixmap(matrix=fitz.Matrix(scale,scale),clip=cut,colorspace=fitz.csGRAY,alpha=False)
         name = f'{stem}-{segment}.webp'
         image = Image.frombytes('L', (pix.width, pix.height), pix.samples)
         bbox = image.point(lambda pixel: 255 if pixel < 217 else 0).getbbox()
@@ -177,8 +263,10 @@ def build(item, cache, dest, fetch):
     try:
         paths=[download(cache,stem+'-'+kind,row[kind]) if fetch else cache/(stem+'-'+kind+'.pdf') for kind in ('qp','ms')]
         with fitz.open(paths[0]) as qp, fitz.open(paths[1]) as ms:
+            if key == 'cambridge-maths':
+                orient_cambridge_scheme(ms)
             qstarts=positions(qp,key,row)
-            astarts=positions(ms,key,row,True)
+            astarts=pearson_further_answers(ms,len(qstarts)) if key == 'edexcel-further' else positions(ms,key,row,True)
             is_mcq=multiple_choice_paper(key,row)
             omitted = set()
             if stem in {'economics-2021-10-11','economics-2021-10-12','economics-2021-10-13'}:
@@ -196,18 +284,18 @@ def build(item, cache, dest, fetch):
             if key=='esl' and qstarts.keys()!=set(range(1,7)):
                 raise ValueError('exercise numbering not verified')
             if not is_mcq and key!='esl':
-                minimum = 5 if key in KEYS or key=='economics' else (1 if row['paper'][0] in '56' else 4)
+                minimum = 5 if key in (*PEARSON_LAYOUTS, 'economics') else (1 if row['paper'][0] in '56' else 4)
                 if len(qstarts)<minimum:
                     raise ValueError('question numbering not verified')
-            if key == 'addmaths':
+            if key in (*CAMBRIDGE_MATH_LAYOUTS, 'edexcel-further'):
                 # Some schemes put a standalone calculation in the question
                 # column after the final answer. Use the numbered paper as anchor.
                 astarts = {number: start for number, start in astarts.items() if number in qstarts}
-                if len(qstarts) < 8 or qstarts.keys() != astarts.keys():
+                if (key == 'addmaths' and len(qstarts) < 8) or qstarts.keys() != astarts.keys():
                     raise ValueError(f'question and mark-scheme numbering differ: {list(qstarts)} / {list(astarts)}')
             qrects=question_ranges(qp,qstarts,key)
             arects=question_ranges(ms,astarts,key,True)
-            if key == 'addmaths' and (qrects.keys() != arects.keys() or not all(qrects.values()) or not all(arects.values())):
+            if key in (*CAMBRIDGE_MATH_LAYOUTS, 'edexcel-further') and (qrects.keys() != arects.keys() or not all(qrects.values()) or not all(arects.values())):
                 raise ValueError('question or answer crop is missing')
             choice_answers=answer_key(ms) if is_mcq else {}
             out=[]
@@ -217,20 +305,24 @@ def build(item, cache, dest, fetch):
                     continue
                 answer=arects.get(number,[]) if number+1 in astarts or astarts.keys()==qstarts.keys() else []
                 qtext='\n'.join(qp[p-1].get_text('text',clip=fitz.Rect(rect)*qp[p-1].derotation_matrix,sort=is_mcq) for p,rect in rects)
-                if key == 'addmaths':
+                if key in CAMBRIDGE_MATH_LAYOUTS:
                     detected_marks += sum(int(mark) for mark in re.findall(r'\[\s*(\d{1,2})\s*\]', qtext))
                 topics, complete = question_scope(key, qtext, number=number, year=row['year'], mcq=is_mcq,
-                                                  answer=choice_answers.get(number), paper=stem,
+                                                  answer=choice_answers.get(number), paper=stem, component=row['paper'],
                                                   scheme_text='\n'.join(ms[p-1].get_text('text', clip=fitz.Rect(c)*ms[p-1].derotation_matrix)
-                                                                         for p,c in answer) if key == 'addmaths' else '')
+                                                                         for p,c in answer) if key in ('addmaths', *NEW_MATH_SUBJECTS) else '')
                 record={'n':number,'topics':topics,'scopeComplete':complete,'qPage':rects[0][0],'aPage':answer[0][0] if answer else 1}
                 if dest:
-                    record.update(q=render(qp,rects,dest,f'{stem}-q{number}'),a=render(ms,answer,dest,f'{stem}-a{number}'))
+                    scale = 1.65 if key in NEW_MATH_SUBJECTS else 2
+                    record.update(q=render(qp,rects,dest,f'{stem}-q{number}', scale),
+                                  a=render(ms,answer,dest,f'{stem}-a{number}', scale))
                 else:
                     record['a']=bool(answer)
                 out.append(record)
-            if key == 'addmaths' and detected_marks != 80:
-                raise ValueError(f'expected all 80 marks in question crops, found {detected_marks}')
+            if key in CAMBRIDGE_MATH_LAYOUTS:
+                expected = 80 if key == 'addmaths' else 75 if row['paper'][0] in '13' else 50
+                if detected_marks != expected:
+                    raise ValueError(f'expected all {expected} marks in question crops, found {detected_marks}')
             return key,stem,out,None
     except (ValueError,RuntimeError,IndexError,FileNotFoundError) as error:
         return key,stem,[],str(error)
@@ -248,6 +340,7 @@ def main():
         cache=args.cache or Path(tmp)
         cache.mkdir(parents=True,exist_ok=True)
         catalog=json.loads((DIST/'data/extra-papers.json').read_text())
+        catalog.update(json.loads((DIST/'data/ial-papers.json').read_text()))
         if args.subject:
             if not args.audit_only and args.output.resolve() == DIST.resolve():
                 parser.error('--subject needs --audit-only or a separate --output directory')

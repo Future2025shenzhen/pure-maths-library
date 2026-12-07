@@ -54,3 +54,46 @@ for (const [unit, count] of Object.entries({P4:7, S1:7, M1:8, biology:20, chemis
 }
 assert.deepEqual(topics.P4.slice(0,2).map(chapter => chapter[1]), ['Proof','Partial fractions']);
 assert.deepEqual(topics.S1.slice(1,3).map(chapter => chapter[1]), ['Measures of location and spread','Representations of data']);
+
+const ialPapers = JSON.parse(read('data/ial-papers.json'));
+const ialTopics = JSON.parse(read('data/ial-topics.json'));
+const ialCodes = {FP1:'WFM01', FP2:'WFM02', FP3:'WFM03', M1:'WME01', M2:'WME02', M3:'WME03',
+  S1:'WST01', S2:'WST02', S3:'WST03', D1:'WDM11'};
+const home = read('index.html');
+const subjectTemplate = read('extra-papers.html');
+assert(home.includes('<title>Pure Practice · Mathematics / Physics / Computer Science</title>'));
+for (const id of ['subject-tab', 'saved-tab', 'archive-tab', 'cloud-account-link', 'chapter-filter']) {
+  assert(subjectTemplate.includes(`id="${id}"`), id);
+}
+for (const [subject, rows] of Object.entries(ialPapers)) {
+  assert(home.includes(`extra-papers.html?subject=${subject}`));
+  assert(rows.length > 150 && rows.some(row => row.year === 2019) && rows.some(row => row.year === 2025 && row.month === 6));
+  assert.equal(new Set(rows.map(row => `${row.year}-${row.month}-${row.paper}`)).size, rows.length);
+  assert.equal(ialTopics[subject].length, ialTopics.rules[subject].length);
+  assert(ialTopics[subject].every(([zh, en]) => zh && /[A-Za-z]/.test(en) && zh !== en));
+  for (const {year, month, paper, qp, ms} of rows) {
+    assert(year >= 2019 && year <= 2025 && (year !== 2025 || month <= 6));
+    for (const [kind, href] of [['qp', qp], ['ms', ms]]) {
+      const url = new URL(href);
+      const name = url.pathname.split('/').at(-1).toLowerCase();
+      assert.equal(url.protocol, 'https:');
+      if (subject === 'cambridge-maths') {
+        assert(/^[1-7][1235]$/.test(paper) && (year === 2019 || paper[0] !== '7'));
+        assert.equal(name, `9709_${{3:'m',6:'s',10:'w'}[month]}${String(year).slice(-2)}_${kind}_${paper}.pdf`);
+      } else {
+        const module = paper.replace(/[AR]$/, '');
+        const variant = paper.slice(module.length).toLowerCase();
+        assert(ialCodes[module] && [1, 6, 10].includes(month));
+        if (url.hostname === 'qualifications.pearson.com') {
+          const type = kind === 'qp' ? 'que' : '(?:rms|msc)';
+          assert(new RegExp(`^${ialCodes[module].toLowerCase()}[-_]01${variant}[-_]${type}[-_]`).test(name), name);
+        } else {
+          assert.equal(url.hostname, 'edemat.alevelclouds.com');
+          assert.equal(name, `${String(year).slice(-2)}_${String(month).padStart(2,'0')}_${kind}_${paper.toLowerCase().replace('fp','f')}.pdf`);
+        }
+      }
+    }
+  }
+}
+assert.deepEqual([...new Set(ialPapers['edexcel-further'].map(row => row.paper.replace(/[AR]$/, '')))].sort(), Object.keys(ialCodes).sort());
+console.log('PASS independent 9709 and YFM01 routes, shared template, syllabus indexes and paired whole-paper archives');

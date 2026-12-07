@@ -468,7 +468,7 @@ async function load() {
   };
   const advanced = Object.hasOwn(advancedSubjects, subject);
   const archiveUrl = builtInArchive ? 'data/paper-archive.json?v=18' :
-    advanced ? 'data/ial-papers.json?v=1' : 'data/extra-papers.json?v=2';
+    advanced ? 'data/ial-papers.json?v=2' : 'data/extra-papers.json?v=2';
   const localFiles = (archive && !builtInArchive && !advanced || subject === 'addmaths')
     ? json('data/extra-downloads.json?v=2').catch(() => ({})) : {};
   const [response, files, taxonomy, practiceData] = await Promise.all([

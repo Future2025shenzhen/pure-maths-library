@@ -84,6 +84,7 @@ for (const [subject, rows] of Object.entries(ialPapers)) {
         const module = paper.replace(/[AR]$/, '');
         const variant = paper.slice(module.length).toLowerCase();
         assert(ialCodes[module] && [1, 6, 10].includes(month));
+        if (module === 'D1' && year === 2019) assert(month >= 6);
         if (url.hostname === 'qualifications.pearson.com') {
           const type = kind === 'qp' ? 'que' : '(?:rms|msc)';
           assert(new RegExp(`^${ialCodes[module].toLowerCase()}[-_]01${variant}[-_]${type}[-_]`).test(name), name);

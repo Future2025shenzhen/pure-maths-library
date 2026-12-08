@@ -200,18 +200,10 @@ function paperLabel(value, subject, year) {
   return science[Number(value) - 1];
 }
 
-function configure(subject, unit, records) {
+function configureNavigation(subject, unit) {
   const isMath = Boolean(unit);
   const school = schoolSubjects[subject];
-  const [title, code, official, note] = isMath
-    ? [unit + ' · ' + math[unit][0], math[unit][1], '', (unit === 'P4' ? 'P4 档案从 2020 年 10 月开始，考试代码为 WMA14。' : '按 Pearson Edexcel IAL 独立单元考试代码收录。')]
-    : school ? [school.title, school.code, '', ''] : subjects[subject];
   const href = isMath ? `extra-papers.html?unit=${unit}` : `extra-papers.html?subject=${subject}`;
-  $('subject-title').textContent = title + '真题';
-  const advanced = advancedSubjects[subject];
-  const years = [...new Set(records.map(entry => entry.year))].sort((a, b) => a - b);
-  const range = school ? `${years[0]}–${years.at(-1)} 年` : '2019–2025 年 6 月';
-  $('subject-details').textContent = `${isMath ? 'Pearson Edexcel IAL' : advanced?.provider || 'Cambridge IGCSE'} · ${code} · ${range}`;
   const tabs = {
     'subject-tab': isMath ? `past.html?stage=${unit}` : school?.bank || href,
     'saved-tab': isMath ? `past.html?stage=${unit}&record=saved` : school ? school.bank + '?record=saved' : href + '&view=saved',
@@ -225,6 +217,19 @@ function configure(subject, unit, records) {
   const selected = $(archive ? 'archive-tab' : mode === 'saved' ? 'saved-tab' : 'subject-tab');
   selected.classList.add('active');
   selected.setAttribute('aria-current','page');
+}
+
+function configure(subject, unit, records) {
+  const isMath = Boolean(unit);
+  const school = schoolSubjects[subject];
+  const [title, code, official, note] = isMath
+    ? [unit + ' · ' + math[unit][0], math[unit][1], '', (unit === 'P4' ? 'P4 档案从 2020 年 10 月开始，考试代码为 WMA14。' : '按 Pearson Edexcel IAL 独立单元考试代码收录。')]
+    : school ? [school.title, school.code, '', ''] : subjects[subject];
+  $('subject-title').textContent = title + '真题';
+  const advanced = advancedSubjects[subject];
+  const years = [...new Set(records.map(entry => entry.year))].sort((a, b) => a - b);
+  const range = school ? `${years[0]}–${years.at(-1)} 年` : '2019–2025 年 6 月';
+  $('subject-details').textContent = `${isMath ? 'Pearson Edexcel IAL' : advanced?.provider || 'Cambridge IGCSE'} · ${code} · ${range}`;
   $('results-title').textContent = archive ? '题卷与评分标准' : mode === 'saved' ? '真题收藏' : '逐题练习';
   $('syllabus-note').hidden = !note;
   $('syllabus-note').textContent = note;
@@ -512,6 +517,7 @@ async function load() {
     location.replace(`past.html?stage=${requestedUnit}${mode==='saved'?'&record=saved':''}`);
     return;
   }
+  configureNavigation(subject, requestedUnit);
   const key = requestedUnit || subject;
   const builtInArchive = originals.includes(requestedUnit);
   const json = async path => {

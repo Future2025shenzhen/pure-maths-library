@@ -22,12 +22,10 @@ for(const question of bank.questions){
  if([1,2].includes(question.paperType))assert(['A','B','C','D','Question Discounted'].includes(question.answer),question.id);
  else assert.equal(question.answer,null,question.id);
 }
-const html=fs.readFileSync(new URL('igcse.html',root),'utf8');
-const app=fs.readFileSync(new URL('igcse-online.js',root),'utf8');
 const bankHtml=fs.readFileSync(new URL('physics-bank.html',root),'utf8');
 const bankApp=fs.readFileSync(new URL('physics-bank.js',root),'utf8');
-assert(html.includes('id="practice"')&&html.includes('hidden>原创练习'));
-assert(app.includes("$('practice').hidden=subject==='physics'"));
+assert(bankHtml.includes('extra-papers.html?subject=physics&amp;view=archive'));
+assert(!bankHtml.includes('igcse-practice.html'));
 assert.deepEqual([...bankHtml.matchAll(/<option value="paper(\d)">/g)].map(match=>Number(match[1])),physicsPapers);
 const published=limitPhysicsBank(bank);
 assert.equal(published.papers.length,126);

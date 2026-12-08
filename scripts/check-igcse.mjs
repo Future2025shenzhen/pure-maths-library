@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import assert from 'node:assert/strict';
+import {igcseArchive} from '../dist/igcse-archive.js';
 const root=new URL('../dist/',import.meta.url);
 for(const file of ['igcse.html','igcse-reader.html','igcse-practice.html','igcse-audit.html']){
  const html=fs.readFileSync(new URL(file,root),'utf8');
@@ -12,10 +13,13 @@ for(const file of ['igcse.html','igcse-reader.html','igcse-practice.html','igcse
   assert.equal(check.status,0,file+' script '+i+': '+check.stderr);
  }
 }
-const original=JSON.parse(fs.readFileSync(new URL('data/igcse-original.json',root),'utf8'));
-assert.equal(original.questions.filter(q=>q.subject==='physics').length,3);
-assert.equal(original.questions.filter(q=>q.subject==='cs').length,3);
-for(const q of original.questions){assert(q.stem&&q.answer&&q.marks>0&&q.id);}
+assert(!fs.existsSync(new URL('data/igcse-original.json',root)));
+const oldPractice=fs.readFileSync(new URL('igcse-practice.html',root),'utf8');
+assert(oldPractice.includes("location.replace(subject === 'cs' ? 'cs-bank.html' : 'physics-bank.html')"));
+for(const file of ['cs-bank.html','physics-bank.html','igcse.html','extra-papers.html']){
+ const html=fs.readFileSync(new URL(file,root),'utf8');
+ assert(!html.includes('原创练习')&&!html.includes('igcse-practice.html'),file);
+}
 const paper=JSON.parse(fs.readFileSync(new URL('data/igcse-paper-manifest.json',root),'utf8'));
 assert(paper.records.length>0);
 const seen=new Set();
@@ -41,7 +45,7 @@ if(paper.pairCoverage){
   assert.equal(c.msOnly,rows.filter(r=>r.msUrl&&!r.qpUrl).length);
  }
 }
-console.log('PASS IGCSE HTML JavaScript syntax, original questions and transparent source states');
+console.log('PASS IGCSE routes, retired original practice pages and verified source metadata');
 
 // The live browser uses only downloaded, byte-verified same-origin resources.
 const online=JSON.parse(fs.readFileSync(new URL('data/igcse-online-files.json',root),'utf8'));
@@ -60,10 +64,21 @@ for(const [subject,count] of [['physics',251],['cs',84]]){
  assert.equal(online.files.filter(f=>f.subject===subject&&f.type==='ms').length,count);
 }
 for(const f of online.files.filter(f=>f.type==='qp'))assert(onlineNames.has(f.filename.replace('_qp_','_ms_')));
-for(const file of ['igcse-online.js','igcse-reader.js']){
+for(const file of ['igcse-archive.js','igcse-reader.js']){
  const check=spawnSync(process.execPath,['--check',new URL(file,root).pathname],{encoding:'utf8'});assert.equal(check.status,0,check.stderr);
 }
-assert(!fs.readFileSync(new URL('igcse-online.js',root),'utf8').includes('papacambridge.com'));
+for(const [subject,count] of [['physics',126],['cs',84]]){
+ const {papers,materials}=igcseArchive(online,subject);
+ assert.equal(papers.length,count);
+ assert(papers.every(r=>r.qp?.startsWith('assets/igcse/')&&r.ms?.startsWith('assets/igcse/')));
+ assert(materials.length && materials.every(r=>r.path.includes('/igcse/')));
+ if(subject==='physics')assert(papers.every(r=>/^[246]/.test(r.paper)));
+ if(subject==='cs')assert(papers.some(r=>r.attachments.some(f=>f.label==='预发布材料')));
+}
+const archive=fs.readFileSync(new URL('extra-papers.html',root),'utf8');
+const books=fs.readFileSync(new URL('books.html',root),'utf8');
+assert(archive.includes('books-tab')&&books.includes('book-archive-nav'));
+
 assert(fs.readFileSync(new URL('igcse-reader.js',root),'utf8').includes('openPdfDocument(pdfjs,'));
 assert(fs.readFileSync(new URL('continuous-pdf.js',root),'utf8').includes('pdfjs.getDocument'));
 console.log('PASS: 793 verified same-origin IGCSE files, 335 QP/MS pairs and PDF.js reader');

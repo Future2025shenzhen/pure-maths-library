@@ -36,5 +36,5 @@ assert.deepEqual(question('CS-2024-M-22-Q10').sections,['8.1'],'maintainable pro
 assert(question('CS-2019-M-12-Q05').sections.includes('10.2'),'pre-2023 Paper 1 logic remains available');
 assert(fs.readFileSync(new URL('../dist/index.html',import.meta.url),'utf8').includes('href="cs-bank.html"'));
 const html=fs.readFileSync(new URL('../dist/cs-bank.html',import.meta.url),'utf8');
-assert(html.includes('cs-cross-chapter')&&html.includes('cs-chapters')&&html.includes('igcse.html?subject=cs'));
+assert(html.includes('cs-cross-chapter')&&html.includes('cs-chapters')&&html.includes('extra-papers.html?subject=cs&amp;view=archive'));
 console.log('PASS: 692 CS questions, 84 official QP/MS pairs, full paper marks, chapter/section tags and pre-release context.');

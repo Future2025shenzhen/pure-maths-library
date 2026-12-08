@@ -9,7 +9,7 @@
 .archive-sources { margin-top: 1.2rem; }
 .exam-image-link { display:block;cursor:zoom-in; }
 .extra-list { min-width: 0; }
-.archive-controls [hidden], #extra-tools[hidden] { display: none; }
+.topbar nav [hidden], .archive-controls [hidden], #extra-tools[hidden] { display: none; }
 #extra-chapters .physics-chapter-head { border-bottom: 0; }
 #extra-chapters .physics-chapter-head label { margin: 0; }
 .exam-image-link img { display: block; width: 100%; height: auto; }

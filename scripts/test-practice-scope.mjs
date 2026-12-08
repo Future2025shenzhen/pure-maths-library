@@ -19,7 +19,7 @@ assert(chapterMatches({chapters:[2,6]},[2,6],false));assert(!chapterMatches({cha
 const input=Array.from({length:40},(_,i)=>i),randomized=shuffle(input,()=>0.25);assert.notDeepEqual(randomized,input);assert.deepEqual([...randomized].sort((a,b)=>a-b),input);assert.deepEqual(input,Array.from({length:40},(_,i)=>i));
 // Initialization regression: use the real current HTML and an authenticated account stub.
 // Removed optional prose must never prevent PDF reader controls from binding.
-const html=read('past.html'),nodes=new Map([...html.matchAll(/id="([^"]+)"/g)].map(m=>[m[1],{value:'',textContent:'',innerHTML:'',hidden:false,listeners:{},addEventListener(type,fn){this.listeners[type]=fn;},classList:{toggle(){},remove(){}},close(){},open:false}]));
+const html=read('past.html'),nodes=new Map([...html.matchAll(/id="([^"]+)"/g)].map(m=>[m[1],{value:'',textContent:'',innerHTML:'',hidden:false,listeners:{},setAttribute(){},removeAttribute(){},addEventListener(type,fn){this.listeners[type]=fn;},classList:{toggle(){},remove(){}},close(){},open:false}]));
 let errors=[];
 const fakeAccount={enabled:true,user:{nickname:'test'},ready:Promise.resolve(),getState:()=>({saved:[],done:[]}),addEventListener(){},activity:async()=>{}};
 class ContinuousPdfViewerStub{constructor(){this.current=1;}open(){}go(){}setZoom(){}resize(){}destroyDocument(){}}

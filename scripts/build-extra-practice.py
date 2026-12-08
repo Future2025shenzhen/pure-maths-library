@@ -358,6 +358,19 @@ def build(item, cache, dest, fetch):
         return key,stem,[],str(error)
 
 
+def prepare_school_practice(dist):
+    data = dist / 'data'
+    for subject in ('physics', 'cs'):
+        bank = json.loads((data / f'{subject}-question-bank.json').read_text())
+        if subject == 'physics' and not all('requiredSections' in question for question in bank['questions']):
+            raise ValueError('Physics practice scope must be prepared before publishing the practice catalogue')
+        search = {question['id']: question.pop('searchText') for question in bank['questions']}
+        for name, content in [('practice', bank), ('practice-search', search)]:
+            path = data / f'{subject}-{name}.json'
+            path.write_text(json.dumps(content, ensure_ascii=False, separators=(',', ':')) + '\n')
+        print(f"Prepared {len(search)} {subject} questions and a separate search index", flush=True)
+
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--cache',type=Path)
@@ -410,6 +423,7 @@ def main():
             if args.output.resolve() == DIST.resolve():
                 compact_legacy(DIST)
                 migrate_physics(DIST)
+                prepare_school_practice(DIST)
         workers=max(1,min(8,len(os.sched_getaffinity(0))))
         with ProcessPoolExecutor(max_workers=workers) as pool:
             for key,stem,rows,error in pool.map(partial(build,cache=cache,dest=assets,fetch=False),jobs,chunksize=1):

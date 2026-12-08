@@ -21,18 +21,3 @@ const bank = limitPhysicsBank(JSON.parse(readFileSync(bankPath)));
 writeFileSync(manifestPath, JSON.stringify(manifest));
 writeFileSync(bankPath, JSON.stringify(bank));
 console.log(`Published Physics papers 2, 4 and 6: ${bank.papers.length} papers, ${bank.questions.length} questions.`);
-
-for (const [subject, original] of [
-  ['physics', bank],
-  ['cs', JSON.parse(readFileSync(new URL('data/cs-question-bank.json', dist)))]
-]) {
-  const search = {};
-  const questions = original.questions.map(({searchText, ...question}) => {
-    search[question.id] = searchText;
-    return question;
-  });
-  const practice = JSON.stringify({...original, questions});
-  writeFileSync(new URL(`data/${subject}-practice.json`, dist), practice);
-  writeFileSync(new URL(`data/${subject}-practice-search.json`, dist), JSON.stringify(search));
-  console.log(`Published ${subject} practice catalogue (${Buffer.byteLength(practice)} bytes) with a separate search index.`);
-}

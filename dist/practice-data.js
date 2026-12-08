@@ -5,7 +5,7 @@ export async function loadPracticeData(subject, legacyUrl) {
     return response.json();
   };
   try {
-    const bank = await json(`data/${subject}-practice.json?v=2`);
+    const bank = await json(`data/${subject}-practice.json?v=3`);
     if (subject === 'physics' && !Array.isArray(bank.questions[0]?.requiredSections)) {
       throw new Error('Physics practice catalogue is missing chapter metadata');
     }

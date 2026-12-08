@@ -13,6 +13,7 @@ import tempfile
 
 import fitz
 from PIL import Image
+from practice_previews import prepare_practice_previews
 from question_crops import compact_question, compact_legacy, page_geometry, pearson_content_box
 from extra_scope import answer_key, migrate_physics, question_scope
 
@@ -406,6 +407,7 @@ def main():
             with ThreadPoolExecutor(max_workers=24) as pool:
                 for _ in pool.map(download_one,downloads):
                     pass
+        workers=max(1,min(8,len(os.sched_getaffinity(0))))
         if assets:
             pdf_assets = args.output/'assets/extra-papers'
             pdf_assets.mkdir(parents=True, exist_ok=True)
@@ -423,8 +425,8 @@ def main():
             if args.output.resolve() == DIST.resolve():
                 compact_legacy(DIST)
                 migrate_physics(DIST)
+                prepare_practice_previews(DIST, workers)
                 prepare_school_practice(DIST)
-        workers=max(1,min(8,len(os.sched_getaffinity(0))))
         with ProcessPoolExecutor(max_workers=workers) as pool:
             for key,stem,rows,error in pool.map(partial(build,cache=cache,dest=assets,fetch=False),jobs,chunksize=1):
                 if error:

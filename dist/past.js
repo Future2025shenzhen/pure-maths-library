@@ -1,4 +1,4 @@
-import {createCropLoader} from './pdf-crops.js?v=4';
+import {createCropLoader,cropMarkup} from './pdf-crops.js?v=5';
 import {applyPastScope} from './past-scope.js?v=1';
 import {shuffle,chapterMatches} from './core.js?v=15';
 import {Stopwatch} from './stopwatch.js?v=9';
@@ -72,20 +72,19 @@ function questionImages(q,p){return (layout[q.id]||q.pages).map(v=>{
   const [x,y,w,h]=v.crop,ratio=(v.width*w)/(v.height*h);
   const usePdf=v.renderFromPdf||source.startsWith('assets/');
   const cropImage=v.image?`<span class="past-crop" ${usePdf?'data-crop-fallback hidden':''} style="aspect-ratio:${ratio}"><img src="${v.image}" loading="lazy" decoding="async" alt="${esc(label)}" style="width:${100/w}%;max-width:none;left:${-100*x/w}%;top:${-100*y/h}%"></span>`:'';
-  const cropData=encodeURIComponent(JSON.stringify({pdf:source,page:v.page,crop:v.crop,width:v.width,height:v.height}));
-  const canvas=usePdf?`<canvas class="source-pdf-crop" data-pdf-crop="${cropData}" aria-label="${esc(label)}"></canvas>`:'';
+  const canvas=usePdf?cropMarkup({pdf:source,page:v.page,crop:v.crop,width:v.width,height:v.height,preview:v.preview},esc(label)):'';
   preview=canvas+cropImage;
  }
  return `<figure><button class="past-image-link" data-doc="${source}" data-page="${v.page}" data-title="${esc(p.title)} · Q${q.number}" aria-label="${esc(label)}">${preview}</button></figure>`;
 }).join('');}
 function officialMarkScheme(q,p){
- const images=(q.markSchemePages||[]).map(v=>{const label=`${p.title} 第${q.number}题官方评分标准，第${v.sourcePage||v.page}页`;return `<figure><button class="past-image-link" data-doc="${p.markScheme}" data-page="${v.sourcePage||v.page}" data-title="${esc(p.title)} · Q${q.number} · 官方评分标准" aria-label="${esc(label)}"><canvas class="source-pdf-crop" data-pdf-crop="${encodeURIComponent(JSON.stringify(v))}" aria-label="${esc(label)}"></canvas></button></figure>`;}).join('');
+ const images=(q.markSchemePages||[]).map(v=>{const label=`${p.title} 第${q.number}题官方评分标准，第${v.sourcePage||v.page}页`;return `<figure><button class="past-image-link" data-doc="${p.markScheme}" data-page="${v.sourcePage||v.page}" data-title="${esc(p.title)} · Q${q.number} · 官方评分标准" aria-label="${esc(label)}">${cropMarkup(v,esc(label))}</button></figure>`;}).join('');
  return `<div class="official-scheme-images">${images}</div>`;
 }
 const cropObserver=createCropLoader();
 function mountPdfCrops(root){
  if(!root?.querySelectorAll)return;
- for(const canvas of root.querySelectorAll('canvas[data-pdf-crop]:not([data-ready])'))cropObserver.observe(canvas);
+ for(const canvas of root.querySelectorAll('[data-pdf-crop]:not([data-ready])'))cropObserver.observe(canvas);
 }
 function scopeSummary(q){return `<p class="past-required-scope"><b>${q.extra&&!q.scopeComplete?'已识别的章节：':'所需章节：'}</b>${chapters[q.stage].filter(c=>q.requiredChapters.includes(c.id)).map(c=>`第${c.id}章 ${esc(c.zh)}`).join('、')}</p>`;}
 function extraImages(files,title){
@@ -128,10 +127,10 @@ async function loadBank(){
  };
  const stages=['P1','P2','P3'];
  const [bank,chapterIndex,papers,pictureLayout,classification,stageScopes]=await Promise.all([
-  read('data/past-bank.json?v=21'),
+  read('data/past-bank.json?v=22'),
   read('data/maths-chapters.json?v=1'),
   read('data/paper-archive.json?v=18'),
-  read('data/past-layout.json?v=20',true),
+  read('data/past-layout.json?v=21',true),
   read('data/classification.json?v=15'),
   Promise.all(stages.map(unit=>read(`data/${unit.toLowerCase()}-past-scope.json?v=1`)))
  ]);

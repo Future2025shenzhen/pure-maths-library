@@ -1,5 +1,14 @@
 import {loadPdfJs, openPdfDocument} from './continuous-pdf.js?v=5';
 
+export function cropMarkup(crop, label) {
+  const source = encodeURIComponent(JSON.stringify(crop));
+  if (crop.preview) {
+    const [name, width, height] = crop.preview;
+    return `<img class="source-pdf-crop" src="assets/practice-previews/${name}.webp" width="${width}" height="${height}" loading="lazy" decoding="async" data-pdf-crop="${source}" alt="${label}">`;
+  }
+  return `<canvas class="source-pdf-crop" data-pdf-crop="${source}" aria-label="${label}"></canvas>`;
+}
+
 // Keep PDF work close to the viewport and reuse previews across list renders.
 export function createCropLoader() {
   const maxCachedPixels = 8_000_000;
@@ -129,9 +138,23 @@ export function createCropLoader() {
     }
   }, {rootMargin: '900px 0px'});
 
-  return {
-    observe(canvas) {
+  function observe(canvas) {
       if (canvas.closest('[hidden]')) return;
+      if (canvas.tagName === 'IMG') {
+        canvas.dataset.ready = 'preview';
+        const recover = () => {
+          if (!canvas.isConnected) return;
+          const replacement = document.createElement('canvas');
+          replacement.className = canvas.className;
+          replacement.dataset.pdfCrop = canvas.dataset.pdfCrop;
+          replacement.setAttribute('aria-label', canvas.alt);
+          canvas.replaceWith(replacement);
+          observe(replacement);
+        };
+        if (canvas.complete && !canvas.naturalWidth) recover();
+        else canvas.addEventListener('error', recover, {once:true});
+        return;
+      }
       const {crop: [, , width, height], width: pageWidth = 595, height: pageHeight = 842} =
         JSON.parse(decodeURIComponent(canvas.dataset.pdfCrop));
       canvas.height = Math.max(1, Math.round(canvas.width * pageHeight * height / (pageWidth * width)));
@@ -141,7 +164,10 @@ export function createCropLoader() {
         pending.add(canvas);
         drain();
       }
-    },
+  }
+
+  return {
+    observe,
     disconnect() {
       observer?.disconnect();
       retentionObserver?.disconnect();

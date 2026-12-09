@@ -228,7 +228,10 @@ function configure(subject, unit, records) {
   $('subject-title').textContent = title + '真题';
   const advanced = advancedSubjects[subject];
   const years = [...new Set(records.map(entry => entry.year))].sort((a, b) => a - b);
-  const range = school ? `${years[0]}–${years.at(-1)} 年` : '2019–2025 年 6 月';
+  const latest = records.reduce((last, entry) =>
+    !last || entry.year*12+entry.month > last.year*12+last.month ? entry : last, null);
+  const range = archive && latest ? `${years[0]}–${latest.year} 年 ${latest.month} 月`
+    : school ? `${years[0]}–${years.at(-1)} 年` : '2019–2025 年 6 月';
   $('subject-details').textContent = `${isMath ? 'Pearson Edexcel IAL' : advanced?.provider || 'Cambridge IGCSE'} · ${code} · ${range}`;
   $('results-title').textContent = archive ? '题卷与评分标准' : mode === 'saved' ? '真题收藏' : '逐题练习';
   $('syllabus-note').hidden = !note;
@@ -259,7 +262,7 @@ function configure(subject, unit, records) {
       paper.add(new Option(paperName(component, subject) + description, group));
     });
   }
-  const availableYears = school ? years : [2019, 2020, 2021, 2022, 2023, 2024, 2025];
+  const availableYears = archive || school ? years : [2019, 2020, 2021, 2022, 2023, 2024, 2025];
   for (const year of availableYears) {
     from.add(new Option(String(year), year));
     const last = year === availableYears.at(-1);
@@ -268,7 +271,7 @@ function configure(subject, unit, records) {
   [...new Set(records.map(entry => entry.month))].sort((a,b) => a-b).forEach(month => {
     season.add(new Option((isMath || subject === 'edexcel-further' ? mathsLabels : labels)[month], month));
   });
-  return 'pure-extra-archive:' + (isMath ? unit : subject);
+  return (archive ? 'pure-whole-paper-filters:' : 'pure-extra-archive:') + (isMath ? unit : subject);
 }
 
 function paperKey(key, entry) {
@@ -530,10 +533,11 @@ async function load() {
     advanced ? 'data/ial-papers.json?v=3' : 'data/extra-papers.json?v=2';
   const localFiles = (archive && !school && !builtInArchive && !advanced || subject === 'addmaths')
     ? json('data/extra-downloads.json?v=2').catch(() => ({})) : {};
-  const [response, files, taxonomy, practiceData] = await Promise.all([
+  const [response, files, taxonomy, practiceData, archiveSupplement] = await Promise.all([
     fetch(archiveUrl), localFiles,
     archive ? null : json(advanced ? 'data/ial-topics.json?v=2' : 'data/extra-topics.json?v=3'),
-    archive ? null : json(`data/extra-practice-${key}.json?v=7`)
+    archive ? null : json(`data/extra-practice-${key}.json?v=7`),
+    archive ? json('data/archive-supplement.json?v=1') : null
   ]);
   if (!response.ok) throw Error('真题档案暂时无法加载，请刷新重试。');
   const catalog = await response.json();
@@ -544,10 +548,20 @@ async function load() {
   } else entries = originals.includes(requestedUnit) ? catalog.papers.filter(row=>row.stage===requestedUnit)
     .map(row=>({...row,paper:row.variant,qp:row.pdf,ms:row.markScheme})) : catalog[requestedUnit || subject];
   if (!Array.isArray(entries)) throw Error('真题档案不可用。');
+  if (archive) {
+    const identity = row => `${row.year}-${row.month}-${row.paper}`;
+    const known = new Set(entries.map(identity));
+    entries = [...entries, ...(archiveSupplement[key] || []).filter(row => !known.has(identity(row)))]
+      .sort((a,b) => b.year-a.year || b.month-a.month || a.paper.localeCompare(b.paper));
+  }
   const storageKey = configure(subject, requestedUnit, entries);
   entries = entries.map(entry => ({...entry, ...files[paperKey(key, entry)]}));
-  if (archive && !school && !builtInArchive && entries.some(entry => !entry.downloadQp || !entry.downloadMs)) {
-    $('syllabus-note').textContent += ' 外站 PDF 若在浏览器打开，可用 PDF 工具栏下载。';
+  if (archive && entries.some(entry =>
+      [entry.downloadQp || entry.qp, entry.downloadMs || entry.ms]
+        .some(url => url && new URL(url, location.href).origin !== location.origin))) {
+    const note = $('syllabus-note');
+    note.hidden = false;
+    note.textContent = [note.textContent, '外站 PDF 若在浏览器打开，可用 PDF 工具栏下载。'].filter(Boolean).join(' ');
   }
   let previousChapters = [];
   if (!archive) {

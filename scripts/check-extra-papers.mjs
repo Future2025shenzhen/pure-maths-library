@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {igcseArchive} from '../dist/igcse-archive.js';
 
 const root = new URL('../dist/', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
@@ -105,3 +106,38 @@ for (const unit of ['S1', 'M1']) {
   assert(data[unit].length && read('past.html').includes(`<option>${unit}</option>`));
 }
 console.log('PASS independent 9709 and YFM01 routes, shared template, syllabus indexes and paired whole-paper archives');
+
+const supplement = JSON.parse(read('data/archive-supplement.json'));
+const schoolCatalog = JSON.parse(read('data/igcse-online-files.json'));
+const originalCatalog = JSON.parse(read('data/paper-archive.json'));
+const archives = {...data, ...ialPapers};
+for (const subject of ['physics', 'cs']) archives[subject] = igcseArchive(schoolCatalog, subject).papers;
+for (const unit of ['P1', 'P2', 'P3']) {
+  archives[unit] = originalCatalog.papers.filter(row => row.stage === unit)
+    .map(row => ({...row, paper: row.variant}));
+}
+assert.deepEqual(Object.keys(supplement).sort(), Object.keys(archives).sort());
+const identity = ({year, month, paper}) => `${year}-${month}-${paper}`;
+for (const [subject, rows] of Object.entries(supplement)) {
+  const seen = new Set(archives[subject].map(identity));
+  assert(rows.some(row => row.year === 2025 && row.month === 10), subject);
+  assert(rows.some(row => row.year === 2026 && row.month === 6), subject);
+  if (/^[A-Z]/.test(subject)) assert(rows.some(row => row.year === 2026 && row.month === 1), subject);
+  for (const row of rows) {
+    assert(!seen.has(identity(row)), `${subject} ${identity(row)}`);
+    seen.add(identity(row));
+    assert(row.year >= 2019);
+    if (subject === 'physics') assert(/^[246][123]$/.test(row.paper));
+    if (subject === 'cs') assert(/^[12][123]$/.test(row.paper));
+    if (subject === 'esl') assert(/^1[123]$/.test(row.paper));
+    if (subject === 'edexcel-further') assert(Object.hasOwn(ialCodes, row.paper.replace(/[AR]$/, '')));
+    for (const url of [row.qp, row.ms]) {
+      const {protocol, pathname} = new URL(url);
+      assert.equal(protocol, 'https:');
+      assert.match(pathname, /[.]pdf$/i);
+      assert.doesNotMatch(pathname, /C34/i);
+    }
+    assert.notEqual(row.qp, row.ms);
+  }
+}
+console.log('PASS recent whole-paper supplement, paired links, no duplicates, subject boundaries and date isolation');

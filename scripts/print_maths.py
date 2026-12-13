@@ -49,7 +49,8 @@ def has_artwork(page):
 def print_copy(source, target):
     with fitz.open(source) as document:
         keep = [0]
-        answer_after = []
+        needs_space = set()
+        answer_pages = {}
         booklet = False
         for index in range(1, len(document)):
             page = document[index]
@@ -58,31 +59,40 @@ def print_copy(source, target):
                 booklet = True
                 continue
             # A few booklet headers start just outside the left text margin.
-            end_note = booklet and re.match(r'\d+ continued is the end of Question ', text)
+            end_note = booklet and re.match(r'(\d+) continued is the end of Question ', text)
             if (ANSWER.fullmatch(text) or end_note or text == 'BLANK PAGE') and not has_artwork(page):
+                if text != 'BLANK PAGE':
+                    number = int(re.search(r'\d+', text)[0])
+                    answer_pages.setdefault(number, index)
                 continue
             keep.append(index)
-            # Separate booklets can have several questions on one sheet.
-            # Give the whole sheet a single writing page immediately after it.
-            # A continuation containing only a diagram is already writing space.
             question = re.match(r'\d+[.:] ', text) or re.search(r'\(\d{1,2}\)', text)
-            if not booklet and question and bottom > page.rect.height / 2:
-                answer_after.append((len(keep), index + 1))
+            if booklet or not question or bottom <= page.rect.height / 2:
+                continue
+            # Separate question booklets can put several questions on a page.
+            # Match the last question to its own answer sheet, not the next
+            # physical page, which may contain a different question.
+            totals = re.findall(r'Total for Question (\d+) is', text)
+            if totals:
+                needs_space.add(int(totals[-1]))
+                continue
+            header = re.match(r'(?:Answer .*?provided\. |Question )?(\d+)(?:[.:]| )', text)
+            if header:
+                needs_space.add(int(header[1]))
+            elif index + 1 < len(document):
+                # Some question numbers are printed outside the text margin.
+                following, _ = page_contents(document[index + 1])
+                continuation = re.match(r'Question (\d+) continued', following)
+                if continuation:
+                    needs_space.add(int(continuation[1]))
         if len(keep) < 2:
             raise ValueError(f'No printable questions in {source}')
-        document.select(keep)
-        for position, original_page in reversed(answer_after):
-            size = document[position - 1].rect
-            sheet = document.new_page(pno=position, width=size.width, height=size.height)
-            sheet.insert_text((40, 39), f'Working space  /  PDF page {original_page}',
-                              fontsize=10, color=(.35, .35, .35))
-            rules = sheet.new_shape()
-            for y in range(68, int(size.height) - 32, 23):
-                rules.draw_line((40, y), (size.width - 40, y))
-            rules.finish(width=.45, color=(.72, .72, .72))
-            rules.commit()
+        # Preserve Pearson's original page order, including graph paper and
+        # spare grids. Never create, draw on or duplicate an answer sheet.
+        selected = sorted(keep + [answer_pages[n] for n in needs_space if n in answer_pages])
+        document.select(selected)
         document.save(target, garbage=2, deflate=True)
-        return keep, answer_after
+        return selected
 
 
 def build_print_copies(dist, cache, downloads, download):
@@ -113,6 +123,6 @@ def build_print_copies(dist, cache, downloads, download):
         for stem, source in pool.map(get_source, sources.items()):
             if source is None:
                 continue
-            path = f'assets/extra-papers/{stem}-print.pdf'
+            path = f'assets/extra-papers/{stem}-print-original.pdf'
             print_copy(source, dist / path)
             downloads.setdefault(stem, {})['printPdf'] = path

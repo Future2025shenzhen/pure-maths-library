@@ -468,6 +468,12 @@ function show(subject, unit, storageKey) {
         }
         const links = document.createElement('div');
         if (entry.qp) addPdf(links, entry.qp, '题卷', entry.downloadQp);
+        if (unit && entry.printPdf) {
+          const print = addLink(links, entry.printPdf, '下载省纸版 PDF');
+          print.className = 'pdf-download';
+          print.download = '';
+          print.title = '半页以内直接在题下作答，超过半页加一页答题纸，保留画图页';
+        }
         if (entry.insert) addLink(links, entry.insert, '阅读材料 / 附页', true);
         if (entry.ms) addPdf(links, entry.ms, '评分标准', entry.downloadMs);
         for (const file of entry.attachments || []) addLink(links, file.path, file.label, true);
@@ -531,8 +537,8 @@ async function load() {
   const advanced = Object.hasOwn(advancedSubjects, subject);
   const archiveUrl = school ? 'data/igcse-online-files.json?v=2' : builtInArchive ? 'data/paper-archive.json?v=18' :
     advanced ? 'data/ial-papers.json?v=3' : 'data/extra-papers.json?v=2';
-  const localFiles = (archive && !school && !builtInArchive && !advanced || subject === 'addmaths')
-    ? json('data/extra-downloads.json?v=2').catch(() => ({})) : {};
+  const localFiles = (archive && !school && !advanced || subject === 'addmaths')
+    ? json('data/extra-downloads.json?v=3').catch(() => ({})) : {};
   const [response, files, taxonomy, practiceData, archiveSupplement] = await Promise.all([
     fetch(archiveUrl), localFiles,
     archive ? null : json(advanced ? 'data/ial-topics.json?v=2' : 'data/extra-topics.json?v=3'),

@@ -13,6 +13,7 @@ import tempfile
 
 import fitz
 from PIL import Image
+from print_maths import build_print_copies
 from practice_previews import prepare_practice_previews
 from question_crops import compact_question, compact_legacy, page_geometry, pearson_content_box
 from extra_scope import answer_key, migrate_physics, question_scope
@@ -421,6 +422,8 @@ def main():
                     if source.is_file():
                         shutil.copyfile(source, pdf_assets/source.name)
                         downloads.setdefault(stem, {})[field] = f'assets/extra-papers/{source.name}'
+            if args.output.resolve() == DIST.resolve():
+                build_print_copies(DIST, cache, downloads, download)
             (args.output/'data/extra-downloads.json').write_text(json.dumps(downloads, separators=(',', ':'))+'\n')
             if args.output.resolve() == DIST.resolve():
                 compact_legacy(DIST)

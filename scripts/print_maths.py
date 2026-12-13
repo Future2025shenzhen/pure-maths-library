@@ -37,11 +37,12 @@ def has_artwork(page):
         box = path['rect']
         if box.contains(interior):  # the outside page frame
             continue
+        if not interior.intersects(box + (-1, -1, 1, 1)):
+            continue
         if box.height < 1 and box.width > 500 and box.y0 > 600:
             dividers += 1
             continue
-        if interior.intersects(box + (-1, -1, 1, 1)):
-            return True
+        return True
     return dividers > 1
 
 

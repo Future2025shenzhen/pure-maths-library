@@ -9,9 +9,9 @@
 <link rel="stylesheet" href="account.css?v=5">
 <link rel="stylesheet" href="site-theme.css?v=4">
 <link rel="stylesheet" href="study-header.css?v=1">
-<link rel="stylesheet" href="analysis.css?v=2">
-<link rel="preload" as="fetch" href="data/exam-analysis.json" crossorigin>
-<script type="module" src="analysis.js?v=2"></script>
+<link rel="stylesheet" href="analysis.css?v=3">
+<link rel="preload" as="fetch" href="data/exam-analysis.json?v=3" crossorigin>
+<script type="module" src="analysis.js?v=3"></script>
 </head>
 <body class="analysis">
 <header class="topbar study-topbar">
@@ -52,7 +52,10 @@
     <label>单元<select id="module"></select></label>
     <label>试卷<select id="paper"></select></label>
     <label>作答日期<input type="date" required id="date"></label>
-    <label>整卷用时（分钟）<input type="number" min="1" max="1440" id="duration" placeholder="选填"></label>
+    <label><span id="solve-label">做题用时（分钟）</span><input type="number" inputmode="numeric" min="1" max="1440" id="duration" placeholder="选填"></label>
+    <label id="review-field">检查用时（分钟）<input type="number" inputmode="numeric" min="0" max="1439" id="review" placeholder="留空按 0 计"></label>
+    <output id="elapsed" for="duration review"></output>
+    <button id="split-time" hidden type="button">拆分用时</button>
    </div>
    <div class="paper-links"><a id="source" target="_blank" rel="noopener">打开题卷 ↗</a><a id="scheme" target="_blank" rel="noopener">评分标准 ↗</a><button type="button" id="reveal" aria-pressed="false">隐藏考点</button></div>
    <p class="tag-help">点击考点可修改本次记录，多个考点用顿号分开。</p><div id="questions"></div>

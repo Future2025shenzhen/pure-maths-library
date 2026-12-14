@@ -25,6 +25,7 @@ function valid(a) {
     Number.isSafeInteger(a.created) && Number.isSafeInteger(a.updated) && validDate(a.date) &&
     typeof a.draft === 'boolean' && typeof a.reflection === 'string' &&
     (a.duration === null || (Number.isInteger(a.duration) && a.duration > 0 && a.duration <= 1440)) &&
+    (a.review === undefined || (Number.isInteger(a.review) && a.review >= 0 && a.review < a.duration)) &&
     Array.isArray(a.questions) && a.questions.length === rows.length &&
     a.questions.every((q,i) => typeof q?.note === 'string' && (q.reason === '' || reasons.includes(q.reason)) &&
       (q.tags === undefined || (Array.isArray(q.tags) && q.tags.length && q.tags.every(tag=>typeof tag==='string' && tag.trim()))) &&
@@ -97,12 +98,14 @@ function dashboard(list) {
   }
   const scores = list.map(total);
   const times = list.map(a=>a.duration).filter(Boolean);
+  const split = list.filter(a=>a.review !== undefined);
+  const breakdown = split.length ? `<small>分项记录 ${split.length} 次 · 平均做题 ${average(split.map(a=>a.duration-a.review))} 分钟，检查 ${average(split.map(a=>a.review))} 分钟</small>` : '';
   const {topics,reasons:errors} = losses(list,catalog);
   const lost = errors.reduce((sum,[,count])=>sum+count,0);
   const timed = list.filter(a=>a.duration && a.duration<=90).length;
-  const metrics = [['平均分',average(scores),'/ 75'],['最高分',Math.max(...scores),'/ 75'],['平均用时',average(times),'分钟'],['已完成',list.length,'次']];
+  const metrics = [['平均分',average(scores),'/ 75'],['最高分',Math.max(...scores),'/ 75'],['平均总用时',average(times),'分钟'],['已完成',list.length,'次']];
   return `<div class="metrics">${metrics.map(([label,n,unit])=>`<div><span>${label}</span><strong>${n}</strong> <small>${unit}</small></div>`).join('')}</div>
-    <div class="charts"><section class="panel"><div class="panel-heading"><h2>成绩走势</h2><small>按作答日期 · 满分 75</small></div>${trend(list)}${times.length?`<small>已填写用时的 ${times.length} 次中，${timed} 次在 90 分钟内完成。</small>`:''}</section>
+    <div class="charts"><section class="panel"><div class="panel-heading"><h2>成绩走势</h2><small>按作答日期 · 满分 75</small></div>${trend(list)}${times.length?`<small>已填写用时的 ${times.length} 次中，${timed} 次在 90 分钟内完成。</small>${breakdown}`:''}</section>
     <section class="panel"><h2>失分原因</h2>${lost ? `<div class="reason-bar">${errors.map(([,n],i)=>`<span style="width:${100*n/lost}%;background:var(--c${i})"></span>`).join('')}</div>
     ${errors.map(([name,n],i)=>`<div class="reason"><i style="background:var(--c${i})"></i>${name}<b>${n} 分</b><small>${Math.round(n*100/lost)}%</small></div>`).join('')}` : '<p>全部满分，没有失分记录。</p>'}</section></div>
     ${topics.length ? `<section class="panel weak"><div class="panel-heading"><h2>优先复习</h2><small>按涉及该考点的题目失分排序，同题可涉及多个考点</small></div>
@@ -118,7 +121,7 @@ function historyRows() {
     const timeDiff = index>0 && a.duration && runs[index-1].duration ? a.duration-runs[index-1].duration : null;
     const timing = timeDiff===null ? '' : ' · 用时 '+(timeDiff>0?'+':'')+timeDiff+' 分钟';
     const delta = diff===null ? '' : `<small class="delta ${diff<0?'down':''}">较上次 ${diff>0?'+':''}${diff} 分${timing}</small>`;
-    return `<article class="history-item"><div><strong>${paperName(a.paper)}</strong><small>${a.date} · ${a.draft?'草稿':'第 '+(index+1)+' 次'}${a.duration?' · '+a.duration+' 分钟':''}</small></div>
+    return `<article class="history-item"><div><strong>${paperName(a.paper)}</strong><small>${a.date} · ${a.draft?'草稿':'第 '+(index+1)+' 次'}${a.duration?' · 共 '+a.duration+' 分钟':''}${a.review!==undefined?'（做题 '+(a.duration-a.review)+'，检查 '+a.review+'）':''}</small></div>
       <div><b>${a.draft?a.questions.filter(q=>q.score!==null).length+' 题已填':total(a)+' / 75'}</b>${delta}</div>
       <div class="row-tools"><button data-edit="${a.id}">${a.draft?'继续录入':'查看与编辑'}</button>${a.draft?'':`<button data-again="${a.paper}">再做一次</button>`}<button data-delete="${a.id}">删除</button></div>
       ${a.draft?'':`<div class="score-strip" aria-label="逐题得分，点击查看该题">${a.questions.map((q,i)=>{
@@ -174,6 +177,27 @@ function updateScore() {
   $('total').textContent=sum+' / 75 分';
   $('progress').textContent=`已填 ${filled} / ${scores.length} 题`;
 }
+// Old backups contain a total only. Keep the split unknown until explicitly entered.
+function setTiming(attempt) {
+  const legacy = Boolean(attempt?.duration && attempt.review === undefined);
+  $('split-time').hidden = !legacy;
+  $('review-field').hidden = legacy;
+  $('solve-label').textContent = legacy ? '原总用时（分钟）' : '做题用时（分钟）';
+  $('duration').required=false;
+  $('duration').placeholder='选填';
+  $('duration').value = attempt?.duration ? attempt.duration - (attempt.review ?? 0) : '';
+  $('review').value = attempt?.review ?? '';
+  updateTime();
+}
+function updateTime() {
+  const solve = $('duration'), review = $('review');
+  const minutes = solve.valueAsNumber || 0, check = review.valueAsNumber || 0;
+  solve.setCustomValidity(review.value && !solve.value ? '请先填写做题用时' : '');
+  review.setCustomValidity(minutes + check > 1440 ? '总用时不能超过 1440 分钟' : '');
+  const duration = minutes && solve.validity.valid && review.validity.valid ? minutes + check : null;
+  $('elapsed').textContent = duration ? '合计 '+duration+' 分钟' : '合计 —';
+  return duration;
+}
 function openEditor(key, attempt) {
   editing=attempt;
   dirty=false;
@@ -183,7 +207,7 @@ function openEditor(key, attempt) {
   if(key) $('paper').value=key;
   $('date').max=dateString(new Date());
   $('date').value=attempt?.date||dateString(new Date());
-  $('duration').value=attempt?.duration??'';
+  setTiming(attempt);
   $('reflection').value=attempt?.reflection||'';
   $('module').disabled=$('paper').disabled=Boolean(attempt);
   $('editor-title').textContent=attempt?(attempt.draft?'继续录入':'作答详情'):'录入成绩';
@@ -205,7 +229,8 @@ function problem(e) {
 }
 function save(draft) {
   try {
-    if (!['date','duration'].every(id=>$(id).reportValidity())) return;
+    const duration=updateTime();
+    if (!['date','duration','review'].every(id=>$(id).reportValidity())) return;
     const questions=[];
     for(const row of $('questions').children) {
       const input=row.querySelector('.score');
@@ -218,7 +243,8 @@ function save(draft) {
     }
     const now=Date.now();
     const entry={id:editing?.id||crypto.randomUUID(),created:editing?.created||now,updated:now,
-      date:$('date').value,paper:$('paper').value,duration:$('duration').valueAsNumber||null,
+      date:$('date').value,paper:$('paper').value,duration,
+      review:duration && !$('review-field').hidden ? Number($('review').value) : undefined,
       reflection:$('reflection').value,questions,draft};
     const current=read();
     if (editing && current.find(r=>r.id===editing.id)?.updated!==editing.updated) throw Error('该记录已在另一页面更新，请重新打开后编辑。');
@@ -251,6 +277,17 @@ function wire() {
       label.append(previous);
     });
   };
+  $('split-time').onclick=()=>{
+    $('split-time').hidden=true;
+    $('review-field').hidden=false;
+    $('solve-label').textContent='做题用时（分钟）';
+    $('duration').value='';
+    $('duration').required=true;
+    $('duration').placeholder='原合计 '+editing.duration+' 分钟';
+    $('duration').focus();
+    updateTime();
+    dirty=true;
+  };
   $('create').onclick=()=>openEditor();
   $('close').onclick=closeEditor;
   $('editor').oncancel=e=>{e.preventDefault();closeEditor();};
@@ -267,6 +304,7 @@ function wire() {
   $('score-form').oninput=e=>{
     if (['paper','module'].includes(e.target.id)) return;
     dirty=true;
+    if(['duration','review'].includes(e.target.id))updateTime();
     if(e.target.classList.contains('score'))updateScore();
   };
   let lastKey;
@@ -278,7 +316,7 @@ function wire() {
       }
       if(id==='module')fillPapers($('module').value);
       lastKey=$('paper').value;
-      $('reflection').value='';dirty=false;buildRows();
+      $('reflection').value='';setTiming();dirty=false;buildRows();
     };
   }
   $('questions').onclick=e=>{
@@ -356,7 +394,7 @@ function wire() {
 }
 async function init(){
   const load=async file=>{
-    const response=await fetch('data/'+file+'.json');
+    const response=await fetch('data/'+file+'.json'+(file==='exam-analysis'?'?v=3':''));
     if(!response.ok)throw Error('暂时无法读取试卷，请刷新页面。');
     return response.json();
   };

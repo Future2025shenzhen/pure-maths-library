@@ -84,7 +84,8 @@ body:has(#editor[open]) { overflow:hidden; }
 .editor-foot div { margin-right:auto; }
 .editor-foot strong { font-size:19px; }
 .editor-body { padding:20px 24px; }
-.fields { grid-template-columns:.7fr 1.5fr 1fr 1fr; }
+.fields { grid-template-columns:1fr 1.5fr 1.2fr; align-items:end; }
+#elapsed { display:flex; align-items:center; min-height:41px; color:var(--ink); font-size:14px; font-weight:600; font-variant-numeric:tabular-nums; }
 .paper-links { justify-content:start; margin:15px 0; font-size:13px; }
 #reveal { margin-left:auto; font-size:13px; }
 .question { grid-template-columns:1.35fr 110px 134px 1fr; padding:15px 0; border-top:1px solid var(--line); align-items:center; gap:12px; }
@@ -105,6 +106,8 @@ body:has(#editor[open]) { overflow:hidden; }
 @media(max-width:850px) {
   .charts,.welcome { grid-template-columns:1fr; }
   .metrics,.fields { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .fields label:has(#date), #elapsed { grid-column:1/-1; }
+  #elapsed { min-height:24px; }
   .question { grid-template-columns:1fr 1fr; }
   .question-label,.question .note { grid-column:1/-1; }
   .filters label { display:grid; gap:4px; }

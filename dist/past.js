@@ -37,6 +37,7 @@ function scopeControls(){
 function options(){
  const archiveLink=$('#math-full-nav');
  if(archiveLink)archiveLink.href=`extra-papers.html?unit=${stage}&view=archive`;
+ $('#math-analysis-nav').href=`analysis.html?unit=${stage}`;
  $('#math-books-nav').href=`books.html?unit=${stage}`;
  $('#past-all-nav').href=`past.html?stage=${stage}`;
  $('#past-saved-nav').href=`past.html?stage=${stage}&record=saved`;

@@ -211,6 +211,8 @@ function configureNavigation(subject, unit) {
   };
   for (const [id, target] of Object.entries(tabs)) $(id).href = target;
   if (isMath) {
+    $('analysis-tab').hidden = false;
+    $('analysis-tab').href = `analysis.html?unit=${unit}`;
     $('books-tab').hidden = false;
     $('books-tab').href = `books.html?unit=${unit}`;
   }
@@ -477,6 +479,10 @@ function show(subject, unit, storageKey) {
         if (entry.insert) addLink(links, entry.insert, '阅读材料 / 附页', true);
         if (entry.ms) addPdf(links, entry.ms, '评分标准', entry.downloadMs);
         for (const file of entry.attachments || []) addLink(links, file.path, file.label, true);
+        if (unit) {
+          const recordLink = addLink(links, `analysis.html?paper=${paperKey(unit, entry)}`, '录入成绩');
+          recordLink.className = 'record-exam';
+        }
         row.append(name, links);
         rows.append(row);
       }

@@ -141,3 +141,33 @@ for (const [subject, rows] of Object.entries(supplement)) {
   }
 }
 console.log('PASS recent whole-paper supplement, paired links, no duplicates, subject boundaries and date isolation');
+
+const breakdown = JSON.parse(read('data/exam-analysis.json'));
+const examKeys = [];
+for (const unit of ['P1','P2','P3','P4','M1','S1']) {
+  for (const entry of [...archives[unit], ...supplement[unit]]) {
+    const key = [unit,entry.year,entry.month,entry.paper || 'base'].join('-');
+    examKeys.push(key);
+    const questions = breakdown[key];
+    assert(questions?.length, key);
+    assert.equal(questions.reduce((sum, [marks]) => sum + marks, 0), 75, key);
+    for (const [marks,...tags] of questions) {
+      assert(Number.isInteger(marks) && marks > 0, key);
+      assert(tags.length && tags.every(tag => typeof tag === 'string' && tag.trim()), key);
+    }
+  }
+}
+assert.deepEqual(Object.keys(breakdown).sort(), examKeys.sort());
+const {selectAttempts, losses, total} = await import('../dist/exam-stats.js');
+const paper=examKeys.find(key=>key.startsWith('P1-'));
+const run=(date,penalty,draft=false)=>({
+  date, paper, draft, questions:breakdown[paper].map(([max],i)=>({score:i ? max : max-penalty}))
+});
+const runs=[run('2026-01-10',1),run('2026-02-10',0),run('2026-02-15',2,true)];
+assert.equal(total(runs[0]),74);
+assert.deepEqual(selectAttempts(runs,{scope:'first'}), [runs[0]]);
+assert.deepEqual(selectAttempts(runs,{scope:'last'}), [runs[1]]);
+assert.deepEqual(selectAttempts(runs,{scope:'all',from:'2026-02-10',to:'2026-02-10'}), [runs[1]]);
+assert.deepEqual(selectAttempts(runs,{scope:'all',unit:'M1'}), []);
+assert.equal(losses(runs.slice(0,2), breakdown).topics[0].lost,1);
+console.log('PASS Edexcel analysis catalogue, totals, retakes, dates and draft exclusion');

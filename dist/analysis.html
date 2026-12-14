@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#fcfaf8">
+<title>试卷分析 · Pure Practice</title>
+<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="account.css?v=5">
+<link rel="stylesheet" href="site-theme.css?v=3">
+<link rel="stylesheet" href="study-header.css?v=1">
+<link rel="stylesheet" href="analysis.css">
+<link rel="preload" as="fetch" href="data/exam-analysis.json" crossorigin>
+<script type="module" src="analysis.js"></script>
+</head>
+<body class="analysis">
+<header class="topbar study-topbar">
+ <a class="brand" href="index.html">Pure Practice</a>
+ <nav aria-label="数学主导航">
+  <a class="nav-link" id="practice" href="past.html">真题</a>
+  <a class="nav-link" id="saved" href="past.html?record=saved">真题收藏</a>
+  <a class="nav-link" id="archive" href="extra-papers.html?unit=P1&amp;view=archive">整卷</a>
+  <a class="nav-link active" href="analysis.html" aria-current="page">试卷分析</a>
+  <a class="nav-link" id="books" href="books.html">教材</a>
+ </nav>
+ <a id="cloud-account-link" class="account-link" href="account.html">登录 / 注册</a>
+</header>
+<main class="analysis-main">
+ <div class="page-title"><div><small>Pearson Edexcel IAL · 数学</small><h1>试卷分析</h1></div>
+ <button class="primary" id="create" disabled>＋ 录入成绩</button></div>
+ <p id="status" role="status">正在载入试卷…</p>
+ <section id="workspace" hidden>
+  <div class="filters">
+   <label>单元<select id="unit"><option value="">全部单元</option></select></label>
+   <label>作答时间<select id="range"><option value="0">全部时间</option><option value="7">近 7 天</option><option value="30">近 30 天</option><option value="90">近 90 天</option><option value="custom">自定义</option></select></label>
+   <div id="dates" hidden><label>从<input type="date" id="from"></label><label>到<input type="date" id="to"></label></div>
+   <label>统计范围<select id="scope"><option value="all">全部作答</option><option value="first">每卷首次</option><option value="last">每卷最近一次</option></select></label>
+  </div>
+  <div id="dashboard"></div>
+  <section class="panel history">
+   <div class="panel-heading"><h2>作答记录</h2><input id="search" type="search" placeholder="搜索卷名、考点或备注" aria-label="搜索卷名、考点或备注"></div>
+   <div id="history"></div>
+  </section>
+  <footer><span id="storage-note"></span><div><button id="backup">导出备份</button><button id="restore">导入备份</button><input id="file" type="file" accept=".json" hidden></div></footer>
+ </section>
+</main>
+<dialog id="editor" aria-labelledby="editor-title">
+ <form id="score-form">
+  <div class="editor-head"><h2 id="editor-title">录入成绩</h2><button type="button" id="close" aria-label="关闭">×</button></div>
+  <div class="editor-body">
+   <div class="fields">
+    <label>单元<select id="module"></select></label>
+    <label>试卷<select id="paper"></select></label>
+    <label>作答日期<input type="date" required id="date"></label>
+    <label>整卷用时（分钟）<input type="number" min="1" max="1440" id="duration" placeholder="选填"></label>
+   </div>
+   <div class="paper-links"><a id="source" target="_blank" rel="noopener">打开题卷 ↗</a><a id="scheme" target="_blank" rel="noopener">评分标准 ↗</a><button type="button" id="reveal" aria-pressed="false">隐藏考点</button></div>
+   <p class="tag-help">点击考点可修改本次记录，多个考点用顿号分开。</p><div id="questions"></div>
+   <label>整卷复盘<textarea id="reflection" rows="3" placeholder="这次的主要失分原因、下次要调整的做法，或粘贴你的分析记录"></textarea></label>
+  </div>
+  <div class="editor-foot">
+   <div><strong id="total" aria-live="polite"></strong><small id="progress"></small></div>
+   <button type="button" id="draft">保存草稿</button><button class="primary" type="submit">保存成绩</button>
+  </div>
+  <p role="alert" id="error" hidden></p>
+ </form>
+</dialog>
+</body></html>

@@ -5,7 +5,7 @@ export async function loadPracticeData(subject, legacyUrl) {
     return response.json();
   };
   try {
-    const bank = await json(`data/${subject}-practice.json?v=3`);
+    const bank = await json(`data/${subject}-practice.json?v=4`);
     if (subject === 'physics' && !Array.isArray(bank.questions[0]?.requiredSections)) {
       throw new Error('Physics practice catalogue is missing chapter metadata');
     }
@@ -13,7 +13,7 @@ export async function loadPracticeData(subject, legacyUrl) {
     return {
       bank,
       text: question => index?.[question.id] ?? '',
-      loadSearch: () => index ??= json(`data/${subject}-practice-search.json?v=2`)
+      loadSearch: () => index ??= json(`data/${subject}-practice-search.json?v=3`)
         .catch(async () => Object.fromEntries((await json(legacyUrl)).questions.map(q => [q.id, q.searchText])))
         .then(values => (index = values))
         .catch(error => { index = undefined; throw error; })

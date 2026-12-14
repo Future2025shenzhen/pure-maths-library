@@ -1,6 +1,10 @@
 import {loadPdfJs, openPdfDocument} from './continuous-pdf.js?v=5';
 
 export function cropMarkup(crop, label) {
+  if (crop.image) {
+    const [name, width, height] = crop.image;
+    return `<img class="source-pdf-crop" src="assets/extra-practice/${name}" width="${width}" height="${height}" loading="lazy" decoding="async" alt="${label}">`;
+  }
   const source = encodeURIComponent(JSON.stringify(crop));
   if (crop.preview) {
     const [name, width, height] = crop.preview;

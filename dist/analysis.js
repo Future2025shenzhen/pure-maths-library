@@ -83,7 +83,7 @@ function trend(list) {
     return `<text x="${x}" y="211" text-anchor="middle">${a.date.slice(5).replace('-','/')}</text>`;
   }).join('');
   return `<svg viewBox="0 0 605 225" aria-label="按作答日期排列的成绩，选择数据点查看作答" class="trend">
-    <defs><linearGradient id="fill" x2="0" y2="1"><stop stop-color="#9a75e5" stop-opacity=".32"/><stop offset="1" stop-color="#9a75e5" stop-opacity="0"/></linearGradient></defs>
+    <defs><linearGradient id="fill" x2="0" y2="1"><stop stop-color="#527e91" stop-opacity=".32"/><stop offset="1" stop-color="#527e91" stop-opacity="0"/></linearGradient></defs>
     ${guides}<polygon fill="url(#fill)" points="${points[0].x},185 ${coords} ${points.at(-1).x},185"/>
     <polyline points="${coords}"/>${dots}${dates}</svg>`;
 }

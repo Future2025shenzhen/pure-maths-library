@@ -59,7 +59,7 @@ function options(){
  };
  $('#paper-directory-title').textContent=`历年整卷档案 · ${stage} · 当前筛选${papers.length}套`;
  $('#paper-directory').innerHTML=papers.map(row).join('')||'<p>此筛选下没有整卷档案。</p>';
- $('#archive-count').textContent=`2019—2025年6月 · ${data.questions.length}道逐题练习`;
+ $('#archive-count').textContent=`${stage} · ${data.questions.filter(q=>q.stage===stage).length}道逐题练习`;
 
 }
 function questionContext(){
@@ -107,7 +107,7 @@ function extraCard(q,p){
  <div class="card-head"><div class="card-meta"><span class="q-number">Question ${q.number}</span><span class="tag">${esc(p.title)}</span></div><div class="card-actions"><button class="small-action" data-save="${q.id}" aria-pressed="${saved}">${saved?'已收藏':'收藏'}</button><button class="small-action" data-done="${q.id}" aria-pressed="${done}">${done?'已做':'未做'}</button></div></div>
  <div class="past-images">${extraImages(q.crops,'题目')}</div>
  <div class="card-footer"><button class="answer-toggle" data-answer="${q.id}" aria-expanded="${expanded}" aria-controls="solution-${q.id}">${expanded?'收起答案':'查看官方答案'}</button><a href="${p.pdf}#page=${q.sourcePages[0]}" target="_blank" rel="noopener">查看完整版题目</a><a href="${p.markScheme}" target="_blank" rel="noopener">完整评分标准</a></div>
- <section class="past-solution" id="solution-${q.id}" ${expanded?'':'hidden'}><h3>官方答案与评分标准</h3>${q.topics.length?scopeSummary(q):''}<p class="past-source">来源：${esc(p.title)} · ${extraUnits[q.stage]}/01</p>
+ <section class="past-solution" id="solution-${q.id}" ${expanded?'':'hidden'}><h3>官方答案与评分标准</h3>${q.topics.length?scopeSummary(q):''}<p class="past-source">来源：${esc(p.title)} · ${extraUnits[q.stage] || "WMA1"+q.stage[1]}/01</p>
  ${extraImages(q.answerCrops,'官方评分标准')}${q.answerCrops.length?'':`<a href="${p.markScheme}" target="_blank" rel="noopener">打开完整评分标准核对本题</a>`}</section></article>`;
 }
 function card(q){const p=data.papers.find(p=>p.id===q.paper),saved=isSaved(q),done=isDone(q),official=q.officialMarkScheme&&q.markSchemePages?.length,guest=isGuest();if(q.extra)return extraCard(q,p);return `<article class="question-card past-card" data-id="${q.id}" id="question-${q.id}"><div class="card-head"><div class="card-meta"><span class="q-number">Question ${q.number}</span><span class="tag">${q.stage} · 真题</span><span class="q-id">${q.id}</span></div><div class="card-actions"><button class="small-action" data-save="${q.id}" aria-pressed="${saved}" ${guest?'disabled title="登录后可收藏"':''}>${saved?'已收藏':'收藏'}</button><button class="small-action" data-done="${q.id}" aria-pressed="${done}" ${guest?'disabled title="登录后可保存"':''}>${done?'已做':'未做'}</button></div></div><div class="past-images">${questionImages(q,p)}</div><div class="card-footer"><button class="answer-toggle" data-answer="${q.id}" aria-expanded="${opened.has(q.id)}" aria-controls="solution-${q.id}">${opened.has(q.id)?'收起答案':official?'查看官方答案':'查看解析'}</button><button class="text-button" data-doc="${p.pdf}" data-page="${q.sourcePages[0]}" data-title="${esc(p.title)} · Q${q.number}">查看完整版题目</button><button class="text-button" data-doc="${p.markScheme}" data-title="${esc(p.title)} · 官方评分标准">完整评分标准</button>${q.marks?`<span class="total-marks">Total <strong>${q.marks}</strong> marks</span>`:''}</div><section class="past-solution" id="solution-${q.id}" ${opened.has(q.id)?'':'hidden'}><h3>${official?'官方答案与评分标准':'中文分步解答'}</h3>${scopeSummary(q)}<p class="question-coverage"><b>考查范围：</b>${q.stage} · ${chapters[q.stage].filter(c=>linkedChapters(q).includes(c.id)).map(c=>`第${c.id}章 ${esc(c.zh)}`).join('、')}<br><b>主要考点：</b>${q.topics.map(esc).join('、')}</p><p class="past-source">来源：${esc(p.title)} · WMA1${q.stage.slice(1)}/01 · Question ${q.number}。题面及原图保持原样。</p>${official?officialMarkScheme(q,p):solutionSections(q)}<p class="past-source">${esc(q.verification)}${official?'':'。如需核对官方得分点，请打开本卷评分标准。'}</p></section>${guest?'<section class="guest-save-note"><p class="note-status"><a href="account.html">登录后可保存收藏、已做记录和个人备注</a></p></section>':notePlaceholder(q.id)}</article>`;}
@@ -155,16 +155,20 @@ async function loadBank(){
  chapters=chapterIndex;
  layout=pictureLayout?.questions||{};
 }
-async function loadExtraUnit(unit){
- if(!Object.hasOwn(extraUnits,unit)||loadedUnits.has(unit))return;
+function readExtraUnit(unit){
  const read=async url=>{const response=await fetch(url);if(!response.ok)throw Error('无法载入 '+unit);return response.json();};
- extraCatalog??=Promise.all([read('data/extra-papers.json?v=2'),read('data/extra-topics.json?v=3'),read('data/extra-downloads.json?v=2').catch(()=>({}))]).catch(error=>{extraCatalog=null;throw error;});
- const [[catalog,topics,downloads],bank]=await Promise.all([extraCatalog,read(`data/extra-practice-${unit}.json?v=7`)]);
+ extraCatalog??=Promise.all([read('data/extra-papers.json?v=2'),read('data/extra-topics.json?v=3'),read('data/archive-supplement.json?v=1').catch(()=>({})),read('data/extra-downloads.json?v=5').catch(()=>({}))]).catch(error=>{extraCatalog=null;throw error;});
+ return Promise.all([extraCatalog,read(`data/extra-practice-${unit}.json?v=8`).catch(error=>{if(extraUnits[unit])throw error;return {};})]);
+}
+async function loadExtraUnit(unit,preload){
  if(loadedUnits.has(unit))return;
- chapters[unit]=topics[unit].map(([zh,title],i)=>({id:i+1,zh,title}));
+ const [[catalog,topics,supplement,downloads],bank]=await (preload||readExtraUnit(unit));
+ if(loadedUnits.has(unit))return;
+ if(extraUnits[unit])chapters[unit]=topics[unit].map(([zh,title],i)=>({id:i+1,zh,title}));
  extraChapterMigration=topics.legacy;
- for(const entry of catalog[unit]){
+ for(const entry of [...(catalog[unit]||[]),...(supplement[unit]||[])]){
   const id=`${unit}-${entry.year}-${entry.month}-${entry.paper || 'base'}`;
+  if(!bank[id]&&!extraUnits[unit])continue;
   const title=`${unit} · ${entry.year}年${entry.month}月${entry.paper?' · '+entry.paper+'卷':''}`;
   const paper={...entry,id,title,stage:unit,variant:entry.paper,pdf:downloads[id]?.downloadQp||entry.qp,markScheme:downloads[id]?.downloadMs||entry.ms,extra:true};
   archive.papers.push(paper);data.papers.push(paper);
@@ -181,14 +185,16 @@ async function loadExtraUnit(unit){
  loadedUnits.add(unit);
 }
 async function init(){try{
- await loadBank();
- const years=[...new Set(archive.papers.map(p=>p.year))].sort((a,b)=>a-b);for(const id of ['past-year-from','past-year-to'])$('#'+id).innerHTML='<option value="">不限</option>'+years.map(y=>`<option>${y}</option>`).join('');order=new Map(shuffle(data.questions.map(q=>q.id)).map((id,i)=>[id,i]));if(data.questions.some(q=>q.year>2025||(q.year===2025&&q.month>6)))throw Error('真题年份校验失败');if(innerWidth<=650)$('#past-filters').open=false;const params=new URLSearchParams(location.search),directId=params.get('q');
+ const params=new URLSearchParams(location.search),directId=params.get('q');
  let previous={};
  if(!['q','year','chapters','mode'].some(key=>params.has(key))){
   try{previous=JSON.parse(sessionStorage.getItem(filterKey))||{};}catch{}
  }
- const requestedStage=params.get('stage')||(/^P[123]-/.test(directId||'')?directId.slice(0,2):previous.stage);
- if(Object.hasOwn(extraUnits,requestedStage))await loadExtraUnit(requestedStage);
+ const requestedStage=params.get('stage')||(/^(P[1-4]|S1|M1)-/.test(directId||'')?directId.slice(0,2):previous.stage);
+ const initialUnit=['P1','P2','P3','P4','S1','M1'].includes(requestedStage)?requestedStage:stage;
+ const [,preload]=await Promise.all([loadBank(),readExtraUnit(initialUnit)]);
+ const years=[...new Set([2026,...archive.papers.map(p=>p.year)])].sort((a,b)=>a-b);for(const id of ['past-year-from','past-year-to'])$('#'+id).innerHTML='<option value="">不限</option>'+years.map(y=>`<option>${y}</option>`).join('');order=new Map(shuffle(data.questions.map(q=>q.id)).map((id,i)=>[id,i]));if(innerWidth<=650)$('#past-filters').open=false;
+ await loadExtraUnit(initialUnit,preload);
  if(Object.hasOwn(chapters,requestedStage))stage=requestedStage;
  const all=chapters[stage].map(c=>c.id),requestedChapters=params.get('chapters');
  let selection=requestedChapters&&/^\d+(,\d+)*$/.test(requestedChapters)?[...new Set(requestedChapters.split(',').map(Number))]:(previous.stage===stage?previous.chapter:undefined);

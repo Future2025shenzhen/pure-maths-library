@@ -1,6 +1,20 @@
 const SESSION_KEY='pure-account-session-v1';
 export function normalizeNickname(value){const n=String(value).normalize('NFKC').trim();if(!/^[A-Za-z0-9_\u4e00-\u9fff]{2,20}$/.test(n))throw Error('昵称须为2—20个中文、英文字母、数字或下划线');return n;}
 export async function nicknameIdentity(value){const n=normalizeNickname(value).toLowerCase(),hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(n));return [...new Uint8Array(hash)].map(x=>x.toString(16).padStart(2,'0')).join('')+'@accounts.example.com';}
+// Keep credentials accepted by the original site unchanged. For shorter
+// passwords and inputs over bcrypt's byte limit, use one account-bound
+// representation across signup, password authentication and password changes.
+async function authPassword(email, password) {
+ const length = [...password].length;
+ if (length < 5) throw Error('密码至少需要 5 个字符');
+ const encoder = new TextEncoder(), bytes = encoder.encode(password);
+ if (length >= 12 && bytes.length <= 72) return password;
+ const key = await crypto.subtle.importKey('raw',bytes,'PBKDF2',false,['deriveBits']);
+ const bits = await crypto.subtle.deriveBits({
+  name:'PBKDF2', salt:encoder.encode('pure-practice/v1/'+email), iterations:600000, hash:'SHA-256'
+ },key,256);
+ return 'Pp1!'+btoa(String.fromCharCode(...new Uint8Array(bits)));
+}
 export class CloudAccount extends EventTarget{
  constructor(){super();this.enabled=false;this.session=null;this.profile=null;this.records=new Map();this.paper={value:null,version:0};this.status='local';this.queue=Promise.resolve();this.refreshing=null;this.loading=null;this.ready=this.init();}
  emit(name,detail={}){this.dispatchEvent(new CustomEvent(name,{detail}));}
@@ -24,10 +38,10 @@ export class CloudAccount extends EventTarget{
  async load(){if(this.loading)return this.loading;this.loading=(async()=>{const v=await this.rpc('pp_snapshot');if(!v?.profile||!Array.isArray(v.records))throw Error('账户数据格式不正确');this.profile=v.profile;this.records=new Map(v.records.map(r=>[r.question_id,r]));this.paper=v.paper||{value:null,version:0};this.setStatus('synced');return v;})().finally(()=>this.loading=null);return this.loading;}
  async reload(){await this.queue.catch(()=>{});const before=JSON.stringify({records:[...this.records],paper:this.paper});await this.load();if(before!==JSON.stringify({records:[...this.records],paper:this.paper}))this.emit('records',{external:true});}
  async requireUser(){await this.ready;if(this.error)throw this.error;if(this.enabled&&!this.user){const next=location.pathname.split('/').pop()+location.search+location.hash;location.replace('account.html?next='+encodeURIComponent(next));throw Error('请先登录');}}
- async signup(nickname,password){await this.ready;if(!this.enabled)throw Error('云端账户尚未启用');const nick=normalizeNickname(nickname);if([...password].length<12||new TextEncoder().encode(password).length>72)throw Error('密码至少12个字符；如提示过长，请减少字符');const email=await nicknameIdentity(nick);const v=await this.request('/auth/v1/signup',{body:{email,password,data:{nickname:nick}}});this.storeSession(v);await this.load();this.emit('login');}
- async signin(nickname,password){await this.ready;const email=await nicknameIdentity(nickname),v=await this.request('/auth/v1/token?grant_type=password',{body:{email,password}});this.storeSession(v);await this.load();this.emit('login');}
+ async signup(nickname,password){await this.ready;if(!this.enabled)throw Error('云端账户尚未启用');const nick=normalizeNickname(nickname);const email=await nicknameIdentity(nick);password=await authPassword(email,password);const v=await this.request('/auth/v1/signup',{body:{email,password,data:{nickname:nick}}});this.storeSession(v);await this.load();this.emit('login');}
+ async signin(nickname,password){await this.ready;const email=await nicknameIdentity(nickname);password=await authPassword(email,password);const v=await this.request('/auth/v1/token?grant_type=password',{body:{email,password}});this.storeSession(v);await this.load();this.emit('login');}
  async signout(){await this.queue.catch(()=>{});try{if(this.session)await this.request('/auth/v1/logout?scope=local',{authenticated:true,body:{}});}finally{this.clearSession();}}
- async changePassword(current,password){if([...password].length<12||new TextEncoder().encode(password).length>72)throw Error('新密码至少12个字符；如提示过长，请减少字符');const email=await nicknameIdentity(this.user.nickname);const v=await this.request('/auth/v1/token?grant_type=password',{body:{email,password:current}});this.storeSession(v);await this.request('/auth/v1/user',{method:'PUT',authenticated:true,body:{password,current_password:current}});}
+ async changePassword(current,password){const email=await nicknameIdentity(this.user.nickname);[current,password]=await Promise.all([authPassword(email,current),authPassword(email,password)]);const v=await this.request('/auth/v1/token?grant_type=password',{body:{email,password:current}});this.storeSession(v);await this.request('/auth/v1/user',{method:'PUT',authenticated:true,body:{password,current_password:current}});}
  getState(kind){const rows=[...this.records.values()].filter(r=>kind==='original'?r.question_id.includes('-C'):!r.question_id.includes('-C'));return{version:1,saved:rows.filter(r=>r.saved).map(r=>r.question_id),done:rows.filter(r=>r.done).map(r=>r.question_id)};}
  commitState(kind,next){const desired={saved:new Set(next.saved),done:new Set(next.done)};const run=async()=>{if(!this.user)throw Error('请先登录');this.setStatus('syncing');const current=this.getState(kind),all=new Set([...current.saved,...current.done,...desired.saved,...desired.done]),changes=[];for(const id of all){const old=this.records.get(id)||{saved:false,done:false,version:0},saved=desired.saved.has(id),done=desired.done.has(id);if(saved!==old.saved||done!==old.done){const row={question_id:id,base_version:old.version};if(saved!==old.saved)row.saved=saved;if(done!==old.done)row.done=done;changes.push(row);}}if(!changes.length){this.setStatus('synced');return;}try{const updated=await this.rpc('pp_apply_records',{p_changes:changes});for(const r of updated)this.records.set(r.question_id,r);this.setStatus('synced');}catch(e){if(e.status===409)await this.load();this.setStatus('error',e.message);throw e;}};const promise=this.queue.then(run);this.queue=promise.catch(()=>{});return promise;}
  setPaper(value){const run=async()=>{this.setStatus('syncing');try{this.paper=await this.rpc('pp_save_paper',{p_paper:value,p_base_version:this.paper.version});this.setStatus('synced');}catch(e){if(e.status===409)await this.load();this.setStatus('error',e.message);throw e;}};const p=this.queue.then(run);this.queue=p.catch(()=>{});return p;}

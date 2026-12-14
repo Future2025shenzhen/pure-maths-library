@@ -20,7 +20,8 @@ from extra_scope import answer_key, migrate_physics, question_scope
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / 'dist'
-KEYS = ('P4', 'S1', 'M1')
+MARKS = json.loads((DIST/'data/exam-analysis.json').read_text())
+KEYS = ('P1', 'P2', 'P3', 'P4', 'S1', 'M1')
 LOCAL_PDF_SUBJECTS = (*KEYS, 'addmaths')
 PEARSON_LAYOUTS = (*KEYS, 'edexcel-further')
 CAMBRIDGE_MATH_LAYOUTS = ('addmaths', 'cambridge-maths')
@@ -31,7 +32,7 @@ GRAYSCALE_PALETTE = [round(level / 17) * 17 for level in range(256)]
 
 
 def multiple_choice_paper(key, row):
-    return key not in (*PEARSON_LAYOUTS, *CAMBRIDGE_MATH_LAYOUTS, 'esl') and int(row['paper'][0]) <= (1 if key == 'economics' else 2)
+    return key not in (*PEARSON_LAYOUTS, *CAMBRIDGE_MATH_LAYOUTS, 'cs', 'esl') and int(row['paper'][0]) <= (1 if key == 'economics' else 2)
 
 def pearson_scheme_positions(document, count, component):
     starts = {}
@@ -108,6 +109,7 @@ def orient_cambridge_scheme(document):
 def positions(document, key, row, scheme=False, skip=None, seed=None, pages=None):
     result = {}
     math = key in PEARSON_LAYOUTS
+    recent = row.get("additional", False) or (row["year"], row["month"]) >= (2025, 10) or key in ("cs", "physics")
     esl = key == 'esl'
     mcq = multiple_choice_paper(key, row)
     for index in pages if pages is not None else range(1, len(document)):
@@ -116,7 +118,7 @@ def positions(document, key, row, scheme=False, skip=None, seed=None, pages=None
             [(*tuple(fitz.Rect(w[:4]) * page.rotation_matrix), *w[4:]) for w in page.get_text('words')],
             key=lambda w: (round(w[1], 1), w[0]))
         headers = [w for w in words if w[4].lower() == 'question' and w[0] < 120
-                   and (key in CAMBRIDGE_MATH_LAYOUTS or w[1] < 160)]
+                   and (key in CAMBRIDGE_MATH_LAYOUTS or (recent and not math) or w[1] < 160)]
         for i, (x, y, right, bottom, token, *_rest) in enumerate(words):
             if not 38 < y < page.rect.height - 37:
                 continue
@@ -131,6 +133,11 @@ def positions(document, key, row, scheme=False, skip=None, seed=None, pages=None
                 continue
             if esl:
                 continue
+            if recent and scheme and key in KEYS:
+                # Recent Pearson answers start below the Question Number heading.
+                if y > 200 or not any(0 < y-h[1] < 130 and abs((x+right-h[0]-h[2])/2) < 20 for h in headers):
+                    continue
+                token = token.replace('.(', '(')
             if key == 'cambridge-maths' and scheme:
                 token = token.lstrip('Q.')
             match = re.fullmatch(r'(\d{1,2})(?:[.]|\([a-ziv]+\).*)?', token)
@@ -147,14 +154,16 @@ def positions(document, key, row, scheme=False, skip=None, seed=None, pages=None
                 if not eligible:
                     continue
                 if key not in CAMBRIDGE_MATH_LAYOUTS and not math and not mcq and not esl and '(' not in token and number > 1:
-                    continue
+                    if not recent or not any(abs(x+right-h[0]-h[2]) < 12 for h in eligible):
+                        continue
             elif math:
                 if x > 90:
                     continue
-                bare = (key == 'edexcel-further' and token.isdecimal() and 39 < x < 63 and y < 125
+                bare = ((recent or key == "edexcel-further") and token.isdecimal() and 39 < x < 63 and y < 125
                         and index + 1 < len(document)
-                        and re.search(rf'Question\s+{number}\s+continued', document[index + 1].get_text()[:500], re.I))
-                if not (token.endswith('.') or bare):
+                        and re.search(rf'Question\s+{number}\s+continued', ' '.join(document[i].get_text()[:500] for i in range(index+1,min(len(document), index+3))), re.I))
+                booklet_number = recent and row['paper'].endswith('A') and 41 < x < 45 and token.isdecimal()
+                if not (token.endswith('.') or bare or booklet_number):
                     continue
             elif key in CAMBRIDGE_MATH_LAYOUTS:
                 left = 40 if key == 'cambridge-maths' else 47
@@ -295,14 +304,36 @@ def build(item, cache, dest, fetch):
         with fitz.open(paths[0]) as qp, fitz.open(paths[1]) as ms:
             if key == 'cambridge-maths':
                 orient_cambridge_scheme(ms)
+            if key == 'edexcel-further' and qp[1].rect.width < 550:
+                for page in qp:
+                    if page.rect.width < 550 and 594 < page.mediabox.width < 596:
+                        page.set_cropbox(page.mediabox)
             decision = key == 'edexcel-further' and row['paper'].startswith('D1')
             qpages, book_pages = pearson_decision_sections(qp) if decision else (None, None)
+            if key in PEARSON_LAYOUTS and row['paper'].endswith('A') and not decision:
+                # Do not append the separate answer booklet to the last question.
+                for i in range(1, len(qp)):
+                    if re.search(r'Write the answer to Question [0-9]+ on|^Answer Book$', ' '.join(qp[i].get_text().split()), re.I) or (i>1 and 'total mark' in qp[i].get_text().lower() and 'Pearson Edexcel' in qp[i].get_text()):
+                        qpages = range(1, i)
+                        break
             qstarts=positions(qp,key,row,pages=qpages)
             astarts = positions(ms, key, row, True) if key != 'edexcel-further' else {}
             if key == 'edexcel-further' or (key in KEYS and qstarts.keys() != astarts.keys()):
                 alternative = pearson_scheme_positions(ms, len(qstarts), key if key in KEYS else row['paper'])
                 if key == 'edexcel-further' or alternative.keys() == qstarts.keys():
                     astarts = alternative
+            if stem == 'edexcel-further-2026-1-M3':
+                # Q5 shares page 11 with Q4 and has no subpart prefix.
+                astarts = {n: (i, next(w[1] for w in ms[i].get_text('words')
+                                     if w[0]<100 and w[4]==label))
+                           for n,(i,label) in enumerate([(7,'1a'), (8,'2a'), (9,'3a'), (10,'4a'),
+                                                         (10,'5'), (11,'6a'), (12,'7a'), (13,'8a')], 1)}
+            if stem == 'chemistry-2026-6-63':
+                # The numbers in the results table are not question numbers.
+                qstarts = {1:qstarts[1], 2:qstarts[2], 3:(7,64), 4:(9,64)}
+            if stem in ('esl-2025-10-12','esl-2025-10-13'):
+                # The illustrated fifth exercise has no text layer.
+                qstarts[5] = (11, 52)
             is_mcq=multiple_choice_paper(key,row)
             omitted = set()
             if stem in {'economics-2021-10-11','economics-2021-10-12','economics-2021-10-13'}:
@@ -323,6 +354,8 @@ def build(item, cache, dest, fetch):
                 minimum = 5 if key in (*PEARSON_LAYOUTS, 'economics') else (1 if row['paper'][0] in '56' else 4)
                 if len(qstarts)<minimum:
                     raise ValueError('question numbering not verified')
+            if key in KEYS and stem in MARKS and len(qstarts)!=len(MARKS[stem]):
+                raise ValueError('Question count differs from the exam analysis')
             if key in (*CAMBRIDGE_MATH_LAYOUTS, 'edexcel-further'):
                 # Some schemes put a standalone calculation in the question
                 # column after the final answer. Use the numbered paper as anchor.
@@ -335,9 +368,19 @@ def build(item, cache, dest, fetch):
                 book_starts = positions(qp,key,row,pages=book_pages)
                 if book_starts.keys() == qstarts.keys():
                     booklet = question_ranges(qp,book_starts,key,end=book_pages.stop,include_fallback=False)
-            arects=question_ranges(ms,astarts,key,True)
+            if key == 'esl' and row['year'] >= 2025 and len(astarts)==4:
+                rubric = astarts[4][0]+1
+                arects = question_ranges(ms,astarts,key,True,end=rubric)
+                # Writing tasks share Cambridge's content and language rubrics.
+                arects[5] = arects[6] = [[i+1,[33,38,ms[i].rect.width-33,ms[i].rect.height-34]]
+                                          for i in range(rubric,len(ms))]
+                astarts.update({5:(rubric,38),6:(rubric,38)})
+            else:
+                arects=question_ranges(ms,astarts,key,True)
             if key in (*CAMBRIDGE_MATH_LAYOUTS, 'edexcel-further') and (qrects.keys() != arects.keys() or not all(qrects.values()) or not all(arects.values())):
                 raise ValueError('question or answer crop is missing')
+            if key in ('cs', 'physics') and (qrects.keys()!=arects.keys() or not all(qrects.values()) or not all(arects.values())):
+                raise ValueError('Missing question or answer crop')
             choice_answers=answer_key(ms) if is_mcq else {}
             out=[]
             detected_marks = 0
@@ -353,6 +396,10 @@ def build(item, cache, dest, fetch):
                                                   scheme_text='\n'.join(ms[p-1].get_text('text', clip=fitz.Rect(c)*ms[p-1].derotation_matrix)
                                                                          for p,c in answer) if key in ('addmaths', *NEW_MATH_SUBJECTS) else '')
                 record={'n':number,'topics':topics,'scopeComplete':complete,'qPage':rects[0][0],'aPage':answer[0][0] if answer else 1}
+                if key in ('cs','physics'):
+                    record['text'] = ' '.join(qtext.split())
+                    if is_mcq:
+                        record['answer'] = choice_answers.get(number)
                 if dest:
                     reference = re.search(r'\banswer book\b', re.sub(r'\s+', ' ', qtext), re.I)
                     if reference and number in booklet:
@@ -371,12 +418,44 @@ def build(item, cache, dest, fetch):
         return key,stem,[],str(error)
 
 
-def prepare_school_practice(dist):
+def append_school_questions(bank, subject, papers, catalog):
+    code, prefix = ('0478', 'CS') if subject == 'cs' else ('0625', 'PHY')
+    known = {p['id'] for p in bank['papers']}
+    for entry in catalog:
+        year, month, variant = entry['year'], entry['month'], entry['paper']
+        stem = f'{subject}-{year}-{month}-{variant}'
+        session = {3:'m', 6:'s', 10:'w'}[month]
+        paper_id = f'{code}_{session}{year%100:02d}-{variant}'
+        if paper_id in known or not papers.get(stem):
+            continue
+        known.add(paper_id)
+        group = 'paper' + variant[0]
+        title = f'{year} 年 {month} 月 · Paper {variant}'
+        bank['papers'].append(dict(entry, id=paper_id, session=session, group=group, title=title))
+        for row in papers[stem]:
+            n = row['n']
+            def pages(kind, url):
+                return [dict(pdf=entry[url], page=page, image=[file, w, h])
+                        for file, w, h, page in row[kind]]
+            sections = row['topics']
+            bank['questions'].append(dict(
+                id=f'{prefix}-{year}-{session.upper()}-{variant}-Q{n:02d}',
+                paper=paper_id, year=year, session=session, group=group, number=n,
+                paperType=int(variant[0]), variant=int(variant[1]),
+                sections=sections, requiredSections=sections, topics=sections,
+                chapters=sorted({int(section.split('.')[0]) for section in sections}),
+                scopeComplete=row['scopeComplete'], searchText=row['text'],
+                pages=pages('q','qp'), markSchemePages=pages('a','ms'),
+                answer=row.get('answer'), verification=f'{code}/{variant} · {year} 年 {month} 月'))
+
+
+def prepare_school_practice(dist, grouped, catalog):
     data = dist / 'data'
     for subject in ('physics', 'cs'):
         bank = json.loads((data / f'{subject}-question-bank.json').read_text())
         if subject == 'physics' and not all('requiredSections' in question for question in bank['questions']):
             raise ValueError('Physics practice scope must be prepared before publishing the practice catalogue')
+        append_school_questions(bank, subject, grouped[subject], catalog[subject])
         search = {question['id']: question.pop('searchText') for question in bank['questions']}
         for name, content in [('practice', bank), ('practice-search', search)]:
             path = data / f'{subject}-{name}.json'
@@ -397,6 +476,8 @@ def main():
         cache.mkdir(parents=True,exist_ok=True)
         catalog=json.loads((DIST/'data/extra-papers.json').read_text())
         catalog.update(json.loads((DIST/'data/ial-papers.json').read_text()))
+        for key, entries in json.loads((DIST/'data/archive-supplement.json').read_text()).items():
+            catalog.setdefault(key, []).extend(dict(entry, additional=True) for entry in entries)
         if args.subject:
             if not args.audit_only and args.output.resolve() == DIST.resolve():
                 parser.error('--subject needs --audit-only or a separate --output directory')
@@ -440,7 +521,6 @@ def main():
                 compact_legacy(DIST)
                 migrate_physics(DIST)
                 prepare_practice_previews(DIST, workers)
-                prepare_school_practice(DIST)
         with ProcessPoolExecutor(max_workers=workers) as pool:
             for key,stem,rows,error in pool.map(partial(build,cache=cache,dest=assets,fetch=False),jobs,chunksize=1):
                 if error:
@@ -452,7 +532,11 @@ def main():
             if assets:
                 if len(papers) < len(catalog[key]) * (1 if key == 'addmaths' else .95):
                     raise SystemExit(f'Unexpected extraction shortfall for {key}; previous site remains live')
+                if key in ('cs', 'physics'):
+                    continue
                 (args.output/f'data/extra-practice-{key}.json').write_text(json.dumps(papers,separators=(',',':'))+'\n')
+        if assets and args.output.resolve() == DIST.resolve():
+            prepare_school_practice(DIST, grouped, catalog)
 
 
 if __name__=='__main__':

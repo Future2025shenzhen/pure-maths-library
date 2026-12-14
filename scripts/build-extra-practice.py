@@ -247,14 +247,25 @@ def download(folder, name, url):
             if existing.read(5) == b'%PDF-':
                 return path
     staging = path.with_suffix('.part')
-    response = subprocess.run(['curl','-fsSL','--retry','1','--max-time','38',url,'-o',str(staging)],capture_output=True)
-    if response.returncode:
-        raise ValueError('PDF download failed')
-    with staging.open('rb') as downloaded:
-        if downloaded.read(5) != b'%PDF-':
-            raise ValueError('Source is not a PDF')
-    staging.replace(path)
-    return path
+    sources = [url]
+    # The Pearson archive sometimes returns an HTML landing page with HTTP 200.
+    # Use the same unit, session, variant and file type on the secondary archive.
+    if url.startswith('https://qualifications.pearson.com/'):
+        unit, year, month, variant, kind = name.rsplit('-', 4)
+        if unit in KEYS or unit == 'edexcel-further':
+            code = variant.replace('FP', 'F') if unit == 'edexcel-further' else unit + ('' if variant == 'base' else variant)
+            sources.append(f'https://edemat.alevelclouds.com/{year[-2:]}_{int(month):02d}_{kind.upper()}_{code}.pdf')
+    for source in sources:
+        response = subprocess.run(['curl','-fsSL','--retry','2','--max-time','38',source,'-o',str(staging)],capture_output=True)
+        if response.returncode:
+            continue
+        with staging.open('rb') as downloaded:
+            if downloaded.read(5) != b'%PDF-':
+                continue
+        staging.replace(path)
+        return path
+    staging.unlink(missing_ok=True)
+    raise ValueError('No valid PDF returned by the archive')
 
 
 def render(document, rects, folder, stem):

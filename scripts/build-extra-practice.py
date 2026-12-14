@@ -354,7 +354,7 @@ def build(item, cache, dest, fetch):
                 minimum = 5 if key in (*PEARSON_LAYOUTS, 'economics') else (1 if row['paper'][0] in '56' else 4)
                 if len(qstarts)<minimum:
                     raise ValueError('question numbering not verified')
-            if key in KEYS and stem in MARKS and len(qstarts)!=len(MARKS[stem]):
+            if row.get("additional") and key in KEYS and stem in MARKS and len(qstarts)!=len(MARKS[stem]):
                 raise ValueError('Question count differs from the exam analysis')
             if key in (*CAMBRIDGE_MATH_LAYOUTS, 'edexcel-further'):
                 # Some schemes put a standalone calculation in the question

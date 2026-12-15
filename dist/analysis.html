@@ -9,9 +9,9 @@
 <link rel="stylesheet" href="account.css?v=5">
 <link rel="stylesheet" href="site-theme.css?v=4">
 <link rel="stylesheet" href="study-header.css?v=1">
-<link rel="stylesheet" href="analysis.css?v=3">
+<link rel="stylesheet" href="analysis.css?v=5">
 <link rel="preload" as="fetch" href="data/exam-analysis.json?v=3" crossorigin>
-<script type="module" src="analysis.js?v=3"></script>
+<script type="module" src="analysis.js?v=5"></script>
 </head>
 <body class="analysis">
 <header class="topbar study-topbar">
@@ -28,6 +28,8 @@
 <main class="analysis-main">
  <div class="page-title"><div><small>Pearson Edexcel IAL · 数学</small><h1>试卷分析</h1></div>
  <button class="primary" id="create" disabled>＋ 录入成绩</button></div>
+ <div id="sync-bar" hidden><span role="status" id="sync-state"></span> <button id="sync-now">立即同步</button>
+ <span id="activate" hidden><button id="copy-sql">复制启用脚本</button> <a href="https://supabase.com/dashboard/project/tftetbicqcnhinnldsln/sql/new" target="_blank" rel="noopener">打开 SQL Editor ↗</a></span></div>
  <p id="status" role="status">正在载入试卷…</p>
  <section id="workspace" hidden>
   <div class="filters">
@@ -38,10 +40,17 @@
   </div>
   <div id="dashboard"></div>
   <section class="panel history">
-   <div class="panel-heading"><h2>作答记录</h2><input id="search" type="search" placeholder="搜索卷名、考点或备注" aria-label="搜索卷名、考点或备注"></div>
+   <div class="panel-heading"><h2>作答记录</h2><div class="history-controls">
+    <select id="order" aria-label="记录排序">
+     <option value="latest">最近作答</option><option value="earliest">最早作答</option>
+     <option value="newest">试卷年份从新到旧</option><option value="oldest">试卷年份从旧到新</option>
+     <option value="high">得分从高到低</option><option value="low">得分从低到高</option>
+    </select>
+    <input id="search" type="search" placeholder="搜索试卷、题型、错因或备注" aria-label="搜索试卷、题型、错因或备注">
+    <button type="button" id="expand-all">全部展开</button></div></div>
    <div id="history"></div>
   </section>
-  <footer><span id="storage-note"></span><div><button id="backup">导出备份</button><button id="restore">导入备份</button><input id="file" type="file" accept=".json" hidden></div></footer>
+  <footer><span id="storage-note"></span><div><button id="original-backup" hidden>导出合并前备份</button><button id="backup">导出备份</button><button id="restore">导入备份</button><input id="file" type="file" accept=".json" hidden></div></footer>
  </section>
 </main>
 <dialog id="editor" aria-labelledby="editor-title">
@@ -57,8 +66,8 @@
     <output id="elapsed" for="duration review"></output>
     <button id="split-time" hidden type="button">拆分用时</button>
    </div>
-   <div class="paper-links"><a id="source" target="_blank" rel="noopener">打开题卷 ↗</a><a id="scheme" target="_blank" rel="noopener">评分标准 ↗</a><button type="button" id="reveal" aria-pressed="false">隐藏考点</button></div>
-   <p class="tag-help">点击考点可修改本次记录，多个考点用顿号分开。</p><div id="questions"></div>
+   <div class="paper-links"><a id="source" target="_blank" rel="noopener">打开题卷 ↗</a><a id="scheme" target="_blank" rel="noopener">评分标准 ↗</a><button type="button" id="reveal" aria-pressed="false">隐藏题型</button></div>
+   <p class="tag-help">扣分后可多选错因，勾选不熟练的题型加入优先复习。</p><div id="questions"></div>
    <label>整卷复盘<textarea id="reflection" rows="3" placeholder="这次的主要失分原因、下次要调整的做法，或粘贴你的分析记录"></textarea></label>
   </div>
   <div class="editor-foot">

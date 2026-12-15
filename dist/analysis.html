@@ -9,9 +9,9 @@
 <link rel="stylesheet" href="account.css?v=5">
 <link rel="stylesheet" href="site-theme.css?v=4">
 <link rel="stylesheet" href="study-header.css?v=1">
-<link rel="stylesheet" href="analysis.css?v=6">
+<link rel="stylesheet" href="analysis.css?v=7">
 <link rel="preload" as="fetch" href="data/exam-analysis.json?v=3" crossorigin>
-<script type="module" src="analysis.js?v=6"></script>
+<script type="module" src="analysis.js?v=7"></script>
 </head>
 <body class="analysis">
 <header class="topbar study-topbar">
@@ -40,7 +40,7 @@
   </div>
   <div id="dashboard"></div>
   <section class="panel history">
-   <div class="panel-heading"><h2>作答记录</h2><div class="history-controls">
+   <div class="panel-heading"><h2>作答记录 <span id="row-count"></span></h2><div class="history-controls">
     <select id="order" aria-label="记录排序">
      <option value="latest">最近作答</option><option value="earliest">最早作答</option>
      <option value="newest">试卷年份从新到旧</option><option value="oldest">试卷年份从旧到新</option>
@@ -74,7 +74,7 @@
     <button id="split-time" hidden type="button">拆分用时</button>
    </div>
    <div class="paper-links"><a id="source" target="_blank" rel="noopener">打开题卷 ↗</a><a id="scheme" target="_blank" rel="noopener">评分标准 ↗</a><button type="button" id="reveal" aria-pressed="false">隐藏题型</button></div>
-   <p class="tag-help">扣分后可多选错因，勾选不熟练的题型加入优先复习。</p><div id="questions"></div>
+   <p class="tag-help">扣分后可多选错因。只勾选需要复习的题型，单纯粗心可留空。</p><div id="questions"></div>
    <label>整卷复盘<textarea id="reflection" rows="3" placeholder="这次的主要失分原因、下次要调整的做法，或粘贴你的分析记录"></textarea></label>
   </div>
   <div class="editor-foot">

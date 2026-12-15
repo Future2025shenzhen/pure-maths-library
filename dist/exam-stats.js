@@ -22,6 +22,15 @@ export function reviewTags(q, defaults) {
   return q.weak ?? q.tags ?? defaults;
 }
 
+// Only normalize display groups. Personal tags and backups keep the original spelling.
+const aliases = new Map([
+  ['求导','导数'],['微分','导数'],['函数图像','函数的图像'],['函数值域','函数的范围'],
+  ['指数与对数应用题','指对数应用题'],['三角函数的证明','三角恒等式证明']
+]);
+export function topicName(tag) {
+  return aliases.get(tag) || tag;
+}
+
 export function sortHistory(rows, order) {
   const date = (a,b) => a.date.localeCompare(b.date) || a.created-b.created;
   const session = a => {
@@ -41,8 +50,8 @@ export function sortHistory(rows, order) {
   });
 }
 
-export function losses(attempts, catalog) {
-  const topics = new Map(), reasons = new Map();
+export function losses(attempts, catalog, types={}) {
+  const topics = new Map(), selectedTopics = new Map(), oldTopics = new Map(), reasons = new Map();
   let missed=0, legacy=false;
   for (const a of attempts) {
     if (a.draft) continue;
@@ -56,17 +65,20 @@ export function losses(attempts, catalog) {
         reasons.set(name,(reasons.get(name)||0)+1);
       }
       if (q.weak===undefined) legacy=true;
-      for (const tag of new Set(reviewTags(q,defaults))) {
-        const stat = topics.get(tag) || {tag, lost:0, count:0};
-        stat.lost += lost;
-        stat.count++;
-        topics.set(tag,stat);
+      const labels = reviewTags(q,types[a.paper]?.[i] || defaults);
+      for (const tag of new Set(labels.map(topicName))) {
+        for (const group of [topics, q.weak===undefined ? oldTopics : selectedTopics]) {
+          const stat = group.get(tag) || {tag, lost:0, count:0};
+          stat.lost += lost;
+          stat.count++;
+          group.set(tag,stat);
+        }
       }
     });
   }
+  const sorted=group=>[...group.values()].sort((a,b) => b.count-a.count || b.lost-a.lost);
   return {
-    missed, legacy,
-    topics: [...topics.values()].sort((a,b) => b.count-a.count || b.lost-a.lost),
+    missed, legacy, topics:sorted(topics), selectedTopics:sorted(selectedTopics), oldTopics:sorted(oldTopics),
     reasons: [...reasons].sort((a,b) => b[1]-a[1])
   };
 }

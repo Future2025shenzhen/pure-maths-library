@@ -171,3 +171,27 @@ assert.deepEqual(selectAttempts(runs,{scope:'all',from:'2026-02-10',to:'2026-02-
 assert.deepEqual(selectAttempts(runs,{scope:'all',unit:'M1'}), []);
 assert.equal(losses(runs.slice(0,2), breakdown).topics[0].lost,1);
 console.log('PASS Edexcel analysis catalogue, totals, retakes, dates and draft exclusion');
+
+const compactTypes=JSON.parse(read('data/exam-types.json'));
+for(const [key,rows] of Object.entries(compactTypes)){
+  assert.equal(rows.length,breakdown[key].length,key);
+  for(const tags of rows)assert(tags.length && new Set(tags).size===tags.length,key);
+}
+const {sortHistory}=await import('../dist/exam-stats.js');
+const original=run('2026-02-01',1);
+Object.assign(original.questions[0],{tags:['求导','微分'],reason:'计算失误'});
+const marked=run('2026-02-02',2);
+Object.assign(marked.questions[0],{tags:['导数','积分'],weak:['积分'],reasons:['计算失误','方法不熟']});
+const blank=run('2026-02-03',1);
+Object.assign(blank.questions[0],{tags:['导数'],weak:[],reasons:[]});
+const samples=[original,marked,blank];
+const copy=structuredClone(samples);
+const result=losses(samples,breakdown,compactTypes);
+assert.equal(result.missed,3);
+assert.deepEqual(result.selectedTopics,[{tag:'积分',count:1,lost:2}]);
+assert.deepEqual(result.oldTopics,[{tag:'导数',count:1,lost:1}]);
+assert.equal(new Map(result.reasons).get('计算失误'),2);
+assert.equal(new Map(result.reasons).get('方法不熟'),1);
+assert.equal(sortHistory(samples,'low')[0],marked);
+assert.deepEqual(samples,copy);
+console.log('PASS compact question types, multiple causes, selected weaknesses, preserved legacy data');

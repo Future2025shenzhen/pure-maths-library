@@ -209,3 +209,39 @@ body:has(#editor[open]) { overflow:hidden; }
 #preview-list input { width:18px; height:18px; min-height:0; accent-color:var(--c0); }
 #preview-list b { margin-left:auto; }
 #merge { width:100%; margin-top:12px; }
+#row-count { font-size:13px; font-weight:500; color:var(--muted); margin-left:4px; }
+.weak summary { cursor:pointer; font-size:14px; font-weight:600; color:var(--ink); }
+.weak summary small { display:inline; margin-left:8px; font-weight:400; }
+.past-topics { padding-block:15px; }
+.past-topics[open] summary { margin-bottom:10px; }
+.type-groups { display:grid; gap:10px; margin-top:14px; }
+.type-groups fieldset { margin:0; border:0; padding:0; min-width:0; }
+.type-groups legend { float:left; min-width:92px; color:var(--muted); font-size:13px; padding:7px 0; }
+.type-groups .choices { margin:0; }
+.choice input { accent-color:var(--c0); }
+.mistakes .choice,.type-groups .choice { min-height:35px; }
+.history-item summary { padding:13px 0; }
+.history-item summary strong { font-weight:600; }
+.history-item[open] summary { padding-bottom:9px; }
+.run-score b { display:inline-block; padding:4px 10px; border-radius:8px; background:#edf3f4; font-size:16px; white-space:nowrap; }
+.review-list li { display:grid; grid-template-columns:36px minmax(0,1fr) minmax(0,2fr); padding:6px 0; align-items:baseline; gap:2px 10px; }
+.review-tags { color:var(--ink); }
+@media(max-width:700px) {
+  .type-groups legend { float:none; }
+  .type-groups { gap:4px; margin-top:6px; }
+  .type-editor { padding:10px; }
+  .type-groups .choice { padding:6px 8px; }
+  .review-list li { grid-template-columns:30px 1fr; }
+  .review-tags { grid-column:2; }
+  .run-score b { padding:4px 7px; font-size:15px; }
+  .weak summary small { display:block; margin:4px 0 0 16px; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .history-item summary::after { transition:transform .15s ease; }
+  .choice { transition:background-color .12s ease,border-color .12s ease; }
+}
+@media(min-width:851px) {
+  .history-controls { flex-wrap:nowrap; }
+  .history-controls #search { width:235px; }
+  .history-controls button { white-space:nowrap; }
+}

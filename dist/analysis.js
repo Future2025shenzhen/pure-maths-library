@@ -1,6 +1,6 @@
 import {startSync} from './exam-sync.js?v=2';
 import {account, mountAccountLink} from './account-client.js';
-import {total, selectAttempts, losses, causes, reviewTags, sortHistory} from './exam-stats.js?v=2';
+import {total, selectAttempts, losses, causes, reviewTags, topicName, sortHistory} from './exam-stats.js?v=3';
 
 const $ = id => document.getElementById(id);
 const units = ['P1','P2','P3','P4','S1','M1'];
@@ -106,6 +106,13 @@ function trend(list) {
     ${guides}<polygon fill="url(#fill)" points="${points[0].x},185 ${coords} ${points.at(-1).x},185"/>
     <polyline points="${coords}"/>${dots}${dates}</svg>`;
 }
+function topicPanel(items,legacy=false){
+  if(!items.length)return '';
+  const bars=items.map(t=>`<button data-topic="${esc(t.tag)}" data-source="${legacy?'old':'selected'}"><span>${esc(t.tag)}</span><div class="track"><div style="width:${100*t.count/items[0].count}%"></div></div><b>${t.count} 题</b></button>`);
+  if(legacy)return `<details class="panel weak past-topics"><summary>旧记录的失分题型 <small>当时未单独勾选薄弱点</small></summary>${bars.join('')}</details>`;
+  return `<section class="panel weak"><div class="panel-heading"><h2>优先复习</h2><small>按勾选次数排序</small></div>${bars.slice(0,6).join('')}
+    ${bars.length>6?`<details><summary>其余 ${bars.length-6} 个题型</summary>${bars.slice(6).join('')}</details>`:''}</section>`;
+}
 function dashboard(list) {
   if (!list.length) {
     if (attempts.some(a=>!a.draft)) return '<div class="panel empty-state">筛选范围内还没有完整成绩。<button data-reset>清除筛选</button></div>';
@@ -118,17 +125,16 @@ function dashboard(list) {
   const times = list.map(a=>a.duration).filter(Boolean);
   const split = list.filter(a=>a.review !== undefined);
   const breakdown = split.length ? `<small>分项记录 ${split.length} 次 · 平均做题 ${average(split.map(a=>a.duration-a.review))} 分钟，检查 ${average(split.map(a=>a.review))} 分钟</small>` : '';
-  const {topics,reasons:errors,missed,legacy} = losses(list,catalog);
+  const {selectedTopics,oldTopics,reasons:errors,missed} = losses(list,catalog,types);
   const timed = list.filter(a=>a.duration && a.duration<=90).length;
   const metrics = [['平均分',average(scores),'/ 75'],['最高分',Math.max(...scores),'/ 75'],['平均总用时',average(times),'分钟'],['已完成',list.length,'次']];
   return `<div class="metrics">${metrics.map(([label,n,unit])=>`<div><span>${label}</span><strong>${n}</strong> <small>${unit}</small></div>`).join('')}</div>
     <div class="charts"><section class="panel"><div class="panel-heading"><h2>成绩走势</h2><small>按作答日期 · 满分 75</small></div>${trend(list)}${times.length?`<small>已填写用时的 ${times.length} 次中，${timed} 次在 90 分钟内完成。</small>${breakdown}`:''}</section>
     <section class="panel"><h2>失分原因</h2>${missed ? `<small>共 ${missed} 道失分题 · 同一题可有多个原因</small>
     ${errors.map(([name,n])=>`<div class="reason"><span>${esc(name)}</span><div class="track"><div style="width:${100*n/missed}%"></div></div><b>${n} 题</b></div>`).join('')}` : '<p>全部满分，没有失分记录。</p>'}</section></div>
-    ${topics.length ? `<section class="panel weak"><div class="panel-heading"><h2>优先复习</h2><small>按勾选次数排序${legacy?' · 旧记录按原题型统计':''}</small></div>
-      ${topics.slice(0,6).map(t=>`<button data-topic="${esc(t.tag)}"><span>${esc(t.tag)}</span><div class="track"><div style="width:${t.count*100/topics[0].count}%"></div></div><b>${t.count} 题</b></button>`).join('')}</section>` : ''}`;
+    ${topicPanel(selectedTopics)}${topicPanel(oldTopics,true)}`;
 }
-let reviewFilter='';
+let reviewFilter='', reviewSource='';
 function syncExpand() {
   const rows=[...$('history').querySelectorAll('details')];
   $('expand-all').disabled=!rows.length;
@@ -140,11 +146,13 @@ function historyRows() {
   const matches=visible.filter(a=>{
     if(reviewFilter)return !a.draft && a.questions.some((q,i)=>{
       const [max,...defaults]=catalog[a.paper][i];
-      return q.score<max && reviewTags(q,defaults).includes(reviewFilter);
+      return q.score<max && (q.weak===undefined)===(reviewSource==='old') &&
+        reviewTags(q,types[a.paper]?.[i]||defaults).map(topicName).includes(reviewFilter);
     });
-    return [a.paper,paperName(a.paper),a.date,a.reflection,...a.questions.flatMap((q,i)=>[q.note,...causes(q),...(q.tags || catalog[a.paper][i].slice(1))])].join(' ').toLowerCase().includes(term);
+    return [a.paper,paperName(a.paper),a.date,a.reflection,...a.questions.flatMap((q,i)=>[q.note,...causes(q),...(q.tags||catalog[a.paper][i].slice(1)),...reviewTags(q,defaultTypes(a.paper,i)).map(topicName)])].join(' ').toLowerCase().includes(term);
   });
   const rows=sortHistory(matches,$('order').value);
+  $('row-count').textContent=rows.length;
   $('history').innerHTML = rows.map(a=>{
     const runs = attempts.filter(r=>r.paper===a.paper && !r.draft).sort(compare);
     const index = runs.findIndex(r=>r.id===a.id);
@@ -153,13 +161,15 @@ function historyRows() {
     const timing = timeDiff===null ? '' : ' · 用时 '+(timeDiff>0?'+':'')+timeDiff+' 分钟';
     const delta = diff===null ? '' : `<small class="delta ${diff<0?'down':''}">较上次 ${diff>0?'+':''}${diff} 分${timing}</small>`;
     const review=a.questions.map((q,i)=>{
-      const [max,...defaults]=catalog[a.paper][i];
+      const [max]=catalog[a.paper][i];
       if(q.score===null || q.score===max)return '';
-      const labels=[...causes(q),...reviewTags(q,defaults)];
-      return labels.length?`<li><b>Q${i+1}</b> ${labels.map(esc).join(' · ')}</li>`:'';
+      const labels=reviewTags(q,defaultTypes(a.paper,i));
+      return `<li><b>Q${i+1}</b><span>${causes(q).map(esc).join('、')||'未标错因'}</span>
+        ${labels.length?`<span class="review-tags">${q.weak===undefined?'题型':'复习'} · ${labels.map(esc).join('、')}</span>`:''}</li>`;
     }).join('');
-    return `<details class="history-item" data-id="${a.id}" ${open.has(a.id)?'open':''}><summary><span><strong>${paperName(a.paper)}</strong><small>${a.date} · ${a.draft?'草稿':'第 '+(index+1)+' 次'}${a.duration?' · 共 '+a.duration+' 分钟':''}${a.review!==undefined?'（做题 '+(a.duration-a.review)+'，检查 '+a.review+'）':''}</small></span>
+    return `<details class="history-item" data-id="${a.id}" ${open.has(a.id)?'open':''}><summary><span><strong>${paperName(a.paper)}</strong><small>${a.date} · ${a.draft?'草稿':'第 '+(index+1)+' 次'}${a.duration?' · 共 '+a.duration+' 分钟':''}</small></span>
       <span class="run-score"><b>${a.draft?a.questions.filter(q=>q.score!==null).length+' 题已填':total(a)+' / 75'}</b>${delta}</span></summary>
+      ${a.review!==undefined?`<small>做题 ${a.duration-a.review} 分钟 · 检查 ${a.review} 分钟</small>`:''}
       <div class="row-tools"><button data-edit="${a.id}">${a.draft?'继续录入':'查看与编辑'}</button>${a.draft?'':`<button data-again="${a.paper}">再做一次</button>`}<button data-delete="${a.id}">删除</button></div>
       ${a.draft?'':`<div class="score-strip" aria-label="逐题得分，点击查看该题">${a.questions.map((q,i)=>{
         const max=catalog[a.paper][i][0];
@@ -204,25 +214,48 @@ function syncTypes(row) {
   const labels=parseTypes(field);
   field.setCustomValidity(labels.length?'':'至少保留一个题型');
   const weak=checked(row,'weak-type');
+  const previous=[...row.querySelectorAll('.weak-type')].map(box=>box.value);
+  const removed=previous.filter(t=>!labels.includes(t));
+  const added=labels.filter(t=>!previous.includes(t));
+  if(removed.length===1 && added.length===1 && weak.includes(removed[0]))weak.push(added[0]);
   row.querySelector('.types').textContent=labels.join(' · ');
   row.querySelector('.weak-types').innerHTML=checkboxes(labels,weak,'weak-type');
   for(const option of row.querySelectorAll('.preset'))option.checked=labels.includes(option.value);
+}
+const p3Groups=[
+  ['三角函数',['三角恒等式证明','辅助角公式','解三角方程','三角函数积分']],
+  ['微积分',['导数','求导化为指定形式','积分']],
+  ['数值解',['迭代公式','根的区间']],
+  ['函数与图像',['复合函数','反函数','函数','函数的范围','函数上点坐标的变化','函数的图像']],
+  ['绝对值',['绝对值函数','绝对值方程','绝对值函数交点个数','绝对值不等式']],
+  ['代数与应用',['指对数应用题','P3长除法']]
+];
+let groups;
+function showOptions(row){
+  const selected=parseTypes(row.querySelector('.custom-tags'));
+  const known=new Set(groups.flatMap(([,tags])=>tags));
+  const custom=new Set();
+  const collect=t=>{if(!known.has(t)&&(!known.has(topicName(t))||selected.includes(t)))custom.add(t);};
+  const unit=$('module').value;
+  for(const r of attempts){
+    if(r.paper.startsWith(unit+'-'))for(const q of r.questions)q.tags?.forEach(collect);
+  }
+  $('questions').querySelectorAll('.custom-tags').forEach(input=>parseTypes(input).forEach(collect));
+  row.querySelector('.type-groups').innerHTML=[...groups,['我的标签',[...custom]]].filter(([,tags])=>tags.length)
+    .map(([label,tags])=>`<fieldset><legend>${label}</legend><div class="choices">${checkboxes(tags,selected,'preset')}</div></fieldset>`).join('');
 }
 function buildRows(a) {
   const key=$('paper').value, source=sourceMap.get(key);
   $('source').href=source.downloadQp || source.qp;
   $('scheme').href=source.downloadMs || source.ms;
   const unit=key.split('-')[0];
-  const presets=new Set(orderedKeys.filter(k=>k.startsWith(unit+'-')).flatMap(k=>catalog[k].flatMap((_,i)=>defaultTypes(k,i))));
+  groups=unit==='P3'?p3Groups:[['常用题型',[...new Set(orderedKeys.filter(k=>k.startsWith(unit+'-')).flatMap(k=>catalog[k].flatMap((_,i)=>defaultTypes(k,i))))]]];
   const previous=attempts.filter(r=>r.paper===key).sort((a,b)=>b.updated-a.updated);
-  for(const r of attempts) {
-    if(r.paper.startsWith(unit+'-')) for(const q of r.questions) for(const t of q.tags||[])presets.add(t);
-  }
   $('questions').innerHTML=catalog[key].map(([max,...original],i)=>{
     const q=a?.questions[i], label='第 '+(i+1)+' 题';
     const prior=previous.find(r=>r.questions[i].tags)?.questions[i];
     const skills=q ? q.tags||original : prior?.tags||defaultTypes(key,i);
-    const weak=q && q.score!==null && q.score<max ? reviewTags(q,original) : [];
+    const weak=q?.weak||[];
     return `<div class="question" role="group" aria-label="${label}">
       <div class="question-label"><strong>Q${i+1}</strong><span class="types">${skills.map(esc).join(' · ')}</span></div>
       <label class="mark"><input aria-label="${label}得分" class="score" type="number" inputmode="numeric" min="0" max="${max}" required value="${q?.score??''}"> / ${max}</label>
@@ -232,10 +265,10 @@ function buildRows(a) {
        <label>本题标签 · 用顿号分隔，可直接修改或添加
         <input class="custom-tags" aria-label="${label}题型标签" value="${esc(skills.join('、'))}">
        </label>
-       <div class="choices">${checkboxes([...presets],skills,'preset')}</div>
+       <div class="type-groups"></div>
       </div>
       <div class="mistakes" hidden>
-       <fieldset><legend>失分原因</legend><div class="choices">${checkboxes(reasons,q?causes(q):[],'cause')}</div></fieldset>
+       <fieldset><legend>失分原因 · 多选</legend><div class="choices">${checkboxes(reasons,q?causes(q):[],'cause')}</div></fieldset>
        <fieldset class="weak-field"><legend>不熟练的题型</legend><div class="choices weak-types">${checkboxes(skills,weak,'weak-type')}</div></fieldset>
       </div>
     </div>`;
@@ -316,9 +349,14 @@ function save(draft) {
       const lost=!row.querySelector('.mistakes').hidden;
       const selected=lost?checked(row,'cause'):[];
       const score=input.value===''?null:input.valueAsNumber;
-      const q={score,reason:selected[0]||'',reasons:selected,note:row.querySelector('.note').value};
       const prior=editing?.questions[questions.length];
-      if(!prior || prior.tags || row.dataset.changed)q.tags=tags;
+      if(prior && !row.dataset.changed && prior.score===score && !row.dataset.causeChanged){
+        questions.push({...prior,note:row.querySelector('.note').value});
+        continue;
+      }
+      const q={score,reason:selected[0]||'',reasons:selected,note:row.querySelector('.note').value};
+      if(!prior || row.dataset.typesChanged)q.tags=tags;
+      else if(prior.tags)q.tags=prior.tags;
       if(!prior || prior.weak!==undefined || row.dataset.changed || prior.score!==score)
         q.weak=lost?checked(row,'weak-type'):[];
       questions.push(q);
@@ -347,7 +385,13 @@ function reset() {
 function wire() {
   for(const id of ['unit','range','from','to','scope']) $(id).onchange=render;
   $('search').oninput=()=>{reviewFilter='';historyRows();};
-  $('order').onchange=historyRows;
+  const preference=storageKey+':order';
+  const saved=localStorage.getItem(preference);
+  if([...$('order').options].some(o=>o.value===saved))$('order').value=saved;
+  $('order').onchange=()=>{
+    historyRows();
+    try{localStorage.setItem(preference,$('order').value);}catch{}
+  };
   $('history').addEventListener('toggle',syncExpand,true);
   $('expand-all').onclick=()=>{
     const rows=[...$('history').querySelectorAll('details')];
@@ -421,7 +465,10 @@ function wire() {
     panel.hidden=!panel.hidden;
     button.setAttribute('aria-expanded',String(!panel.hidden));
     button.textContent=panel.hidden?'编辑题型':'完成编辑';
-    if(!panel.hidden) input.focus();
+    if(!panel.hidden){
+      showOptions(row);
+      input.focus();
+    }
   };
   $('questions').oninput=e=>{
     const row=e.target.closest('.question');
@@ -433,9 +480,13 @@ function wire() {
       syncTypes(row);
     }
     if (e.target.matches('.custom-tags'))syncTypes(row);
+    if(e.target.matches('.cause'))row.dataset.causeChanged='1';
+    if(e.target.matches('.custom-tags,.preset'))row.dataset.typesChanged='1';
     if (e.target.matches('.custom-tags,.preset,.weak-type'))row.dataset.changed='1';
   };
   $('reveal').onclick=()=>{
+    const invalid=$('questions').querySelector('.custom-tags:invalid');
+    if(invalid){invalid.reportValidity();return;}
     const hidden=$('questions').classList.toggle('hide-tags');
     $('reveal').textContent=hidden?'显示题型':'隐藏题型';
     $('reveal').setAttribute('aria-pressed',String(hidden));
@@ -460,7 +511,7 @@ function wire() {
     if('start' in data)openEditor();
     if('reset' in data)reset();
     if(data.topic){
-      reviewFilter=data.topic;$('search').value=data.topic;historyRows();
+      reviewSource=data.source;reviewFilter=data.topic;$('search').value=data.topic;historyRows();
       $('search').scrollIntoView({block:'center'});
     }
     if(data.delete && confirm(account.user?'同步后，所有设备都会将这次作答移到「最近删除」。确定删除？':'删除本机这次作答和对应的全部备注？')){
@@ -536,7 +587,7 @@ function wire() {
 }
 async function init(){
   const load=async file=>{
-    const response=await fetch('data/'+file+'.json'+(file==='exam-analysis'?'?v=3':''));
+    const response=await fetch('data/'+file+'.json'+(file==='exam-analysis'?'?v=3':file==='exam-types'?'?v=2':''));
     if(!response.ok)throw Error('暂时无法读取试卷，请刷新页面。');
     return response.json();
   };

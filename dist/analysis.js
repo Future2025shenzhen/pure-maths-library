@@ -1,4 +1,4 @@
-import {startSync} from './exam-sync.js?v=1';
+import {startSync} from './exam-sync.js?v=2';
 import {account, mountAccountLink} from './account-client.js';
 import {total, selectAttempts, losses, causes, reviewTags, sortHistory} from './exam-stats.js?v=2';
 
@@ -43,9 +43,22 @@ function checkedList(list) {
 function read() {
   return checkedList(JSON.parse(localStorage.getItem(storageKey) || '[]'));
 }
-let requestSync;
-function write(list, remote=false) {
-  localStorage.setItem(storageKey, JSON.stringify(checkedList(list)));
+let requestSync,trash=[];
+function write(list, remote=false, actions=[]) {
+  const text=JSON.stringify(checkedList(list));
+  const queue=storageKey+':actions';
+  const old=localStorage.getItem(queue);
+  if(account.user && actions.length){
+    const pending=new Map(JSON.parse(old)||[]);
+    for(const [id,value] of actions)pending.set(id,value);
+    localStorage.setItem(queue,JSON.stringify([...pending]));
+  }
+  try{localStorage.setItem(storageKey,text);}
+  catch(e){
+    if(old===null)localStorage.removeItem(queue);
+    else localStorage.setItem(queue,old);
+    throw e;
+  }
   attempts = list;
   if(!remote)requestSync?.();
 }
@@ -450,11 +463,11 @@ function wire() {
       reviewFilter=data.topic;$('search').value=data.topic;historyRows();
       $('search').scrollIntoView({block:'center'});
     }
-    if(data.delete && confirm('删除这次作答和对应的全部备注？')){
+    if(data.delete && confirm(account.user?'同步后，所有设备都会将这次作答移到「最近删除」。确定删除？':'删除本机这次作答和对应的全部备注？')){
       try {
         const current=read();
         if(current.find(a=>a.id===data.delete)?.updated!==attempts.find(a=>a.id===data.delete)?.updated)throw Error('记录已更新，请刷新后重试。');
-        write(current.filter(a=>a.id!==data.delete));render();notify('已删除该次作答。');
+        write(current.filter(a=>a.id!==data.delete),false,[[data.delete,current.find(a=>a.id===data.delete).updated]]);render();notify('已删除该次作答。');
       } catch(err){notify(err.message);}
     }
   };
@@ -467,17 +480,55 @@ function wire() {
     link.download=(original?'Pure-Practice-before-sync-':'Pure-Practice-')+dateString(new Date())+'.json';link.click();
     setTimeout(()=>URL.revokeObjectURL(link.href),5000);
   };
+  let candidates=[];
+  function preview(rows){
+    const ids=new Set(read().map(a=>a.id));
+    candidates=checkedList(rows).filter(a=>!ids.has(a.id));
+    $('preview-note').textContent=(account.user?account.user.nickname:'本机访客')+' · 可恢复 '+candidates.length+' 条，跳过 '+(rows.length-candidates.length)+' 条已有记录。';
+    $('preview-list').innerHTML=candidates.map(a=>`<label><input type="checkbox" checked value="${a.id}"><span>${paperName(a.paper)}<small>${a.date}</small></span><b>${a.draft?'草稿':total(a)+' / 75'}</b></label>`).join('');
+    $('merge').disabled=!candidates.length;
+  }
+  function parseBackup(){
+    const text=$('backup-text').value.trim();
+    try{
+      const data=JSON.parse(text);
+      if(data?.version!==1)throw Error();
+      preview(data.attempts);
+    }catch{
+      $('preview-note').textContent=text?'备份不完整或分值不符，请检查原文。':'只补充缺少的作答，已有记录保持原样。';
+      $('preview-list').replaceChildren();
+      $('merge').disabled=true;
+      candidates=[];
+    }
+  }
+  function recovery(text='',bin=false){
+    $('backup-text').value=text;
+    $('backup-text').hidden=bin;
+    $('recovery-title').textContent=bin?'最近删除':'粘贴备份';
+    $('merge').textContent=account.user?'合并到当前账号':'恢复到此浏览器';
+    if(bin)preview(trash);else parseBackup();
+    $('recovery').showModal();
+  }
+  $('paste').onclick=()=>recovery();
+  $('bin').onclick=()=>recovery('',true);
+  $('dismiss').onclick=()=>$('recovery').close();
+  $('recovery').onclose=()=>{$('backup-text').value='';$('preview-list').replaceChildren();candidates=[];};
+  $('backup-text').oninput=parseBackup;
+  $('preview-list').onchange=()=>{$('merge').disabled=!$('preview-list').querySelector(':checked');};
+  $('merge').onclick=()=>{
+    try{
+      const selected=new Set([...$('preview-list').querySelectorAll(':checked')].map(el=>el.value));
+      const current=read(), ids=new Set(current.map(a=>a.id));
+      const fresh=candidates.filter(a=>selected.has(a.id)&&!ids.has(a.id));
+      if(fresh.length)write([...current,...fresh],false,fresh.map(a=>[a.id,'restore']));
+      $('recovery').close();reset();notify('本机已补入 '+fresh.length+' 条作答，已有记录未修改。');
+    }catch(e){$('preview-note').textContent='恢复失败。'+e.message;}
+  };
   $('restore').onclick=()=>$('file').click();
   $('file').onchange=async()=>{
     try{
-      const file=$('file').files[0];if(!file)return;
-      const imported=JSON.parse(await file.text());
-      if(imported.version!==1)throw Error('备份版本无法识别。');
-      const current=read(), ids=new Set(current.map(a=>a.id));
-      const fresh=checkedList(imported.attempts).filter(a=>!ids.has(a.id));
-      if(fresh.length)write([...current,...fresh]);
-      reset();notify(`导入 ${fresh.length} 条，跳过 ${imported.attempts.length-fresh.length} 条已有记录。`);
-    }catch(err){notify('无法导入，请检查备份。'+err.message);}
+      const file=$('file').files[0];if(file)recovery(await file.text());
+    }catch{notify('读取失败，请检查备份文件。');}
     finally{$('file').value='';}
   };
   window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=true;}});
@@ -504,13 +555,14 @@ async function init(){
   const unit=Object.hasOwn(catalog,key)?key.split('-')[0]:params.get('unit');
   if(units.includes(unit))$('unit').value=unit;
   storageKey='pure-exams-v1:'+(account.user?.id||'guest');
-  $('storage-note').textContent=account.user?'首次合并请在每台原设备用同一账号打开本页。':'访客记录仅保存在此浏览器。';
+  $('storage-note').textContent=account.user?'同一账号自动同步。文字备份只需在一台设备粘贴一次。':'访客记录仅保存在此浏览器。';
   if(!account.user && account.readSession()?.user_id)throw Error('暂时无法确认登录账号，请联网后刷新。');
   attempts=read();
   wire();render();notify('');
   if(account.user){
     $('sync-bar').hidden=false;
     requestSync=startSync({account,key:storageKey,read,validate:checkedList,
+      showTrash(rows){trash=rows;$('bin').hidden=!rows.length;},
       apply(rows){write(rows,true);render();},
       status(message){
         $('sync-state').textContent=message;

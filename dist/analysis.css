@@ -201,3 +201,11 @@ body:has(#editor[open]) { overflow:hidden; }
 #sync-bar { margin:8px 0 12px; font-size:13px; color:var(--muted); }
 #sync-now { margin-left:6px; color:var(--ink); text-decoration:underline; text-underline-offset:3px; }
 .analysis footer,.analysis footer>div { flex-wrap:wrap; gap:8px; }
+#recovery { width:min(520px,94vw); max-height:88dvh; padding:22px; border:0; border-radius:18px; color:var(--text); background:white; }
+#recovery::backdrop { background:#14252e60; }
+#recovery textarea { margin-top:16px; }
+#recovery p { margin:12px 0; }
+#preview-list label { display:flex; gap:12px; align-items:center; padding:10px 0; border-top:1px solid var(--line); cursor:pointer; color:var(--text); }
+#preview-list input { width:18px; height:18px; min-height:0; accent-color:var(--c0); }
+#preview-list b { margin-left:auto; }
+#merge { width:100%; margin-top:12px; }

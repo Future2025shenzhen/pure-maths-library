@@ -10,8 +10,11 @@ for(const [a,b] of [[small,big],[big,small]]){
   assert.deepEqual(merged.rows.find(r=>r.id==='same'),big[0]);
   const base=merged.rows.map(r=>[r.id,r.updated]);
   const local=merged.rows.filter(r=>r.id!=='third').map(r=>r.id==='same'?{...r,updated:25}:r);
-  const saved=reconcile(local,base,merged).library;
+  assert.deepEqual(reconcile([],base,merged).library.rows,merged.rows);
+  const saved=reconcile(local,base,merged,[['third',16]]).library;
   assert.equal(saved.rows.length,3);
+  assert.deepEqual(saved.trash,[big[2]]);
+  assert.equal(reconcile(big,base,saved,[['third','restore']]).library.rows.length,4);
   assert.equal(saved.rows.find(r=>r.id==='same').updated,25);
   assert.equal(reconcile(big,null,saved).changed,false);
   assert.equal(reconcile(merged.rows,base,saved).changed,false);

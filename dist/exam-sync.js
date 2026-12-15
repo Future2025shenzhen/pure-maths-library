@@ -1,15 +1,20 @@
 // Identity is per attempt. Two sittings of the same paper may even share a date.
-export function reconcile(local, base, remote) {
+export function reconcile(local, base, remote, actions=[]) {
   const rows = new Map(remote.rows.map(a=>[a.id,a]));
   const deleted = new Set(remote.deleted);
   const priority = new Map(Object.entries(remote.priority));
+  const trash = new Map((remote.trash || []).map(a=>[a.id,a]));
+  const pending = new Map(actions);
   const seen = new Map(base || []);
   const count = local.filter(a=>!a.draft).length;
   let changed = false;
   for (const a of local) {
     const previous = seen.get(a.id);
     seen.delete(a.id);
-    if (deleted.has(a.id) || previous === a.updated) continue;
+    // Legacy deletion markers had no recoverable copy. Keep a surviving record.
+    if (trash.has(a.id) && pending.get(a.id)!=='restore') continue;
+    if (deleted.delete(a.id)) {trash.delete(a.id);changed=true;}
+    if (previous === a.updated && rows.has(a.id)) continue;
     const other = rows.get(a.id);
     // Only compare library sizes on initial migration. Explicit later edits win.
     const rank = base === null ? count : Number.MAX_SAFE_INTEGER;
@@ -19,25 +24,28 @@ export function reconcile(local, base, remote) {
     priority.set(a.id,rank);
     changed = true;
   }
-  // Only a disappearance from a known synced baseline counts as a deletion.
-  for (const [id,updated] of seen) {
-    if (rows.get(id)?.updated !== updated) continue;
+  // An empty cache, missing key or partial backup must never erase the account.
+  const present = new Set(local.map(a=>a.id));
+  for (const [id,updated] of pending) {
+    if (present.has(id) || rows.get(id)?.updated !== updated) continue;
+    trash.set(id,rows.get(id));
     rows.delete(id);
     priority.delete(id);
     deleted.add(id);
     changed = true;
   }
-  return {changed,library:{rows:[...rows.values()],priority:Object.fromEntries(priority),deleted:[...deleted]}};
+  return {changed,library:{rows:[...rows.values()],priority:Object.fromEntries(priority),deleted:[...deleted],trash:[...trash.values()]}};
 }
 
-export function startSync({account,key,read,validate,apply,status}) {
-  const owner=account.user.id, stamp=key+':baseline', backup=key+':before-sync';
+export function startSync({account,key,read,validate,apply,status,showTrash}) {
+  const owner=account.user.id, stamp=key+':baseline', backup=key+':before-sync', queue=key+':actions';
   const active=()=>account.user?.id===owner && account.readSession()?.user_id===owner;
   const rpc=async params=>{
     if(!active()) throw Error('账号已切换');
     const result=await account.rpc('pp_sync_exams',{p_owner:owner,...params});
     if(!active() || !Number.isSafeInteger(result?.revision))throw Error('同步未确认');
     validate(result.library.rows);
+    validate(result.library.trash||[]);
     return result;
   };
   async function sync(){
@@ -46,23 +54,25 @@ export function startSync({account,key,read,validate,apply,status}) {
       const before=localStorage.getItem(key);
       const mark=localStorage.getItem(stamp);
       const local=read();
-      if(mark && before===null)throw Error('本机记录缺失');
+      const actions=localStorage.getItem(queue);
       if(!mark && local.length && !localStorage.getItem(backup))localStorage.setItem(backup,before);
-      const next=reconcile(local,JSON.parse(mark),library);
+      const next=reconcile(local,JSON.parse(mark),library,JSON.parse(actions)||[]);
       validate(next.library.rows);
       if(next.changed){
         try{await rpc({p_revision:revision,p_library:next.library});}
         catch(e){if(e.status===409)continue;throw e;}
       }
-      if(before!==localStorage.getItem(key) || mark!==localStorage.getItem(stamp))continue;
+      if(before!==localStorage.getItem(key) || mark!==localStorage.getItem(stamp) || actions!==localStorage.getItem(queue))continue;
       const rows=next.library.rows;
       const newMark=JSON.stringify(rows.map(a=>[a.id,a.updated]));
-      if(newMark!==mark || JSON.stringify(local)!==JSON.stringify(rows)){
+      if(before===null || newMark!==mark || JSON.stringify(local)!==JSON.stringify(rows)){
         // Never leave an old baseline against a newer list if storage fills up.
         localStorage.removeItem(stamp);
         apply(rows);
         localStorage.setItem(stamp,newMark);
       }
+      if(actions)localStorage.removeItem(queue);
+      showTrash(next.library.trash);
       status('已同步 · '+rows.filter(a=>!a.draft).length+' 次作答 · '+rows.filter(a=>a.draft).length+' 份草稿');
       return;
     }
@@ -87,7 +97,7 @@ export function startSync({account,key,read,validate,apply,status}) {
   window.addEventListener('online',request);
   window.addEventListener('focus',request);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)request();});
-  setInterval(()=>{if(!document.hidden)request();},60000);
+  setInterval(()=>{if(!document.hidden)request();},30000);
   request();
   return request;
 }

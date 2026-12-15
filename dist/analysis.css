@@ -245,3 +245,16 @@ body:has(#editor[open]) { overflow:hidden; }
   .history-controls #search { width:235px; }
   .history-controls button { white-space:nowrap; }
 }
+.bank-flags {display:flex;gap:5px;align-items:center}
+.analysis .bank-flags label {display:flex;gap:4px;align-items:center;white-space:nowrap;font-size:12px;cursor:pointer;padding:6px;border-radius:7px;border:1px solid var(--line)}
+.analysis .bank-flags input {width:14px;height:14px;padding:0;margin:0;min-height:0;accent-color:var(--c0)}
+.bank-flags label:has(:checked) {background:#e9f1f2;color:var(--c0)}
+.bank-flags label:has(:disabled) {opacity:.58}
+@media(min-width:851px){
+  .analysis .question {grid-template-columns:minmax(0,1fr) 100px minmax(130px,1fr) auto auto;gap:10px}
+}
+@media(max-width:850px){
+  .analysis .question .bank-flags {grid-area:2/2;justify-content:flex-end}
+  .analysis .question .edit-types {grid-area:1/2;align-self:start}
+  .analysis .question .question-label {grid-column:1/-1;padding-right:84px;grid-row:1}
+}

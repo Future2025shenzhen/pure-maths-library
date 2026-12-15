@@ -34,7 +34,7 @@ export function reconcile(local, base, remote, actions=[]) {
     deleted.add(id);
     changed = true;
   }
-  return {changed,library:{rows:[...rows.values()],priority:Object.fromEntries(priority),deleted:[...deleted],trash:[...trash.values()]}};
+  return {changed,library:{...remote,rows:[...rows.values()],priority:Object.fromEntries(priority),deleted:[...deleted],trash:[...trash.values()]}};
 }
 
 export function startSync({account,key,read,validate,apply,status,showTrash}) {

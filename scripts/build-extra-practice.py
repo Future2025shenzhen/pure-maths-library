@@ -216,6 +216,8 @@ def question_ranges(document, starts, key, scheme=False, end=None, include_fallb
                 geometry[page_number] = page_geometry(page)
             if key in PEARSON_LAYOUTS:
                 cut = pearson_content_box(page, cut, geometry[page_number])
+                if cut.height <= 2:
+                    continue
             if key in CAMBRIDGE_MATH_LAYOUTS:
                 # Cambridge prints registration marks near the top and bottom
                 # of the page outside its working area.
@@ -317,6 +319,10 @@ def build(item, cache, dest, fetch):
                         qpages = range(1, i)
                         break
             qstarts=positions(qp,key,row,pages=qpages)
+            if stem == 'M1-2024-10-base':
+                # Page 22 prints a bare 7 rather than the usual 7.
+                qstarts[7] = (21, next(w[1] for w in qp[21].get_text('words')
+                                       if w[4]=='7' and w[0]<50 and w[1]<80))
             astarts = positions(ms, key, row, True) if key != 'edexcel-further' else {}
             if key == 'edexcel-further' or (key in KEYS and qstarts.keys() != astarts.keys()):
                 alternative = pearson_scheme_positions(ms, len(qstarts), key if key in KEYS else row['paper'])
@@ -537,6 +543,7 @@ def main():
                 (args.output/f'data/extra-practice-{key}.json').write_text(json.dumps(papers,separators=(',',':'))+'\n')
         if assets and args.output.resolve() == DIST.resolve():
             prepare_school_practice(DIST, grouped, catalog)
+            subprocess.run(['node','scripts/build-practice-packs.mjs'],cwd=ROOT,check=True)
 
 
 if __name__=='__main__':

@@ -1,0 +1,54 @@
+import {readFileSync,writeFileSync,existsSync} from 'node:fs';
+import {gzipSync} from 'node:zlib';
+import {applyClassification} from '../dist/classification.js';
+import {applyPastScope} from '../dist/past-scope.js';
+
+const dir=process.argv[2] || 'dist/data';
+const file=name=>dir+'/'+name+'.json';
+const read=name=>JSON.parse(readFileSync(file(name)));
+const pack=(key,data)=>writeFileSync(file('start-'+key)+'.gz',gzipSync(JSON.stringify(data),{level:9}));
+const marks=read('exam-analysis');
+const coverage=new Set();
+function register(paper,n){
+  const id=paper+'#'+n;
+  if(!marks[paper]?.[n-1] || coverage.has(id))throw Error('Unmatched or duplicate question '+id);
+  coverage.add(id);
+}
+const chapters=read('maths-chapters'),archive=read('paper-archive');
+const original=['P1','P2','P3'];
+const scopes=Object.fromEntries(original.map(u=>[u,read(u.toLowerCase()+'-past-scope')]));
+const bank=applyPastScope(applyClassification(read('past-bank'),read('classification')),scopes);
+const layout=read('past-layout').questions;
+const supplement=read('archive-supplement'),downloads=read('extra-downloads');
+const extra=read('extra-papers'),topics=read('extra-topics');
+const advanced=read('ial-papers'),ialTopics=read('ial-topics');
+for(const unit of [...original,'P4','M1','S1']){
+  const questions=bank.questions.filter(q=>q.stage===unit);
+  for(const q of questions){
+    register([q.stage,q.year,q.month,q.variant||'base'].join('-'),q.number);
+    q.pages=layout[q.id]||q.pages;
+    if(q.officialMarkScheme&&q.markSchemePages?.length){delete q.solutionZh;delete q.solutionSections;}
+    delete q.scopeRequirements;
+  }
+  const files=Object.fromEntries(Object.entries(downloads).filter(([key])=>key.startsWith(unit+'-')));
+  const name='extra-practice-'+unit;
+  const additional=existsSync(file(name))?read(name):{};
+  for(const [id,rows] of Object.entries(additional))for(const q of rows)register(id,q.n);
+  pack(unit,{questions,papers:bank.papers.filter(p=>p.stage===unit),external:bank.externalPapers.filter(p=>p.stage===unit),
+    archive:archive.papers.filter(p=>p.stage===unit),chapters:chapters[unit],
+    extra:[[{[unit]:extra[unit]},{[unit]:topics[unit],legacy:topics.legacy},{[unit]:supplement[unit]},files],additional]});
+}
+for(const key of ['physics','cs'])pack(key,{bank:read(key+'-practice'),taxonomy:read(key+'-chapters'),scope:key==='cs'?read('cs-past-scope'):null});
+for(const key of ['biology','chemistry','economics','addmaths','esl','cambridge-maths','edexcel-further']){
+  const isAdvanced=key in advanced;
+  const catalog=isAdvanced?advanced:extra;
+  const files=Object.fromEntries(Object.entries(downloads).filter(([id])=>id.startsWith(key+'-')));
+  pack(key,{catalog:{[key]:catalog[key]},files,taxonomy:isAdvanced?ialTopics:topics,practice:read('extra-practice-'+key),supplement:{[key]:supplement[key]}});
+}
+
+for(const [paper,rows] of Object.entries(marks)){
+  rows.forEach((_,i)=>{
+    if(!coverage.has(paper+'#'+(i+1)))throw Error('Missing practice question '+paper+' Q'+(i+1));
+  });
+}
+console.log('Verified '+coverage.size+' unique exam analysis links');

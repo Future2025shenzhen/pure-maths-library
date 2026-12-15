@@ -12,6 +12,14 @@ PAGE_LABEL = re.compile(
 )
 
 
+def trim_paper_total(cut, geometry):
+    # Match the closing banner only. Keep each part's mark and all working diagrams.
+    for box, text in geometry[0]:
+        if re.search(r'\bTOTAL\s+(?:MARKS?\s+)?FOR\s+(?:THIS\s+)?PAPER\b', text, re.I):
+            cut.y1 = min(cut.y1, box.y0 - 1)
+    return cut
+
+
 def pearson_content_box(page, cut, geometry):
     """Keep the working area inside the printed Pearson form."""
     left, right = 38, page.rect.width - 38
@@ -22,7 +30,7 @@ def pearson_content_box(page, cut, geometry):
             left = max(left, box.x1 + 1)
         if page.rect.width - 80 < box.x0 < page.rect.width - 60:
             right = min(right, box.x0 - 1)
-    return fitz.Rect(max(cut.x0, left), cut.y0, min(cut.x1, right), min(cut.y1, 792))
+    return trim_paper_total(fitz.Rect(max(cut.x0, left), cut.y0, min(cut.x1, right), min(cut.y1, 792)), geometry)
 
 
 def compact_question(page, cut, *, geometry=None, pearson=False):
@@ -115,6 +123,7 @@ def compact_legacy(dist):
     layout = json.loads(layout_path.read_text())
     math = json.loads((data / 'past-bank.json').read_text())
     paths = {paper['id']: paper['pdf'] for paper in math['papers']}
+    math_sources = set(paths.values())
     files = defaultdict(list)
     targets = []
 
@@ -154,6 +163,13 @@ def compact_legacy(dist):
                 width, height = page.rect.width, page.rect.height
                 x, y, w, h = original['crop']
                 cut = fitz.Rect(x * width, y * height, (x + w) * width, (y + h) * height)
+                if name in math_sources:
+                    trim_paper_total(cut, geometry[page_number])
+                    if cut.height < 2:
+                        segments[index] = []
+                        continue
+                    if cut.y1 < (y+h)*height:
+                        segments[index] = [{**original, 'crop': [x, y, w, round(cut.height/height, 6)]}]
                 bands = compact_question(page, cut, geometry=geometry[page_number])
                 if not bands:
                     # An empty continuation is removable if the question retains another segment.

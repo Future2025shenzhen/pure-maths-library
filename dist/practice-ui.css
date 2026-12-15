@@ -1,0 +1,12 @@
+.past-aside .year-picker {display:block;grid-column:1/-1;width:100%;margin:10px 0 15px;color:var(--text,#24383d);font-variant-numeric:tabular-nums}
+.year-picker header {display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font-size:14px}
+.year-picker div {display:grid;gap:5px;grid-template-columns:repeat(4,minmax(0,1fr));touch-action:none;user-select:none;-webkit-user-select:none}
+.past-aside .year-picker button {cursor:pointer;font:500 13px/1.2 var(--sans, sans-serif);min-width:0;min-height:35px;padding:5px 1px;color:var(--ink,#30596a);background:white;border:1px solid var(--line,#d6dddf);border-radius:8px}
+.past-aside .year-picker header button {font-size:12px;padding:3px 10px;min-height:27px}
+.past-aside .year-picker button[aria-pressed=true] {color:white;background:var(--ink,#30596a);border-color:transparent}
+.year-picker small {display:block;margin-top:6px;font-size:12px;color:var(--muted,#64767b)}
+.past-card .past-images {padding:14px clamp(10px,2vw,24px) 8px;display:block}
+.past-card .past-images :is(figure,.exam-image-link,.past-image-link) {display:block;width:100%;max-width:800px;margin:0 auto 8px;padding:0}
+.past-card .past-images :is(.source-pdf-crop,.past-image-link>img,.exam-image-link img) {display:block;width:100%;height:auto;max-width:800px;margin:auto;border:0}
+.past-card .exam-notes {margin:12px 20px 16px;padding:10px 14px;border-left:3px solid #a9bec4;background:var(--soft,#f3f6f6);font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.past-card .exam-notes small {color:var(--muted);display:block}

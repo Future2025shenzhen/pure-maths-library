@@ -1,3 +1,6 @@
+import {practiceBridge,practiceKey} from './practice-links.js?v=1';
+import {yearPicker} from './year-picker.js?v=1';
+let picker;
 import {createCropLoader,cropMarkup} from './pdf-crops.js?v=5';
 import {applyPastScope} from './past-scope.js?v=1';
 import {shuffle,chapterMatches} from './core.js?v=15';
@@ -19,8 +22,15 @@ const loadedUnits=new Set();
 let extraCatalog=null,stageChange=0,extraChapterMigration={};
 const extraSaved=new Set(readList('pure-extra-saved-v1')),extraDone=new Set(readList('pure-extra-done-v1'));
 function readList(key){try{const value=JSON.parse(localStorage.getItem(key));return Array.isArray(value)?value:[];}catch{return [];}}
-const isSaved=q=>q.extra?extraSaved.has(q.id):state.saved.includes(q.id);
-const isDone=q=>q.extra?extraDone.has(q.id):state.done.includes(q.id);
+let linked=new Map(),changeLink;
+const linkedRow=q=>linked.size?linked.get(practiceKey(q)):undefined;
+const isSaved=q=>linkedRow(q)?.saved??(q.extra?extraSaved.has(q.id):state.saved.includes(q.id));
+const isDone=q=>linkedRow(q)?.done??(q.extra?extraDone.has(q.id):state.done.includes(q.id));
+function examNotes(q){
+ const notes=linkedRow(q)?.notes;
+ if(!notes?.length)return '';
+ return '<section class="exam-notes">'+notes.map(n=>'<small>整卷备注 · '+esc(n.date)+'</small>'+esc(n.text)).join('\n')+'</section>';
+}
 const SIZE=4,opened=new Set();let state={saved:[],done:[]};
 try{const v=JSON.parse(localStorage.getItem('pure-past-records-v1'));if(v&&Array.isArray(v.saved)&&Array.isArray(v.done))state=v;}catch{}
 let recordBusy=false, accountPending=true;
@@ -48,7 +58,7 @@ function options(){
  $('#past-all-nav').classList.toggle('active',record!=='saved');$('#past-saved-nav').classList.toggle('active',record==='saved');
  const counts=chapterCounts(questionContext());
  $('#past-chapter').innerHTML=chapters[stage].map(c=>`<div class="chapter-row"><button class="chapter-pick ${chapter.includes(c.id)?'selected':''}" data-past-chapter="${c.id}" aria-pressed="${chapter.length===1&&chapter[0]===c.id}"><span>${c.id} · ${esc(c.zh)}<small class="chapter-english" lang="en">${esc(c.title)}</small></span><small data-chapter-count="${c.id}" title="涉及本章的题目（含跨章节）">${counts.get(c.id)}</small></button><label class="chapter-add"><input type="checkbox" value="${c.id}" ${chapter.includes(c.id)?'checked':''} aria-label="多选第${c.id}章"></label></div>`).join('');
- const papers=archivePapers(archive,{stage,from:yearFrom,to:yearTo,month,query});
+ const papers=archivePapers(archive,{stage,from:yearFrom,to:yearTo,month,query}).filter(p=>!picker||picker.includes(p.year));
  const row=p=>{
   const local=p.pdf.startsWith('assets/');
   const open=local
@@ -64,7 +74,7 @@ function options(){
 }
 function questionContext(){
  const term=query.trim().toLowerCase();
- return data.questions.filter(q=>q.stage===stage&&inYearRange(q.year,yearFrom,yearTo)&&(!month||q.month===+month)&&(!term||[q.id,q.titleZh,q.paper,q.searchText,...q.topics,...chapters[stage].filter(c=>linkedChapters(q).includes(c.id)).flatMap(c=>[c.zh,c.title,'第'+c.id+'章'])].join(' ').toLowerCase().includes(term)));
+ return data.questions.filter(q=>q.stage===stage&&(!picker||picker.includes(q.year))&&inYearRange(q.year,yearFrom,yearTo)&&(!month||q.month===+month)&&(!term||[q.id,q.titleZh,q.paper,q.searchText,...q.topics,...chapters[stage].filter(c=>linkedChapters(q).includes(c.id)).flatMap(c=>[c.zh,c.title,'第'+c.id+'章'])].join(' ').toLowerCase().includes(term)));
 }
 function chapterCounts(questions){
  return new Map(chapters[stage].map(c=>[c.id,questions.filter(q=>chapterMatches(q,[c.id],true)).length]));
@@ -99,7 +109,7 @@ function mountPdfCrops(root){
 }
 function scopeSummary(q){return `<p class="past-required-scope"><b>${q.extra&&!q.scopeComplete?'已识别的章节：':'所需章节：'}</b>${chapters[q.stage].filter(c=>q.requiredChapters.includes(c.id)).map(c=>`第${c.id}章 ${esc(c.zh)}`).join('、')}</p>`;}
 function extraImages(files,title){
- return files.map(([name,width,height,page])=>`<figure><a class="past-image-link" href="assets/extra-practice/${name}?v=clear1" target="_blank" rel="noopener"><img src="assets/extra-practice/${name}?v=clear1" width="${width}" height="${height}" loading="lazy" decoding="async" alt="${esc(title)} · 原卷第 ${page} 页"></a></figure>`).join('');
+ return files.map(([name,width,height,page])=>`<figure><a class="past-image-link" href="assets/extra-practice/${name}?v=clear1&rev=2" target="_blank" rel="noopener"><img src="assets/extra-practice/${name}?v=clear1&rev=2" width="${width}" height="${height}" loading="lazy" decoding="async" alt="${esc(title)} · 原卷第 ${page} 页"></a></figure>`).join('');
 }
 function extraCard(q,p){
  const saved=isSaved(q),done=isDone(q),expanded=opened.has(q.id);
@@ -108,20 +118,21 @@ function extraCard(q,p){
  <div class="past-images">${extraImages(q.crops,'题目')}</div>
  <div class="card-footer"><button class="answer-toggle" data-answer="${q.id}" aria-expanded="${expanded}" aria-controls="solution-${q.id}">${expanded?'收起答案':'查看官方答案'}</button><a href="${p.pdf}#page=${q.sourcePages[0]}" target="_blank" rel="noopener">查看完整版题目</a><a href="${p.markScheme}" target="_blank" rel="noopener">完整评分标准</a></div>
  <section class="past-solution" id="solution-${q.id}" ${expanded?'':'hidden'}><h3>官方答案与评分标准</h3>${q.topics.length?scopeSummary(q):''}<p class="past-source">来源：${esc(p.title)} · ${extraUnits[q.stage] || "WMA1"+q.stage[1]}/01</p>
- ${extraImages(q.answerCrops,'官方评分标准')}${q.answerCrops.length?'':`<a href="${p.markScheme}" target="_blank" rel="noopener">打开完整评分标准核对本题</a>`}</section></article>`;
+ ${extraImages(q.answerCrops,'官方评分标准')}${q.answerCrops.length?'':`<a href="${p.markScheme}" target="_blank" rel="noopener">打开完整评分标准核对本题</a>`}</section>${examNotes(q)}</article>`;
 }
-function card(q){const p=data.papers.find(p=>p.id===q.paper),saved=isSaved(q),done=isDone(q),official=q.officialMarkScheme&&q.markSchemePages?.length,guest=isGuest();if(q.extra)return extraCard(q,p);return `<article class="question-card past-card" data-id="${q.id}" id="question-${q.id}"><div class="card-head"><div class="card-meta"><span class="q-number">Question ${q.number}</span><span class="tag">${q.stage} · 真题</span><span class="q-id">${q.id}</span></div><div class="card-actions"><button class="small-action" data-save="${q.id}" aria-pressed="${saved}" ${guest?'disabled title="登录后可收藏"':''}>${saved?'已收藏':'收藏'}</button><button class="small-action" data-done="${q.id}" aria-pressed="${done}" ${guest?'disabled title="登录后可保存"':''}>${done?'已做':'未做'}</button></div></div><div class="past-images">${questionImages(q,p)}</div><div class="card-footer"><button class="answer-toggle" data-answer="${q.id}" aria-expanded="${opened.has(q.id)}" aria-controls="solution-${q.id}">${opened.has(q.id)?'收起答案':official?'查看官方答案':'查看解析'}</button><button class="text-button" data-doc="${p.pdf}" data-page="${q.sourcePages[0]}" data-title="${esc(p.title)} · Q${q.number}">查看完整版题目</button><button class="text-button" data-doc="${p.markScheme}" data-title="${esc(p.title)} · 官方评分标准">完整评分标准</button>${q.marks?`<span class="total-marks">Total <strong>${q.marks}</strong> marks</span>`:''}</div><section class="past-solution" id="solution-${q.id}" ${opened.has(q.id)?'':'hidden'}><h3>${official?'官方答案与评分标准':'中文分步解答'}</h3>${scopeSummary(q)}<p class="question-coverage"><b>考查范围：</b>${q.stage} · ${chapters[q.stage].filter(c=>linkedChapters(q).includes(c.id)).map(c=>`第${c.id}章 ${esc(c.zh)}`).join('、')}<br><b>主要考点：</b>${q.topics.map(esc).join('、')}</p><p class="past-source">来源：${esc(p.title)} · WMA1${q.stage.slice(1)}/01 · Question ${q.number}。题面及原图保持原样。</p>${official?officialMarkScheme(q,p):solutionSections(q)}<p class="past-source">${esc(q.verification)}${official?'':'。如需核对官方得分点，请打开本卷评分标准。'}</p></section>${guest?'<section class="guest-save-note"><p class="note-status"><a href="account.html">登录后可保存收藏、已做记录和个人备注</a></p></section>':notePlaceholder(q.id)}</article>`;}
+function card(q){const p=data.papers.find(p=>p.id===q.paper),saved=isSaved(q),done=isDone(q),official=q.officialMarkScheme&&q.markSchemePages?.length,guest=isGuest();if(q.extra)return extraCard(q,p);return `<article class="question-card past-card" data-id="${q.id}" id="question-${q.id}"><div class="card-head"><div class="card-meta"><span class="q-number">Question ${q.number}</span><span class="tag">${q.stage} · 真题</span><span class="q-id">${q.id}</span></div><div class="card-actions"><button class="small-action" data-save="${q.id}" aria-pressed="${saved}" ${guest&&!linkedRow(q)?'disabled title="登录后可收藏"':''}>${saved?'已收藏':'收藏'}</button><button class="small-action" data-done="${q.id}" aria-pressed="${done}" ${guest&&!linkedRow(q)?'disabled title="登录后可保存"':''}>${done?'已做':'未做'}</button></div></div><div class="past-images">${questionImages(q,p)}</div><div class="card-footer"><button class="answer-toggle" data-answer="${q.id}" aria-expanded="${opened.has(q.id)}" aria-controls="solution-${q.id}">${opened.has(q.id)?'收起答案':official?'查看官方答案':'查看解析'}</button><button class="text-button" data-doc="${p.pdf}" data-page="${q.sourcePages[0]}" data-title="${esc(p.title)} · Q${q.number}">查看完整版题目</button><button class="text-button" data-doc="${p.markScheme}" data-title="${esc(p.title)} · 官方评分标准">完整评分标准</button>${q.marks?`<span class="total-marks">Total <strong>${q.marks}</strong> marks</span>`:''}</div><section class="past-solution" id="solution-${q.id}" ${opened.has(q.id)?'':'hidden'}><h3>${official?'官方答案与评分标准':'中文分步解答'}</h3>${scopeSummary(q)}<p class="question-coverage"><b>考查范围：</b>${q.stage} · ${chapters[q.stage].filter(c=>linkedChapters(q).includes(c.id)).map(c=>`第${c.id}章 ${esc(c.zh)}`).join('、')}<br><b>主要考点：</b>${q.topics.map(esc).join('、')}</p><p class="past-source">来源：${esc(p.title)} · WMA1${q.stage.slice(1)}/01 · Question ${q.number}。题面及原图保持原样。</p>${official?officialMarkScheme(q,p):solutionSections(q)}<p class="past-source">${esc(q.verification)}${official?'':'。如需核对官方得分点，请打开本卷评分标准。'}</p></section>${examNotes(q)}${guest?'<section class="guest-save-note"><p class="note-status"><a href="account.html">登录后可保存收藏、已做记录和个人备注</a></p></section>':notePlaceholder(q.id)}</article>`;}
 function render(){
  cropObserver.disconnect();
- try{sessionStorage.setItem(filterKey,JSON.stringify({stage,yearFrom,yearTo,month,chapter,query,allowCrossChapter,practiceRecord,showAllScopes,chapterVersion:2}));}catch{}
+ try{sessionStorage.setItem(filterKey,JSON.stringify({stage,years:picker?.years,yearFrom,yearTo,month,chapter,query,allowCrossChapter,practiceRecord,showAllScopes,chapterVersion:2}));}catch{}
  const context=questionContext(),list=pool(context),counts=chapterCounts(context);
  for(const node of $('#past-chapter').querySelectorAll?.('[data-chapter-count]')||[]){
   node.textContent=counts.get(Number(node.dataset.chapterCount));
  }
  const pages=Math.max(1,Math.ceil(list.length/SIZE));page=Math.min(page,pages);
  $('#past-results').innerHTML=`<div class="result-row"><span>${stage} · ${chapter.length===chapters[stage].length?'全部章节':chapter.length?chapter.map(c=>'第'+c+'章').join('、'):'未选择章节'} · 当前筛选 <strong>${list.length}</strong> 道题</span><span class="past-stats">当前筛选已做 ${list.filter(isDone).length} / ${list.length}</span></div>${list.length?list.slice((page-1)*SIZE,page*SIZE).map(card).join(''):'<div class="empty"><h2>没有符合条件的真题</h2><p>请调整年份、章节或关键词。</p></div>'}<div class="pagination"><button class="secondary" data-turn="-1" ${page<=1?'disabled':''}>← 上一页</button><span>第 ${page} / ${pages} 页</span><button class="secondary" data-turn="1" ${page>=pages?'disabled':''}>下一页 →</button></div>`;
+ const first=document.querySelector('.past-images img');if(first){first.fetchPriority='high';first.loading='eager';}
  for(const panel of $('#past-results').querySelectorAll?.('.past-solution:not([hidden])')||[])math(panel);mountPdfCrops($('#past-results'));Promise.resolve(mountNotes($('#past-results'))).catch(error=>console.error(error));}
-function reset(){showAllScopes=Object.hasOwn(extraUnits,stage);allowCrossChapter=false;yearFrom=yearTo=month=query='';chapter=chapters[stage].map(c=>c.id);record=practiceRecord='all';page=1;$('#past-year-from').value=$('#past-year-to').value='';$('#past-month').value='';$('#past-record').value='all';$('#past-search').value='';options();render();}
+function reset(){picker?.set([]);showAllScopes=Object.hasOwn(extraUnits,stage);allowCrossChapter=false;yearFrom=yearTo=month=query='';chapter=chapters[stage].map(c=>c.id);record=practiceRecord='all';page=1;$('#past-year-from').value=$('#past-year-to').value='';$('#past-month').value='';$('#past-record').value='all';$('#past-search').value='';options();render();}
 const watch=new Stopwatch();let timerKey=null,timerTick=null;
 function drawTimer(){const el=$('#timer-value');if(!el)return;el.value=watch.format();el.textContent=watch.format();$('#timer-start').disabled=watch.running;$('#timer-start').textContent=watch.milliseconds>0?'继续':'开始';$('#timer-pause').disabled=!watch.running;}
 function persistTimer(){if(!timerKey)return;try{sessionStorage.setItem('pure-paper-timer:'+timerKey,JSON.stringify({milliseconds:watch.milliseconds}));}catch{}}
@@ -162,7 +173,25 @@ function readExtraUnit(unit){
 }
 async function loadExtraUnit(unit,preload){
  if(loadedUnits.has(unit))return;
- const [[catalog,topics,supplement,downloads],bank]=await (preload||readExtraUnit(unit));
+ let pack=preload;
+ if(!pack && !chapters[unit])pack=await window.practicePack?.(unit);
+ if(loadedUnits.has(unit))return;
+ if(pack?.extra){
+  data.questions.push(...pack.questions);data.papers.push(...pack.papers);
+  data.externalPapers.push(...pack.external);archive.papers.push(...pack.archive);
+  if(pack.chapters)chapters[unit]=pack.chapters;
+  pack=pack.extra;
+ }else if(!chapters[unit]&&!extraUnits[unit]){
+  // A partial deployment may still have the full archive as fallback.
+  const old={data,archive,chapters};
+  await loadBank();
+  const full=data,allPapers=archive,allChapters=chapters;
+  data=old.data;archive=old.archive;chapters=old.chapters;
+  data.questions.push(...full.questions.filter(q=>q.stage===unit));
+  data.papers.push(...full.papers.filter(q=>q.stage===unit));
+  archive.papers.push(...allPapers.papers.filter(q=>q.stage===unit));chapters[unit]=allChapters[unit];
+ }
+ const [[catalog,topics,supplement,downloads],bank]=await (pack||readExtraUnit(unit));
  if(loadedUnits.has(unit))return;
  if(extraUnits[unit])chapters[unit]=topics[unit].map(([zh,title],i)=>({id:i+1,zh,title}));
  extraChapterMigration=topics.legacy;
@@ -192,9 +221,15 @@ async function init(){try{
  }
  const requestedStage=params.get('stage')||(/^(P[1-4]|S1|M1)-/.test(directId||'')?directId.slice(0,2):previous.stage);
  const initialUnit=['P1','P2','P3','P4','S1','M1'].includes(requestedStage)?requestedStage:stage;
- const [,preload]=await Promise.all([loadBank(),readExtraUnit(initialUnit)]);
- const years=[...new Set([2026,...archive.papers.map(p=>p.year)])].sort((a,b)=>a-b);for(const id of ['past-year-from','past-year-to'])$('#'+id).innerHTML='<option value="">不限</option>'+years.map(y=>`<option>${y}</option>`).join('');order=new Map(shuffle(data.questions.map(q=>q.id)).map((id,i)=>[id,i]));if(innerWidth<=650)$('#past-filters').open=false;
- await loadExtraUnit(initialUnit,preload);
+ const firstPack=await window.practicePack?.(initialUnit);
+ if(firstPack){
+  data={questions:[],papers:[],externalPapers:[]};archive={papers:[]};chapters={};
+  await loadExtraUnit(initialUnit,firstPack);
+ }else{
+  const [,preload]=await Promise.all([loadBank(),readExtraUnit(initialUnit)]);
+  await loadExtraUnit(initialUnit,preload);
+ }
+ const years=[...new Set([2019,2020,2021,2022,2023,2024,2025,2026,...archive.papers.map(p=>p.year)])].sort((a,b)=>a-b);for(const id of ['past-year-from','past-year-to'])$('#'+id).innerHTML='<option value="">不限</option>'+years.map(y=>`<option>${y}</option>`).join('');order=new Map(shuffle(data.questions.map(q=>q.id)).map((id,i)=>[id,i]));if(innerWidth<=650)$('#past-filters').open=false;
  if(Object.hasOwn(chapters,requestedStage))stage=requestedStage;
  const all=chapters[stage].map(c=>c.id),requestedChapters=params.get('chapters');
  let selection=requestedChapters&&/^\d+(,\d+)*$/.test(requestedChapters)?[...new Set(requestedChapters.split(',').map(Number))]:(previous.stage===stage?previous.chapter:undefined);
@@ -214,13 +249,20 @@ async function init(){try{
  practiceRecord=['done','undone'].includes(previous.practiceRecord)?previous.practiceRecord:'all';
  if(['done','undone'].includes(params.get('record')))practiceRecord=params.get('record');
  record=params.get('record')==='saved'?'saved':practiceRecord;
+ const rangeBox=document.querySelector('.past-year-range');
+ if(rangeBox){
+  picker=yearPicker(rangeBox,years,previous.years||years.filter(y=>inYearRange(y,yearFrom,yearTo)),()=>{
+    yearFrom=yearTo='';page=1;options();render();
+  });
+  rangeBox.hidden=true;
+ }
  $('#past-record').value=record;$('#past-stage').value=stage;$('#past-year-from').value=yearFrom;$('#past-year-to').value=yearTo;$('#past-month').value=month;$('#past-search').value=query;options();render();
  const from=$('#past-year-from'),to=$('#past-year-to');
  for(const input of [from,to])input.addEventListener('change',()=>{
   if(from.value&&to.value&&Number(from.value)>Number(to.value)){
    if(input===from)to.value=from.value;else from.value=to.value;
   }
-  yearFrom=from.value;yearTo=to.value;page=1;options();render();
+  yearFrom=from.value;yearTo=to.value;picker?.set(years.filter(y=>inYearRange(y,yearFrom,yearTo)));page=1;options();render();
  });
  function switchRecord(value){
   record=value;
@@ -258,6 +300,15 @@ async function init(){try{
  });$('#past-shuffle').addEventListener('click',()=>{order=new Map(shuffle(data.questions.map(q=>q.id)).map((id,i)=>[id,i]));page=1;render();$('#past-results').scrollIntoView({block:'start',behavior:'smooth'});});for(const [id,set] of [['past-month',v=>month=v]])$('#'+id).addEventListener('change',e=>{set(e.target.value);page=1;options();render();});$('#past-search').addEventListener('input',e=>{query=e.target.value;page=1;options();render();});$('#past-reset').addEventListener('click',reset);$('#past-cross-chapter').addEventListener('change',e=>{allowCrossChapter=e.target.checked;page=1;options();render();});for(const id of ['past-all-mode','past-targeted-practice','past-p3-cross-chapter'])$('#'+id).addEventListener('change',e=>{if(!e.target.checked)return;allowCrossChapter=id==='past-p3-cross-chapter';showAllScopes=id==='past-all-mode';page=1;options();render();});
  document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.answer){const id=b.dataset.answer;opened.has(id)?opened.delete(id):opened.add(id);const panel=$('#solution-'+id);panel.hidden=!opened.has(id);b.setAttribute('aria-expanded',String(opened.has(id)));b.textContent=opened.has(id)?'收起答案':'查看官方答案';math(panel);mountPdfCrops(panel);if(opened.has(id))account.activity('solution','past',id).catch(()=>{});}for(const [field,key] of [['save','saved'],['done','done']])if(b.dataset[field]){if(recordBusy)return;recordBusy=true;try{const id=b.dataset[field];
  const q=data.questions.find(row=>row.id===id);
+ if(q&&linkedRow(q)){
+  const next=!(key==='saved'?isSaved(q):isDone(q));
+  changeLink(practiceKey(q),key,next);
+  if(!q.extra&&account.user&&state[key].includes(id)!==next){
+   state[key]=next?[...state[key],id]:state[key].filter(v=>v!==id);
+   await save();
+  }
+  continue;
+ }
  if(q?.extra){
   const set=key==='saved'?extraSaved:extraDone;
   if(set.has(id))set.delete(id);else set.add(id);
@@ -267,6 +318,11 @@ async function init(){try{
  state[key]=state[key].includes(id)?state[key].filter(x=>x!==id):[...state[key],id];await save();render();}catch(error){alert(error.message);}finally{recordBusy=false;}}if(b.dataset.turn){page+=+b.dataset.turn;render();$('#past-results').scrollIntoView({block:'start'});}if(b.dataset.doc)openDoc(b.dataset.doc,b.dataset.title,+b.dataset.page||1);});
  mountAccountLink().catch(console.error).then(()=>{
   accountPending=false;
+  if(typeof practiceBridge==='function'&&(account.user||!account.readSession()?.user_id)){
+   fetch('data/exam-analysis.json?v=3').then(r=>r.json()).then(marks=>{
+    changeLink=practiceBridge(account,marks,index=>{linked=index;render();});
+   }).catch(console.error);
+  }
   if(account.user)state=account.getState('past');
   else if(account.enabled)state={saved:[],done:[]};
   document.body.classList.toggle('guest-mode',account.enabled&&!account.user);

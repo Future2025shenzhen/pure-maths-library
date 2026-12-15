@@ -1,4 +1,4 @@
-import {startSync} from './exam-sync.js?v=2';
+import {startSync} from './exam-sync.js?v=3';
 import {account, mountAccountLink} from './account-client.js';
 import {total, selectAttempts, losses, causes, reviewTags, topicName, sortHistory} from './exam-stats.js?v=3';
 
@@ -10,7 +10,22 @@ const esc = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&
 const dateString = date => [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
 const average = values => values.length ? +(values.reduce((a,b)=>a+b,0)/values.length).toFixed(1) : '—';
 const compare = (a,b) => a.date.localeCompare(b.date) || a.created-b.created;
-const sourceMap = new Map();
+const sourceMap = new Map(), nativePapers=new Set();
+// Older P1–P3 records are also part of the original account's question catalogue.
+async function syncNative(entry){
+  if(!account.user || !nativePapers.has(entry.paper))return;
+  const [unit,year,month,variant]=entry.paper.split('-');
+  const state=account.getState('past');
+  entry.questions.forEach((q,i)=>{
+    if(q.bank?.at!==entry.updated)return;
+    const id=unit+'-'+year+'-'+month.padStart(2,'0')+(variant==='base'?'':variant)+'-Q'+String(i+1).padStart(2,'0');
+    for(const field of ['done','saved']){
+      if(q.bank[field]===true&&!state[field].includes(id))state[field].push(id);
+      if(q.bank[field]===false)state[field]=state[field].filter(v=>v!==id);
+    }
+  });
+  await account.commitState('past',state);
+}
 let catalog, types, storageKey, attempts = [], editing, dirty = false, visible = [], orderedKeys;
 function paperName(key) {
   const [unit,year,month,variant] = key.split('-');
@@ -28,7 +43,8 @@ function valid(a) {
     (a.duration === null || (Number.isInteger(a.duration) && a.duration > 0 && a.duration <= 1440)) &&
     (a.review === undefined || (Number.isInteger(a.review) && a.review >= 0 && a.review < a.duration)) &&
     Array.isArray(a.questions) && a.questions.length === rows.length &&
-    a.questions.every((q,i) => typeof q?.note === 'string' && (q.reason === '' || reasons.includes(q.reason)) &&
+    a.questions.every((q,i) => (q?.bank===undefined || (Number.isSafeInteger(q.bank?.at)&&typeof q.bank.done==='boolean'&&
+      (q.bank.saved===null||typeof q.bank.saved==='boolean'))) && typeof q?.note === 'string' && (q.reason === '' || reasons.includes(q.reason)) &&
       (q.tags === undefined || (Array.isArray(q.tags) && q.tags.length && q.tags.every(tag=>typeof tag==='string' && tag.trim()))) &&
       (q.reasons === undefined || (Array.isArray(q.reasons) && q.reasons.every(r=>reasons.includes(r)))) &&
       (q.weak === undefined || (Array.isArray(q.weak) && q.weak.every(t=>(q.tags||rows[i].slice(1)).includes(t)))) &&
@@ -260,6 +276,10 @@ function buildRows(a) {
       <div class="question-label"><strong>Q${i+1}</strong><span class="types">${skills.map(esc).join(' · ')}</span></div>
       <label class="mark"><input aria-label="${label}得分" class="score" type="number" inputmode="numeric" min="0" max="${max}" required value="${q?.score??''}"> / ${max}</label>
       <textarea class="note" rows="1" aria-label="${label}备注" placeholder="逐题备注">${esc(q?.note||'')}</textarea>
+      <div class="bank-flags" role="group" aria-label="${label}题库标记">
+        <label><input type="checkbox" class="bank-done" aria-label="${label}在题库中标为已做">已做</label>
+        <label><input type="checkbox" class="bank-saved" aria-label="${label}在题库中收藏">收藏</label>
+      </div>
       <button class="edit-types" type="button" aria-expanded="false" aria-label="${label}编辑题型">编辑题型</button>
       <div class="type-editor" hidden>
        <label>本题标签 · 用顿号分隔，可直接修改或添加
@@ -275,12 +295,37 @@ function buildRows(a) {
   }).join('');
   $('date').onchange();
   updateScore();
+  const overrides=JSON.parse(localStorage.getItem(storageKey+':practice')||'{}');
+  for(const [i,row] of [...$('questions').children].entries()){
+    const flags=a?.questions[i]?.bank;
+    if(flags){
+      row.querySelector('.bank-done').checked=flags.done;
+      row.querySelector('.bank-saved').checked=!!flags.saved;
+      if(!flags.done)row.dataset.doneOverride='1';
+      if(flags.saved!==null&&flags.saved!==!row.querySelector('.mistakes').hidden)row.dataset.savedOverride='1';
+    }
+    if(a){
+      const manual=overrides[key+'#'+(i+1)];
+      for(const field of ['done','saved']){
+        if(manual?.[field]?.at>=(flags?.at??a.created)){
+          row.querySelector('.bank-'+field).checked=manual[field].value;
+          row.dataset[field+'Override']='1';
+        }
+      }
+    }
+  }
 }
 function updateScore() {
   let sum=0, filled=0;
   const scores=$('questions').querySelectorAll('.score');
   for(const input of scores) {
-    input.closest('.question').querySelector('.mistakes').hidden=!input.validity.valid || input.valueAsNumber===Number(input.max);
+    const row=input.closest('.question'),valid=input.validity.valid;
+    const lost=valid&&input.valueAsNumber<Number(input.max);
+    row.querySelector('.mistakes').hidden=!lost;
+    const done=row.querySelector('.bank-done'),saved=row.querySelector('.bank-saved');
+    done.disabled=saved.disabled=!valid;
+    if(!row.dataset.doneOverride)done.checked=valid;
+    if(!row.dataset.savedOverride)saved.checked=lost;
     if(input.validity.valid){sum+=input.valueAsNumber;filled++;}
   }
   $('total').textContent=sum+' / 75 分';
@@ -362,6 +407,17 @@ function save(draft) {
       questions.push(q);
     }
     const now=Date.now();
+    questions.forEach((q,i)=>{
+      const row=$('questions').children[i],old=editing?.questions[i];
+      if(q.score===null){delete q.bank;return;}
+      if(old && q.score===old.score && !row.dataset.bankChanged){
+        if(old.bank)q.bank=old.bank;
+        return;
+      }
+      const saved=row.querySelector('.bank-saved').checked;
+      q.bank={at:now,done:row.querySelector('.bank-done').checked,
+        saved:saved||row.dataset.savedOverride||q.score<catalog[$('paper').value][i][0]?saved:null};
+    });
     const entry={id:editing?.id||crypto.randomUUID(),created:editing?.created||now,updated:now,
       date:$('date').value,paper:$('paper').value,duration,
       review:duration && !$('review-field').hidden ? Number($('review').value) : undefined,
@@ -369,6 +425,7 @@ function save(draft) {
     const current=read();
     if (editing && current.find(r=>r.id===editing.id)?.updated!==editing.updated) throw Error('该记录已在另一页面更新，请重新打开后编辑。');
     write([...current.filter(a=>a.id!==entry.id),entry]);
+    syncNative(entry).catch(()=>notify('成绩已保存在本机，题库账号标记暂未确认同步。'));
     dirty=false;
     $('editor').close();
     reviewFilter='';$('search').value='';
@@ -480,6 +537,10 @@ function wire() {
       syncTypes(row);
     }
     if (e.target.matches('.custom-tags'))syncTypes(row);
+    if(e.target.matches('.bank-done,.bank-saved')){
+      row.dataset.bankChanged='1';
+      row.dataset[e.target.matches('.bank-done')?'doneOverride':'savedOverride']='1';
+    }
     if(e.target.matches('.cause'))row.dataset.causeChanged='1';
     if(e.target.matches('.custom-tags,.preset'))row.dataset.typesChanged='1';
     if (e.target.matches('.custom-tags,.preset,.weak-type'))row.dataset.changed='1';
@@ -593,6 +654,7 @@ async function init(){
   };
   const [data,labels,original,extra,recent,local]=await Promise.all([load('exam-analysis'),load('exam-types'),load('paper-archive'),load('extra-papers'),load('archive-supplement'),load('extra-downloads').catch(()=>({})),mountAccountLink()]);
   catalog=data;types=labels;
+  for(const r of original.papers)nativePapers.add([r.stage,r.year,r.month,r.variant||'base'].join('-'));
   for(const r of original.papers)sourceMap.set([r.stage,r.year,r.month,r.variant||'base'].join('-'),{qp:r.pdf,ms:r.markScheme});
   for(const u of units){
     for(const r of [...extra[u]||[],...recent[u]||[]])sourceMap.set([u,r.year,r.month,r.paper||'base'].join('-'),r);

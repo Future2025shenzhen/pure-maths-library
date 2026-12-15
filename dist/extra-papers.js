@@ -1,3 +1,5 @@
+import {yearPicker} from './year-picker.js?v=1';
+let picker;
 import {igcseArchive} from './igcse-archive.js?v=1';
 import {chapterMatches, shuffle} from './core.js?v=15';
 import {mountAccountLink} from './account-client.js';
@@ -283,9 +285,9 @@ function paperKey(key, entry) {
 function addCrops(container, files, label) {
   files.forEach(([name, width, height, sourcePage]) => {
     const preview=document.createElement('a');
-    preview.href='assets/extra-practice/'+name+'?v=clear1';preview.target='_blank';preview.rel='noopener';preview.className='exam-image-link';
+    preview.href='assets/extra-practice/'+name+'?v=clear1&rev=2';preview.target='_blank';preview.rel='noopener';preview.className='exam-image-link';
     const img = document.createElement('img');
-    img.src = 'assets/extra-practice/' + name + '?v=clear1';
+    img.src = 'assets/extra-practice/' + name + '?v=clear1&rev=2';
     img.width = width;
     img.height = height;
     img.loading = 'lazy';
@@ -393,6 +395,10 @@ function showQuestions(filtered, key) {
   const append = () => {
     const batch = rows.slice(displayed, displayed + batchSize);
     more.before(...batch.map(row => questionCard(row, key)));
+    if(!displayed){
+      const first=items.querySelector('.past-images img');
+      if(first){first.fetchPriority='high';first.loading='eager';}
+    }
     displayed += batch.length;
     if (displayed >= rows.length) {
       sentinel?.disconnect();
@@ -425,11 +431,12 @@ function show(subject, unit, storageKey) {
     const values = [paper.value, from.value, to.value, season.value];
     if (archive) values.push(...(JSON.parse(sessionStorage.getItem(storageKey)) || []).slice(4));
     else values.push(scopeMode(), [...selections], query, 2);
+    values[8]=picker.years;
     sessionStorage.setItem(storageKey, JSON.stringify(values));
   } catch {}
   const filtered = entries.filter(entry => {
     const group = paperGroup(entry, subject);
-    return (!paper.value || group === paper.value) && entry.year >= +from.value && entry.year <= +to.value && (!season.value || entry.month === +season.value);
+    return (!paper.value || group === paper.value) && picker.includes(entry.year) && (!season.value || entry.month === +season.value);
   });
   if (!archive) { updateChapterControls(); updateScopeHelp(); showQuestions(filtered,unit || subject); return; }
   const complete = filtered.filter(entry => entry.qp && entry.ms).length;
@@ -498,7 +505,7 @@ function show(subject, unit, storageKey) {
   items.replaceChildren(...sections);
   if (!filtered.length) items.textContent = '这个范围暂无试卷。';
   const materials = supplementaryMaterials.filter(file =>
-    file.year >= +from.value && file.year <= +to.value && (!season.value || file.month === +season.value));
+    picker.includes(file.year) && (!season.value || file.month === +season.value));
   if (materials.length) {
     const section = document.createElement('details');
     section.className = 'exam-year';
@@ -543,9 +550,10 @@ async function load() {
   const advanced = Object.hasOwn(advancedSubjects, subject);
   const archiveUrl = school ? 'data/igcse-online-files.json?v=2' : builtInArchive ? 'data/paper-archive.json?v=18' :
     advanced ? 'data/ial-papers.json?v=3' : 'data/extra-papers.json?v=2';
-  const localFiles = (archive && !school && !advanced || subject === 'addmaths')
+  const fast=archive?null:await window.practicePack?.(key);
+  const localFiles = !fast && (archive && !school && !advanced || subject === 'addmaths')
     ? json('data/extra-downloads.json?v=5').catch(() => ({})) : {};
-  const [response, files, taxonomy, practiceData, archiveSupplement] = await Promise.all([
+  const [response, files, taxonomy, practiceData, archiveSupplement] = fast ? [{ok:true,json:()=>fast.catalog},fast.files,fast.taxonomy,fast.practice,fast.supplement] : await Promise.all([
     fetch(archiveUrl), localFiles,
     archive ? null : json(advanced ? 'data/ial-topics.json?v=2' : 'data/extra-topics.json?v=3'),
     archive ? null : json(`data/extra-practice-${key}.json?v=8`),
@@ -622,6 +630,11 @@ async function load() {
   } catch {}
   if (+from.value > +to.value) to.value = from.value;
   const render = () => show(subject, requestedUnit, storageKey);
+  const years=entries.map(p=>p.year);
+  let prior;
+  try{prior=JSON.parse(sessionStorage.getItem(storageKey))?.[8];}catch{}
+  picker=yearPicker(from.parentElement,years,prior||years.filter(y=>y>=+from.value&&y<=+to.value),render);
+  from.parentElement.hidden=to.parentElement.hidden=true;
   if (!archive) {
     for (const [id, value] of [['subject-tab', 'all'], ['saved-tab', 'saved']]) {
       $(id).addEventListener('click', event => {
@@ -646,7 +659,7 @@ async function load() {
     render();
   });
   form.addEventListener('reset', () => {
-    openedYears.clear();
+    picker.set([]);openedYears.clear();
     selections = new Set(Object.keys(chapterTitles).map(Number));
     query = '';
     setScope('all');

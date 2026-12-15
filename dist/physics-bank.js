@@ -1,4 +1,6 @@
-import {loadPracticeData} from './practice-data.js?v=4';
+import {yearPicker} from './year-picker.js?v=1';
+let picker;
+import {loadPracticeData} from './practice-data.js?v=5';
 import {createCropLoader,cropMarkup} from './pdf-crops.js?v=6';
 import {physicsPapers,limitPhysicsBank} from './physics-scope.js?v=1';
 import {shuffle} from './core.js?v=15';
@@ -26,7 +28,7 @@ function selectedMatch(question){
  return allowCross?required.some(id=>selectedSections.includes(id)):
   question.scopeComplete===true&&required.every(id=>selectedSections.includes(id));
 }
-function questionContext(){const term=query.trim().toLowerCase();return bank.questions.filter(question=>question.group===group&&(!year||question.year===+year)&&(!session||question.session===session)&&(!term||[question.id,question.year,question.number,practiceData.text(question),...indexedSections(question),...taxonomy.chapters.flatMap(c=>c.sections.filter(s=>indexedSections(question).includes(s.id)).flatMap(s=>[s.title,s.zh]))].join(' ').toLowerCase().includes(term)));}
+function questionContext(){const term=query.trim().toLowerCase();return bank.questions.filter(question=>question.group===group&&picker.includes(question.year)&&(!session||question.session===session)&&(!term||[question.id,question.year,question.number,practiceData.text(question),...indexedSections(question),...taxonomy.chapters.flatMap(c=>c.sections.filter(s=>indexedSections(question).includes(s.id)).flatMap(s=>[s.title,s.zh]))].join(' ').toLowerCase().includes(term)));}
 function pool(context=questionContext()){
  return context.filter(question=>selectedMatch(question)&&(record==='all'||record==='saved'&&state.saved.includes(question.id)||record==='done'&&state.done.includes(question.id)||record==='undone'&&!state.done.includes(question.id))).sort((a,b)=>order.get(a.id)-order.get(b.id));
 }
@@ -54,13 +56,13 @@ function render(){
   return;
  }
  cropObserver.disconnect();moreObserver.disconnect();
- try{sessionStorage.setItem(filterKey,JSON.stringify({group,year,session,query,allowCross,showAllScopes,selectedSections,practiceRecord}));}catch{}
+ try{sessionStorage.setItem(filterKey,JSON.stringify({group,year,years:picker.years,session,query,allowCross,showAllScopes,selectedSections,practiceRecord}));}catch{}
  $('#physics-all-mode').checked=showAllScopes;
  $('#physics-targeted-practice').checked=!showAllScopes&&!allowCross;
  $('#physics-cross-chapter').checked=allowCross&&!showAllScopes;
  $('#physics-scope-help').textContent=showAllScopes?'显示所有题目，包括尚未确认章节的题目。':allowCross?'至少涉及一个勾选小节，也可能用到其他知识。':'整道题的必需考点都须在勾选范围内。';
  const context=questionContext();refreshSectionCounts(context);
- const list=pool(context),visible=list.slice(0,limit);$('#physics-count').textContent=`2019—2026 · ${list.length} 道题`;$('#physics-heading').textContent=`${groups[group]} · 逐题练习`;$('#physics-all-nav').classList.toggle('active',record!=='saved');$('#physics-saved-nav').classList.toggle('active',record==='saved');for(const [id,active] of [['physics-all-nav',record!=='saved'],['physics-saved-nav',record==='saved']]){if(active)$('#'+id).setAttribute('aria-current','page');else $('#'+id).removeAttribute('aria-current');}$('#physics-results').innerHTML=`<div class="result-row"><span>当前筛选 <strong>${list.length}</strong> 道题</span><span id="physics-shown">已显示 ${visible.length} 道</span></div>${visible.length?visible.map(card).join(''):'<div class="empty"><h2>没有符合条件的真题</h2><p>请调整章节、年份或记录筛选。</p></div>'}${visible.length<list.length?'<div id="physics-more" class="physics-load-sentinel">继续向下滑动加载…</div>':''}`;mountCrops();const more=$('#physics-more');if(more)moreObserver.observe(more);}
+ const list=pool(context),visible=list.slice(0,limit);$('#physics-count').textContent=`2019—2026 · ${list.length} 道题`;$('#physics-heading').textContent=`${groups[group]} · 逐题练习`;$('#physics-all-nav').classList.toggle('active',record!=='saved');$('#physics-saved-nav').classList.toggle('active',record==='saved');for(const [id,active] of [['physics-all-nav',record!=='saved'],['physics-saved-nav',record==='saved']]){if(active)$('#'+id).setAttribute('aria-current','page');else $('#'+id).removeAttribute('aria-current');}$('#physics-results').innerHTML=`<div class="result-row"><span>当前筛选 <strong>${list.length}</strong> 道题</span><span id="physics-shown">已显示 ${visible.length} 道</span></div>${visible.length?visible.map(card).join(''):'<div class="empty"><h2>没有符合条件的真题</h2><p>请调整章节、年份或记录筛选。</p></div>'}${visible.length<list.length?'<div id="physics-more" class="physics-load-sentinel">继续向下滑动加载…</div>':''}`;const first=document.querySelector('.past-images img');if(first){first.fetchPriority='high';first.loading='eager';}mountCrops();const more=$('#physics-more');if(more)moreObserver.observe(more);}
 const moreObserver=new IntersectionObserver(entries=>{
  const sentinel=$('#physics-more');
  if(!sentinel||!entries.some(entry=>entry.target===sentinel&&entry.isIntersecting))return;
@@ -76,18 +78,23 @@ const moreObserver=new IntersectionObserver(entries=>{
  if(limit>=list.length){moreObserver.unobserve(sentinel);sentinel.remove();}
  else{moreObserver.unobserve(sentinel);moreObserver.observe(sentinel);}
 },{rootMargin:'180px 0px'});
-function reset(){year=session=query='';record=practiceRecord='all';allowCross=false;showAllScopes=true;selectedSections=allSectionIds();limit=8;$('#physics-year').value='';$('#physics-session').value='';$('#physics-record').value='all';$('#physics-search').value='';$('#physics-cross-chapter').checked=true;chapterControls();render();}
+function reset(){picker.set([]);year=session=query='';record=practiceRecord='all';allowCross=false;showAllScopes=true;selectedSections=allSectionIds();limit=8;$('#physics-year').value='';$('#physics-session').value='';$('#physics-record').value='all';$('#physics-search').value='';$('#physics-cross-chapter').checked=true;chapterControls();render();}
 let loadingTask=null,scale=1,token=0;const viewer=new ContinuousPdfViewer({container:$('#reader-scroll'),pagesRoot:$('#reader-pages'),pageLabel:$('#reader-page'),error:error=>{console.error(error);$('#reader-message').textContent='部分页面暂时无法显示，可打开原文件阅读。';}});
 async function openDoc(url,title,page=1){
  if(url.startsWith('https://')){window.open(url+'#page='+page,'_blank','noopener');return;}
  const current=++token;if(!$('#physics-reader').open)$('#physics-reader').showModal();$('#reader-title').textContent=title;$('#reader-download').href=url;$('#reader-source').href=url+'#page='+page;$('#reader-message').textContent='正在读取原文件…';scale=1;viewer.destroyDocument();loadingTask?.destroy().catch(()=>{});loadingTask=null;try{pdfjs??=await loadPdfJs();if(current!==token)return;loadingTask=openPdfDocument(pdfjs,url);const next=await loadingTask.promise;if(current!==token){next.destroy();return;}$('#reader-message').textContent='';await viewer.open(next,{page,zoom:scale});}catch(error){if(current!==token)return;$('#reader-message').textContent='内嵌阅读暂未载入，可点击“原文件”打开。';console.error(error);}}
-async function init(){try{const [loaded,taxonomyResponse]=await Promise.all([loadPracticeData('physics','data/physics-question-bank.json?v=6'),fetch('data/physics-chapters.json?v=1')]);if(!taxonomyResponse.ok)throw Error('题库文件不可用');practiceData=loaded;bank=limitPhysicsBank(loaded.bank);taxonomy=await taxonomyResponse.json();selectedSections=allSectionIds();order=new Map(shuffle(bank.questions.map(q=>q.id)).map((id,index)=>[id,index]));const directId=new URLSearchParams(location.search).get('q'),direct=bank.questions.find(question=>question.id===directId);if(direct){group=direct.group;$('#physics-group').value=group;order.set(direct.id,-1);}$('#physics-year').innerHTML='<option value="">全部年份</option>'+[...new Set(bank.papers.map(p=>p.year))].sort((a,b)=>b-a).map(value=>`<option>${value}</option>`).join('');if(!location.search||new URLSearchParams(location.search).get('record')==='saved'){
+async function init(){try{
+ const fast=await window.practicePack?.('physics');
+ let selectedYears;
+ const response=data=>({ok:true,json:async()=>data});
+ const [loaded,taxonomyResponse]=await Promise.all([loadPracticeData('physics','data/physics-question-bank.json?v=6'),fast?response(fast.taxonomy):fetch('data/physics-chapters.json?v=1')]);if(!taxonomyResponse.ok)throw Error('题库文件不可用');practiceData=loaded;bank=limitPhysicsBank(loaded.bank);taxonomy=await taxonomyResponse.json();selectedSections=allSectionIds();order=new Map(shuffle(bank.questions.map(q=>q.id)).map((id,index)=>[id,index]));const directId=new URLSearchParams(location.search).get('q'),direct=bank.questions.find(question=>question.id===directId);if(direct){group=direct.group;$('#physics-group').value=group;order.set(direct.id,-1);}$('#physics-year').innerHTML='<option value="">全部年份</option>'+[...new Set(bank.papers.map(p=>p.year))].sort((a,b)=>b-a).map(value=>`<option>${value}</option>`).join('');if(!location.search||new URLSearchParams(location.search).get('record')==='saved'){
  let previous;
  try{previous=JSON.parse(sessionStorage.getItem(filterKey));}catch{}
  if(previous&&Object.hasOwn(groups,previous.group)){
   group=previous.group;$('#physics-group').value=group;
   const validSections=allSectionIds();
   selectedSections=Array.isArray(previous.selectedSections)&&previous.selectedSections.every(id=>validSections.includes(id))?previous.selectedSections:validSections;
+  selectedYears=previous.years;
   year=bank.papers.some(p=>String(p.year)===previous.year)?previous.year:'';
   session=Object.hasOwn(seasons,previous.session)?previous.session:'';
   query=typeof previous.query==='string'?previous.query:'';
@@ -98,6 +105,9 @@ async function init(){try{const [loaded,taxonomyResponse]=await Promise.all([loa
   $('#physics-record').value=record;$('#physics-cross-chapter').checked=allowCross;
  }
 }
+const yearInput=$('#physics-year');
+picker=yearPicker(yearInput.parentElement,bank.papers.map(p=>p.year),selectedYears||[+year],()=>{year='';limit=8;render();});
+yearInput.parentElement.hidden=true;
 if(new URLSearchParams(location.search).get('record')==='saved'){record='saved';$('#physics-record').value=record;}if(innerWidth<=700)$('#physics-filters').open=false;chapterControls();render();
 mountAccountLink().catch(console.error).then(()=>{
  accountPending=false;
@@ -117,7 +127,7 @@ $('#physics-all-nav').onclick=event=>{
 $('#physics-saved-nav').onclick=event=>{
  if(event.button||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
  event.preventDefault();switchRecord('saved');
-};$('#physics-group').onchange=e=>{group=e.target.value;selectedSections=allSectionIds();limit=8;chapterControls();render();};$('#physics-year').onchange=e=>{year=e.target.value;limit=8;render();};$('#physics-session').onchange=e=>{session=e.target.value;limit=8;render();};$('#physics-record').onchange=e=>switchRecord(e.target.value);$('#physics-search').oninput=e=>{query=e.target.value;limit=8;render();};for(const id of ['physics-all-mode','physics-targeted-practice','physics-cross-chapter'])$('#'+id).onchange=e=>{if(!e.target.checked)return;allowCross=id==='physics-cross-chapter';showAllScopes=id==='physics-all-mode';limit=8;render();};$('#physics-reset').onclick=reset;$('#physics-shuffle').onclick=()=>{order=new Map(shuffle(bank.questions.map(q=>q.id)).map((id,index)=>[id,index]));limit=8;render();$('#physics-results').scrollIntoView({behavior:'smooth'});};$('#physics-all').onclick=()=>{selectedSections=allSectionIds();showAllScopes=false;chapterControls();limit=8;render();};$('#physics-clear').onclick=()=>{selectedSections=[];showAllScopes=false;chapterControls();limit=8;render();};$('#physics-chapters').onclick=event=>{const only=event.target.closest('[data-chapter-only]');if(!only)return;const chapter=taxonomy.chapters.find(item=>item.id===+only.dataset.chapterOnly);selectedSections=chapter.sections.map(section=>section.id);showAllScopes=false;limit=8;chapterControls();render();};$('#physics-chapters').onchange=event=>{const chapterToggle=event.target.closest('[data-chapter-toggle]');if(chapterToggle){const chapter=taxonomy.chapters.find(item=>item.id===+chapterToggle.dataset.chapterToggle),ids=chapter.sections.map(section=>section.id);selectedSections=chapterToggle.checked?[...new Set([...selectedSections,...ids])]:selectedSections.filter(id=>!ids.includes(id));}else selectedSections=[...document.querySelectorAll('#physics-chapters input[value]:checked')].map(input=>input.value);showAllScopes=false;limit=8;chapterControls();render();};
+};$('#physics-group').onchange=e=>{group=e.target.value;selectedSections=allSectionIds();limit=8;chapterControls();render();};$('#physics-year').onchange=e=>{year=e.target.value;picker.set([+year]);limit=8;render();};$('#physics-session').onchange=e=>{session=e.target.value;limit=8;render();};$('#physics-record').onchange=e=>switchRecord(e.target.value);$('#physics-search').oninput=e=>{query=e.target.value;limit=8;render();};for(const id of ['physics-all-mode','physics-targeted-practice','physics-cross-chapter'])$('#'+id).onchange=e=>{if(!e.target.checked)return;allowCross=id==='physics-cross-chapter';showAllScopes=id==='physics-all-mode';limit=8;render();};$('#physics-reset').onclick=reset;$('#physics-shuffle').onclick=()=>{order=new Map(shuffle(bank.questions.map(q=>q.id)).map((id,index)=>[id,index]));limit=8;render();$('#physics-results').scrollIntoView({behavior:'smooth'});};$('#physics-all').onclick=()=>{selectedSections=allSectionIds();showAllScopes=false;chapterControls();limit=8;render();};$('#physics-clear').onclick=()=>{selectedSections=[];showAllScopes=false;chapterControls();limit=8;render();};$('#physics-chapters').onclick=event=>{const only=event.target.closest('[data-chapter-only]');if(!only)return;const chapter=taxonomy.chapters.find(item=>item.id===+only.dataset.chapterOnly);selectedSections=chapter.sections.map(section=>section.id);showAllScopes=false;limit=8;chapterControls();render();};$('#physics-chapters').onchange=event=>{const chapterToggle=event.target.closest('[data-chapter-toggle]');if(chapterToggle){const chapter=taxonomy.chapters.find(item=>item.id===+chapterToggle.dataset.chapterToggle),ids=chapter.sections.map(section=>section.id);selectedSections=chapterToggle.checked?[...new Set([...selectedSections,...ids])]:selectedSections.filter(id=>!ids.includes(id));}else selectedSections=[...document.querySelectorAll('#physics-chapters input[value]:checked')].map(input=>input.value);showAllScopes=false;limit=8;chapterControls();render();};
 document.addEventListener('click',event=>{const button=event.target.closest('button');if(!button)return;if(button.dataset.answer){
  const id=button.dataset.answer,panel=document.getElementById('solution-'+id);
  if(panel){

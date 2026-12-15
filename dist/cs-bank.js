@@ -1,4 +1,6 @@
-import {loadPracticeData} from './practice-data.js?v=4';
+import {yearPicker} from './year-picker.js?v=1';
+let picker;
+import {loadPracticeData} from './practice-data.js?v=5';
 import {createCropLoader,cropMarkup} from './pdf-crops.js?v=6';
 import {applyCsPastScope,csScopeMatches} from './cs-past-scope.js?v=1';
 import {shuffle} from './core.js?v=15';
@@ -20,7 +22,7 @@ function saveNotes(){if(guest())return;try{localStorage.setItem('pure-cs-notes-v
 function matchesPaper(question){return group==='all'||question.group===group;}
 function allSectionIds(){return taxonomy.chapters.flatMap(chapter=>chapter.sections.map(section=>section.id));}
 function selectedMatch(question){return csScopeMatches(question,selectedSections,allowCross);}
-function questionContext(){const term=query.trim().toLowerCase();return bank.questions.filter(question=>matchesPaper(question)&&(!year||question.year===+year)&&(!session||question.session===session)&&(!term||[question.id,question.year,question.number,practiceData.text(question),...question.sections,...taxonomy.chapters.flatMap(c=>c.sections.filter(s=>question.sections.includes(s.id)).flatMap(s=>[s.title,s.zh]))].join(' ').toLowerCase().includes(term)));}
+function questionContext(){const term=query.trim().toLowerCase();return bank.questions.filter(question=>matchesPaper(question)&&picker.includes(question.year)&&(!session||question.session===session)&&(!term||[question.id,question.year,question.number,practiceData.text(question),...question.sections,...taxonomy.chapters.flatMap(c=>c.sections.filter(s=>question.sections.includes(s.id)).flatMap(s=>[s.title,s.zh]))].join(' ').toLowerCase().includes(term)));}
 function pool(context=questionContext()){
  return context.filter(question=>selectedMatch(question)&&(record==='all'||record==='saved'&&state.saved.includes(question.id)||record==='done'&&state.done.includes(question.id)||record==='undone'&&!state.done.includes(question.id))).sort((a,b)=>order.get(a.id)-order.get(b.id));
 }
@@ -60,9 +62,9 @@ function render(){
   return;
  }
  cropObserver.disconnect();moreObserver.disconnect();
- try{sessionStorage.setItem(filterKey,JSON.stringify({group,year,session,query,allowCross,selectedSections,practiceRecord,chapterMenuVersion:2}));}catch{}
+ try{sessionStorage.setItem(filterKey,JSON.stringify({group,year,years:picker.years,session,query,allowCross,selectedSections,practiceRecord,chapterMenuVersion:2}));}catch{}
  $('#cs-targeted-practice').checked=!allowCross;$('#cs-cross-chapter').checked=allowCross;$('#cs-scope-help').textContent=allowCross?'包含勾选的章节或小节即可，也可能需要其他未选章节的知识。':'可以综合勾选的章节与小节，但整道题不包含范围外的必需考点。';const context=questionContext();refreshSectionCounts(context);
- const list=pool(context),visible=list.slice(0,limit);$('#cs-count').textContent=`2019—2026 · ${list.length} 道题`;$('#cs-heading').textContent=`${groups[group]} · 逐题练习`;$('#cs-all-nav').classList.toggle('active',record!=='saved');$('#cs-saved-nav').classList.toggle('active',record==='saved');for(const [id,active] of [['cs-all-nav',record!=='saved'],['cs-saved-nav',record==='saved']]){if(active)$('#'+id).setAttribute('aria-current','page');else $('#'+id).removeAttribute('aria-current');}$('#cs-results').innerHTML=`<div class="result-row"><span>当前筛选 <strong>${list.length}</strong> 道题</span><span id="cs-shown">已显示 ${visible.length} 道</span></div>${visible.length?visible.map(card).join(''):'<div class="empty"><h2>没有符合条件的真题</h2><p>请调整章节、年份或记录筛选。</p></div>'}${visible.length<list.length?'<div id="cs-more" class="cs-load-sentinel">继续向下滑动加载…</div>':''}`;mountCrops();const more=$('#cs-more');if(more)moreObserver.observe(more);}
+ const list=pool(context),visible=list.slice(0,limit);$('#cs-count').textContent=`2019—2026 · ${list.length} 道题`;$('#cs-heading').textContent=`${groups[group]} · 逐题练习`;$('#cs-all-nav').classList.toggle('active',record!=='saved');$('#cs-saved-nav').classList.toggle('active',record==='saved');for(const [id,active] of [['cs-all-nav',record!=='saved'],['cs-saved-nav',record==='saved']]){if(active)$('#'+id).setAttribute('aria-current','page');else $('#'+id).removeAttribute('aria-current');}$('#cs-results').innerHTML=`<div class="result-row"><span>当前筛选 <strong>${list.length}</strong> 道题</span><span id="cs-shown">已显示 ${visible.length} 道</span></div>${visible.length?visible.map(card).join(''):'<div class="empty"><h2>没有符合条件的真题</h2><p>请调整章节、年份或记录筛选。</p></div>'}${visible.length<list.length?'<div id="cs-more" class="cs-load-sentinel">继续向下滑动加载…</div>':''}`;const first=document.querySelector('.past-images img');if(first){first.fetchPriority='high';first.loading='eager';}mountCrops();const more=$('#cs-more');if(more)moreObserver.observe(more);}
 const moreObserver=new IntersectionObserver(entries=>{
  const sentinel=$('#cs-more');
  if(!sentinel||!entries.some(entry=>entry.target===sentinel&&entry.isIntersecting))return;
@@ -78,12 +80,16 @@ const moreObserver=new IntersectionObserver(entries=>{
  if(limit>=list.length){moreObserver.unobserve(sentinel);sentinel.remove();}
  else{moreObserver.unobserve(sentinel);moreObserver.observe(sentinel);}
 },{rootMargin:'180px 0px'});
-function reset(){group='all';$('#cs-group').value=group;year=session=query='';record=practiceRecord='all';allowCross=false;selectedSections=allSectionIds();limit=8;$('#cs-year').value='';$('#cs-session').value='';$('#cs-record').value='all';$('#cs-search').value='';$('#cs-cross-chapter').checked=false;chapterControls();render();}
+function reset(){picker.set([]);group='all';$('#cs-group').value=group;year=session=query='';record=practiceRecord='all';allowCross=false;selectedSections=allSectionIds();limit=8;$('#cs-year').value='';$('#cs-session').value='';$('#cs-record').value='all';$('#cs-search').value='';$('#cs-cross-chapter').checked=false;chapterControls();render();}
 let loadingTask=null,scale=1,token=0;const viewer=new ContinuousPdfViewer({container:$('#reader-scroll'),pagesRoot:$('#reader-pages'),pageLabel:$('#reader-page'),error:error=>{console.error(error);$('#reader-message').textContent='部分页面暂时无法显示，可打开原文件阅读。';}});
 async function openDoc(url,title,page=1){
  if(url.startsWith('https://')){window.open(url+'#page='+page,'_blank','noopener');return;}
  const current=++token;if(!$('#cs-reader').open)$('#cs-reader').showModal();$('#reader-title').textContent=title;$('#reader-download').href=url;$('#reader-source').href=url+'#page='+page;$('#reader-message').textContent='正在读取原文件…';scale=1;viewer.destroyDocument();loadingTask?.destroy().catch(()=>{});loadingTask=null;try{pdfjs??=await loadPdfJs();if(current!==token)return;loadingTask=openPdfDocument(pdfjs,url);const next=await loadingTask.promise;if(current!==token){next.destroy();return;}$('#reader-message').textContent='';await viewer.open(next,{page,zoom:scale});}catch(error){if(current!==token)return;$('#reader-message').textContent='内嵌阅读暂未载入，可点击“原文件”打开。';console.error(error);}}
-async function init(){try{const [loaded,taxonomyResponse,scopeResponse]=await Promise.all([loadPracticeData('cs','data/cs-question-bank.json?v=4'),fetch('data/cs-chapters.json?v=2'),fetch('data/cs-past-scope.json?v=1')]);if(!taxonomyResponse.ok)throw Error('题库文件不可用');practiceData=loaded;bank=loaded.bank;taxonomy=await taxonomyResponse.json();if(!scopeResponse.ok)throw Error('针对练习章节索引不可用');const scope=await scopeResponse.json();
+async function init(){try{
+ const fast=await window.practicePack?.('cs');
+ let selectedYears;
+ const response=data=>({ok:true,json:async()=>data});
+ const [loaded,taxonomyResponse,scopeResponse]=await Promise.all([loadPracticeData('cs','data/cs-question-bank.json?v=4'),fast?response(fast.taxonomy):fetch('data/cs-chapters.json?v=2'),fast?response(fast.scope):fetch('data/cs-past-scope.json?v=1')]);if(!taxonomyResponse.ok)throw Error('题库文件不可用');practiceData=loaded;bank=loaded.bank;taxonomy=await taxonomyResponse.json();if(!scopeResponse.ok)throw Error('针对练习章节索引不可用');const scope=await scopeResponse.json();
  for(const q of bank.questions){
   if(q.pages[0]?.image)scope.questions[q.id]={requiredSections:q.requiredSections};
  }
@@ -99,6 +105,7 @@ async function init(){try{const [loaded,taxonomyResponse,scopeResponse]=await Pr
   const oldAll=previous.chapterMenuVersion!==2&&Array.isArray(savedSections)&&
     savedSections.length===oldDefaults.length&&oldDefaults.every(id=>savedSections.includes(id));
   selectedSections=!oldAll&&Array.isArray(savedSections)&&savedSections.every(id=>validSections.includes(id))?savedSections:validSections;
+  selectedYears=previous.years;
   year=bank.papers.some(p=>String(p.year)===previous.year)?previous.year:'';
   session=Object.hasOwn(seasons,previous.session)?previous.session:'';
   query=typeof previous.query==='string'?previous.query:'';
@@ -108,6 +115,9 @@ async function init(){try{const [loaded,taxonomyResponse,scopeResponse]=await Pr
   $('#cs-record').value=record;$('#cs-cross-chapter').checked=allowCross;
  }
 }
+const yearInput=$('#cs-year');
+picker=yearPicker(yearInput.parentElement,bank.papers.map(p=>p.year),selectedYears||[+year],()=>{year='';limit=8;render();});
+yearInput.parentElement.hidden=true;
 if(new URLSearchParams(location.search).get('record')==='saved'){record='saved';$('#cs-record').value=record;}if(innerWidth<=700)$('#cs-filters').open=false;chapterControls();render();
 mountAccountLink().catch(console.error).then(()=>{
  accountPending=false;
@@ -127,7 +137,7 @@ $('#cs-all-nav').onclick=event=>{
 $('#cs-saved-nav').onclick=event=>{
  if(event.button||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
  event.preventDefault();switchRecord('saved');
-};$('#cs-group').onchange=e=>{group=e.target.value;limit=8;chapterControls();render();};$('#cs-year').onchange=e=>{year=e.target.value;limit=8;render();};$('#cs-session').onchange=e=>{session=e.target.value;limit=8;render();};$('#cs-record').onchange=e=>switchRecord(e.target.value);$('#cs-search').oninput=e=>{query=e.target.value;limit=8;render();};for(const id of ['cs-targeted-practice','cs-cross-chapter'])$('#'+id).onchange=e=>{if(!e.target.checked)return;allowCross=id==='cs-cross-chapter';limit=8;render();};$('#cs-reset').onclick=reset;$('#cs-shuffle').onclick=()=>{order=new Map(shuffle(bank.questions.map(q=>q.id)).map((id,index)=>[id,index]));limit=8;render();$('#cs-results').scrollIntoView({behavior:'smooth'});};$('#cs-all').onclick=()=>{selectedSections=allSectionIds();chapterControls();limit=8;render();};$('#cs-clear').onclick=()=>{selectedSections=[];chapterControls();limit=8;render();};$('#cs-chapters').onclick=event=>{const only=event.target.closest('[data-chapter-only]');if(!only)return;const chapter=taxonomy.chapters.find(item=>item.id===+only.dataset.chapterOnly);selectedSections=chapter.sections.map(section=>section.id);
+};$('#cs-group').onchange=e=>{group=e.target.value;limit=8;chapterControls();render();};$('#cs-year').onchange=e=>{year=e.target.value;picker.set([+year]);limit=8;render();};$('#cs-session').onchange=e=>{session=e.target.value;limit=8;render();};$('#cs-record').onchange=e=>switchRecord(e.target.value);$('#cs-search').oninput=e=>{query=e.target.value;limit=8;render();};for(const id of ['cs-targeted-practice','cs-cross-chapter'])$('#'+id).onchange=e=>{if(!e.target.checked)return;allowCross=id==='cs-cross-chapter';limit=8;render();};$('#cs-reset').onclick=reset;$('#cs-shuffle').onclick=()=>{order=new Map(shuffle(bank.questions.map(q=>q.id)).map((id,index)=>[id,index]));limit=8;render();$('#cs-results').scrollIntoView({behavior:'smooth'});};$('#cs-all').onclick=()=>{selectedSections=allSectionIds();chapterControls();limit=8;render();};$('#cs-clear').onclick=()=>{selectedSections=[];chapterControls();limit=8;render();};$('#cs-chapters').onclick=event=>{const only=event.target.closest('[data-chapter-only]');if(!only)return;const chapter=taxonomy.chapters.find(item=>item.id===+only.dataset.chapterOnly);selectedSections=chapter.sections.map(section=>section.id);
  if(group!=='all'&&!bank.questions.some(q=>matchesPaper(q)&&selectedMatch(q))&&bank.questions.some(selectedMatch)){
   group='all';$('#cs-group').value=group;
  }

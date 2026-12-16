@@ -20,3 +20,19 @@ for(const [a,b] of [[small,big],[big,small]]){
   assert.equal(reconcile(merged.rows,base,saved).changed,false);
 }
 console.log('PASS exam sync, both migration orders, retakes, edits and deletions');
+
+const day=86400000, now=1700000000000;
+const row=big[0], remove=[[row.id,{updated:row.updated,at:now}]];
+const deleted=reconcile([],null,empty,remove,now,[{...row,deletedAt:now}]).library;
+assert.deepEqual(deleted.trash,[row]);
+assert.equal(reconcile([row],null,deleted,[],now+29*day).library.trash.length,1);
+const expired=reconcile([row],null,deleted,[],now+30*day).library;
+assert.deepEqual(expired.trash,[]);
+assert.deepEqual(reconcile([row],null,expired).library.rows,[]);
+const restored=reconcile([row],null,deleted,[[row.id,'restore']],now+day).library;
+assert.deepEqual(restored.rows,[row]);
+assert.deepEqual(restored.removed,{});
+assert.deepEqual(restored.trash,[]);
+const newer={...row,updated:row.updated+1};
+assert.deepEqual(reconcile([],null,{...empty,rows:[newer]},remove,now).library.rows,[newer]);
+console.log('PASS offline delete, recovery, 30-day expiry, stale device and concurrent edit');

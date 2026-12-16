@@ -258,3 +258,13 @@ body:has(#editor[open]) { overflow:hidden; }
   .analysis .question .edit-types {grid-area:1/2;align-self:start}
   .analysis .question .question-label {grid-column:1/-1;padding-right:84px;grid-row:1}
 }
+.analysis [data-preview][aria-expanded=true] {background:var(--soft);outline:1px solid var(--ink)}
+.analysis .preview-toggle {justify-self:start;font-size:13px;padding:4px 9px}
+.preview-toggle[aria-expanded=true]::before {content:"收起"}
+.preview-toggle[aria-expanded=false]::before {content:"查看"}
+.exam-preview {grid-column:1/-1;min-width:0;text-align:center;margin:4px 0 12px;padding:12px 0;border-block:1px solid var(--line)}
+.exam-preview img,.exam-preview canvas,.exam-crop {display:block;width:100%;max-width:810px;height:auto;margin:0 auto 10px}
+.exam-crop {position:relative;overflow:hidden}
+.exam-crop img {position:absolute;max-width:none}
+.exam-preview a {display:inline-block;font-size:13px;margin:10px;color:var(--muted)}
+.exam-preview button {margin:8px}

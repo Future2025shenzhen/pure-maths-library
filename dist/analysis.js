@@ -1,4 +1,5 @@
-import {startSync} from './exam-sync.js?v=3';
+import {startSync, retention} from './exam-sync.js?v=4';
+import {mountPreviews,clearPreviews} from './exam-preview.js?v=1';
 import {account, mountAccountLink} from './account-client.js';
 import {total, selectAttempts, losses, causes, reviewTags, topicName, sortHistory} from './exam-stats.js?v=3';
 
@@ -59,18 +60,41 @@ function checkedList(list) {
 function read() {
   return checkedList(JSON.parse(localStorage.getItem(storageKey) || '[]'));
 }
-let requestSync,trash=[];
+let requestSync;
+function readTrash(){
+  const key=storageKey+':trash';
+  const all=checkedList(JSON.parse(localStorage.getItem(key)||'[]'));
+  const rows=all.filter(a=>a.deletedAt+retention>Date.now());
+  if(rows.length!==all.length)localStorage.setItem(key,JSON.stringify(rows));
+  return rows;
+}
+function cacheTrash(rows){
+  localStorage.setItem(storageKey+':trash',JSON.stringify(checkedList(rows)));
+}
 function write(list, remote=false, actions=[]) {
   const text=JSON.stringify(checkedList(list));
   const queue=storageKey+':actions';
   const old=localStorage.getItem(queue);
-  if(account.user && actions.length){
-    const pending=new Map(JSON.parse(old)||[]);
-    for(const [id,value] of actions)pending.set(id,value);
-    localStorage.setItem(queue,JSON.stringify([...pending]));
+  const oldTrash=localStorage.getItem(storageKey+':trash');
+  try{
+    if(actions.length){
+      const bin=new Map(readTrash().map(row=>[row.id,row]));
+      for(const [id,value] of actions){
+        if(value==='restore')bin.delete(id);
+        else bin.set(id,{...value.row,deletedAt:value.at});
+      }
+      cacheTrash([...bin.values()]);
+    }
+    if(account.user && actions.length){
+      const pending=new Map(JSON.parse(old)||[]);
+      for(const [id,value] of actions)pending.set(id,value==='restore'?value:{updated:value.row.updated,at:value.at});
+      localStorage.setItem(queue,JSON.stringify([...pending]));
+    }
+    localStorage.setItem(storageKey,text);
   }
-  try{localStorage.setItem(storageKey,text);}
   catch(e){
+    if(oldTrash===null)localStorage.removeItem(storageKey+':trash');
+    else localStorage.setItem(storageKey+':trash',oldTrash);
     if(old===null)localStorage.removeItem(queue);
     else localStorage.setItem(queue,old);
     throw e;
@@ -122,10 +146,9 @@ function trend(list) {
     ${guides}<polygon fill="url(#fill)" points="${points[0].x},185 ${coords} ${points.at(-1).x},185"/>
     <polyline points="${coords}"/>${dots}${dates}</svg>`;
 }
-function topicPanel(items,legacy=false){
+function topicPanel(items){
   if(!items.length)return '';
-  const bars=items.map(t=>`<button data-topic="${esc(t.tag)}" data-source="${legacy?'old':'selected'}"><span>${esc(t.tag)}</span><div class="track"><div style="width:${100*t.count/items[0].count}%"></div></div><b>${t.count} 题</b></button>`);
-  if(legacy)return `<details class="panel weak past-topics"><summary>旧记录的失分题型 <small>当时未单独勾选薄弱点</small></summary>${bars.join('')}</details>`;
+  const bars=items.map(t=>`<button data-topic="${esc(t.tag)}"><span>${esc(t.tag)}</span><div class="track"><div style="width:${100*t.count/items[0].count}%"></div></div><b>${t.count} 题</b></button>`);
   return `<section class="panel weak"><div class="panel-heading"><h2>优先复习</h2><small>按勾选次数排序</small></div>${bars.slice(0,6).join('')}
     ${bars.length>6?`<details><summary>其余 ${bars.length-6} 个题型</summary>${bars.slice(6).join('')}</details>`:''}</section>`;
 }
@@ -141,16 +164,16 @@ function dashboard(list) {
   const times = list.map(a=>a.duration).filter(Boolean);
   const split = list.filter(a=>a.review !== undefined);
   const breakdown = split.length ? `<small>分项记录 ${split.length} 次 · 平均做题 ${average(split.map(a=>a.duration-a.review))} 分钟，检查 ${average(split.map(a=>a.review))} 分钟</small>` : '';
-  const {selectedTopics,oldTopics,reasons:errors,missed} = losses(list,catalog,types);
+  const {selectedTopics,reasons:errors,missed} = losses(list,catalog,types);
   const timed = list.filter(a=>a.duration && a.duration<=90).length;
   const metrics = [['平均分',average(scores),'/ 75'],['最高分',Math.max(...scores),'/ 75'],['平均总用时',average(times),'分钟'],['已完成',list.length,'次']];
   return `<div class="metrics">${metrics.map(([label,n,unit])=>`<div><span>${label}</span><strong>${n}</strong> <small>${unit}</small></div>`).join('')}</div>
     <div class="charts"><section class="panel"><div class="panel-heading"><h2>成绩走势</h2><small>按作答日期 · 满分 75</small></div>${trend(list)}${times.length?`<small>已填写用时的 ${times.length} 次中，${timed} 次在 90 分钟内完成。</small>${breakdown}`:''}</section>
     <section class="panel"><h2>失分原因</h2>${missed ? `<small>共 ${missed} 道失分题 · 同一题可有多个原因</small>
     ${errors.map(([name,n])=>`<div class="reason"><span>${esc(name)}</span><div class="track"><div style="width:${100*n/missed}%"></div></div><b>${n} 题</b></div>`).join('')}` : '<p>全部满分，没有失分记录。</p>'}</section></div>
-    ${topicPanel(selectedTopics)}${topicPanel(oldTopics,true)}`;
+    ${topicPanel(selectedTopics)}`;
 }
-let reviewFilter='', reviewSource='';
+let reviewFilter='';
 function syncExpand() {
   const rows=[...$('history').querySelectorAll('details')];
   $('expand-all').disabled=!rows.length;
@@ -162,13 +185,14 @@ function historyRows() {
   const matches=visible.filter(a=>{
     if(reviewFilter)return !a.draft && a.questions.some((q,i)=>{
       const [max,...defaults]=catalog[a.paper][i];
-      return q.score<max && (q.weak===undefined)===(reviewSource==='old') &&
+      return q.score<max && q.weak!==undefined &&
         reviewTags(q,types[a.paper]?.[i]||defaults).map(topicName).includes(reviewFilter);
     });
     return [a.paper,paperName(a.paper),a.date,a.reflection,...a.questions.flatMap((q,i)=>[q.note,...causes(q),...(q.tags||catalog[a.paper][i].slice(1)),...reviewTags(q,defaultTypes(a.paper,i)).map(topicName)])].join(' ').toLowerCase().includes(term);
   });
-  const rows=sortHistory(matches,$('order').value);
+  const rows=sortHistory(matches,'newest');
   $('row-count').textContent=rows.length;
+  clearPreviews($('history'));
   $('history').innerHTML = rows.map(a=>{
     const runs = attempts.filter(r=>r.paper===a.paper && !r.draft).sort(compare);
     const index = runs.findIndex(r=>r.id===a.id);
@@ -183,14 +207,14 @@ function historyRows() {
       return `<li><b>Q${i+1}</b><span>${causes(q).map(esc).join('、')||'未标错因'}</span>
         ${labels.length?`<span class="review-tags">${q.weak===undefined?'题型':'复习'} · ${labels.map(esc).join('、')}</span>`:''}</li>`;
     }).join('');
-    return `<details class="history-item" data-id="${a.id}" ${open.has(a.id)?'open':''}><summary><span><strong>${paperName(a.paper)}</strong><small>${a.date} · ${a.draft?'草稿':'第 '+(index+1)+' 次'}${a.duration?' · 共 '+a.duration+' 分钟':''}</small></span>
+    return `<details class="history-item" data-paper-key="${a.paper}" data-id="${a.id}" ${open.has(a.id)?'open':''}><summary><span><strong>${paperName(a.paper)}</strong><small>${a.date} · ${a.draft?'草稿':'第 '+(index+1)+' 次'}${a.duration?' · 共 '+a.duration+' 分钟':''}</small></span>
       <span class="run-score"><b>${a.draft?a.questions.filter(q=>q.score!==null).length+' 题已填':total(a)+' / 75'}</b>${delta}</span></summary>
       ${a.review!==undefined?`<small>做题 ${a.duration-a.review} 分钟 · 检查 ${a.review} 分钟</small>`:''}
       <div class="row-tools"><button data-edit="${a.id}">${a.draft?'继续录入':'查看与编辑'}</button>${a.draft?'':`<button data-again="${a.paper}">再做一次</button>`}<button data-delete="${a.id}">删除</button></div>
-      ${a.draft?'':`<div class="score-strip" aria-label="逐题得分，点击查看该题">${a.questions.map((q,i)=>{
+      <small>点击题号查看原题和答案</small><div class="score-strip" aria-label="逐题得分，点击查看该题">${a.questions.map((q,i)=>{
         const max=catalog[a.paper][i][0];
-        return `<button data-edit="${a.id}" data-index="${i}" aria-label="第 ${i+1} 题得 ${q.score} 分，满分 ${max}" style="--rate:${100*q.score/max}%"><span>Q${i+1}</span>${q.score}/${max}</button>`;
-      }).join('')}</div>`}
+        return `<button type="button" data-preview="${i+1}" aria-expanded="false" aria-label="查看第 ${i+1} 题原题，得 ${q.score??"—"} 分，满分 ${max}" style="--rate:${100*q.score/max}%"><span>Q${i+1}</span>${q.score??"—"}/${max}</button>`;
+      }).join('')}</div><div class="exam-preview" hidden></div>
       ${review?`<ul class="review-list">${review}</ul>`:""}
       ${a.reflection?`<p>${esc(a.reflection)}</p>`:''}</details>`;
   }).join('') || '<p class="no-history">暂无符合条件的作答记录</p>';
@@ -267,13 +291,14 @@ function buildRows(a) {
   const unit=key.split('-')[0];
   groups=unit==='P3'?p3Groups:[['常用题型',[...new Set(orderedKeys.filter(k=>k.startsWith(unit+'-')).flatMap(k=>catalog[k].flatMap((_,i)=>defaultTypes(k,i))))]]];
   const previous=attempts.filter(r=>r.paper===key).sort((a,b)=>b.updated-a.updated);
+  clearPreviews($('questions'));
   $('questions').innerHTML=catalog[key].map(([max,...original],i)=>{
     const q=a?.questions[i], label='第 '+(i+1)+' 题';
     const prior=previous.find(r=>r.questions[i].tags)?.questions[i];
     const skills=q ? q.tags||original : prior?.tags||defaultTypes(key,i);
     const weak=q?.weak||[];
-    return `<div class="question" role="group" aria-label="${label}">
-      <div class="question-label"><strong>Q${i+1}</strong><span class="types">${skills.map(esc).join(' · ')}</span></div>
+    return `<div class="question" data-paper-key="${key}" role="group" aria-label="${label}">
+      <div class="question-label"><strong>Q${i+1}</strong><button class="preview-toggle" type="button" aria-expanded="false" data-preview="${i+1}">原题</button> <span class="types">${skills.map(esc).join(' · ')}</span></div>
       <label class="mark"><input aria-label="${label}得分" class="score" type="number" inputmode="numeric" min="0" max="${max}" required value="${q?.score??''}"> / ${max}</label>
       <textarea class="note" rows="1" aria-label="${label}备注" placeholder="逐题备注">${esc(q?.note||'')}</textarea>
       <div class="bank-flags" role="group" aria-label="${label}题库标记">
@@ -281,6 +306,7 @@ function buildRows(a) {
         <label><input type="checkbox" class="bank-saved" aria-label="${label}在题库中收藏">收藏</label>
       </div>
       <button class="edit-types" type="button" aria-expanded="false" aria-label="${label}编辑题型">编辑题型</button>
+      <div class="exam-preview" hidden></div>
       <div class="type-editor" hidden>
        <label>本题标签 · 用顿号分隔，可直接修改或添加
         <input class="custom-tags" aria-label="${label}题型标签" value="${esc(skills.join('、'))}">
@@ -442,13 +468,6 @@ function reset() {
 function wire() {
   for(const id of ['unit','range','from','to','scope']) $(id).onchange=render;
   $('search').oninput=()=>{reviewFilter='';historyRows();};
-  const preference=storageKey+':order';
-  const saved=localStorage.getItem(preference);
-  if([...$('order').options].some(o=>o.value===saved))$('order').value=saved;
-  $('order').onchange=()=>{
-    historyRows();
-    try{localStorage.setItem(preference,$('order').value);}catch{}
-  };
   $('history').addEventListener('toggle',syncExpand,true);
   $('expand-all').onclick=()=>{
     const rows=[...$('history').querySelectorAll('details')];
@@ -562,24 +581,26 @@ function wire() {
     if(data.edit){
       const a=attempts.find(r=>r.id===data.edit);
       openEditor(a.paper,a);
-      if(data.index!==undefined){
-        const field=$('questions').children[Number(data.index)].querySelector('.score');
-        field.focus({preventScroll:true});field.scrollIntoView({block:'center'});
-      }
+
     }
     if(data.again)openEditor(data.again);
     if(data.unit)openEditor(orderedKeys.find(k=>k.startsWith(data.unit+'-')));
     if('start' in data)openEditor();
     if('reset' in data)reset();
     if(data.topic){
-      reviewSource=data.source;reviewFilter=data.topic;$('search').value=data.topic;historyRows();
+      reviewFilter=data.topic;$('search').value=data.topic;historyRows();
       $('search').scrollIntoView({block:'center'});
     }
-    if(data.delete && confirm(account.user?'同步后，所有设备都会将这次作答移到「最近删除」。确定删除？':'删除本机这次作答和对应的全部备注？')){
+    if(data.delete){
+      const row=attempts.find(a=>a.id===data.delete);
+      if(!row||!confirm(`确定删除 ${paperName(row.paper)} 吗？
+${row.date} · ${row.draft?'草稿':total(row)+' / 75'}
+本次作答及备注可在「最近删除」中恢复，30 天后自动清除。`))return;
       try {
         const current=read();
-        if(current.find(a=>a.id===data.delete)?.updated!==attempts.find(a=>a.id===data.delete)?.updated)throw Error('记录已更新，请刷新后重试。');
-        write(current.filter(a=>a.id!==data.delete),false,[[data.delete,current.find(a=>a.id===data.delete).updated]]);render();notify('已删除该次作答。');
+        if(current.find(a=>a.id===row.id)?.updated!==row.updated)throw Error('记录已更新，请刷新后重试。');
+        write(current.filter(a=>a.id!==row.id),false,[[row.id,{row,at:Date.now()}]]);
+        render();notify('已移到最近删除，30 天内可恢复。');
       } catch(err){notify(err.message);}
     }
   };
@@ -593,12 +614,13 @@ function wire() {
     setTimeout(()=>URL.revokeObjectURL(link.href),5000);
   };
   let candidates=[];
-  function preview(rows){
+  function preview(rows,bin=false){
     const ids=new Set(read().map(a=>a.id));
     candidates=checkedList(rows).filter(a=>!ids.has(a.id));
     $('preview-note').textContent=(account.user?account.user.nickname:'本机访客')+' · 可恢复 '+candidates.length+' 条，跳过 '+(rows.length-candidates.length)+' 条已有记录。';
-    $('preview-list').innerHTML=candidates.map(a=>`<label><input type="checkbox" checked value="${a.id}"><span>${paperName(a.paper)}<small>${a.date}</small></span><b>${a.draft?'草稿':total(a)+' / 75'}</b></label>`).join('');
-    $('merge').disabled=!candidates.length;
+    if(bin)$('preview-note').textContent=candidates.length?'删除后保留 30 天，勾选要恢复的作答。':'最近 30 天没有可恢复的作答。';
+    $('preview-list').innerHTML=candidates.map(a=>`<label><input type="checkbox" ${bin&&candidates.length>1?"":"checked"} value="${a.id}"><span>${paperName(a.paper)}<small>${a.date}${bin?" · 剩余 "+Math.ceil((a.deletedAt+retention-Date.now())/86400000)+" 天":""}</small></span><b>${a.draft?'草稿':total(a)+' / 75'}</b></label>`).join('');
+    $('merge').disabled=!$('preview-list').querySelector(':checked');
   }
   function parseBackup(){
     const text=$('backup-text').value.trim();
@@ -618,7 +640,10 @@ function wire() {
     $('backup-text').hidden=bin;
     $('recovery-title').textContent=bin?'最近删除':'粘贴备份';
     $('merge').textContent=account.user?'合并到当前账号':'恢复到此浏览器';
-    if(bin)preview(trash);else parseBackup();
+    if(bin){
+      $('merge').textContent='恢复所选';
+      preview(readTrash().sort((a,b)=>b.deletedAt-a.deletedAt),true);
+    }else parseBackup();
     $('recovery').showModal();
   }
   $('paste').onclick=()=>recovery();
@@ -631,7 +656,8 @@ function wire() {
     try{
       const selected=new Set([...$('preview-list').querySelectorAll(':checked')].map(el=>el.value));
       const current=read(), ids=new Set(current.map(a=>a.id));
-      const fresh=candidates.filter(a=>selected.has(a.id)&&!ids.has(a.id));
+      const available=$('backup-text').hidden?readTrash():candidates;
+      const fresh=available.filter(a=>selected.has(a.id)&&!ids.has(a.id)).map(({deletedAt,...a})=>a);
       if(fresh.length)write([...current,...fresh],false,fresh.map(a=>[a.id,'restore']));
       $('recovery').close();reset();notify('本机已补入 '+fresh.length+' 条作答，已有记录未修改。');
     }catch(e){$('preview-note').textContent='恢复失败。'+e.message;}
@@ -668,30 +694,24 @@ async function init(){
   const unit=Object.hasOwn(catalog,key)?key.split('-')[0]:params.get('unit');
   if(units.includes(unit))$('unit').value=unit;
   storageKey='pure-exams-v1:'+(account.user?.id||'guest');
-  $('storage-note').textContent=account.user?'同一账号自动同步。文字备份只需在一台设备粘贴一次。':'访客记录仅保存在此浏览器。';
+  $('storage-note').textContent=account.user?'同步状态见页首。可随时导出或粘贴备份。':'访客记录仅保存在此浏览器。';
   if(!account.user && account.readSession()?.user_id)throw Error('暂时无法确认登录账号，请联网后刷新。');
   attempts=read();
+  mountPreviews(sourceMap,nativePapers);
+  readTrash();
+  setInterval(()=>{if(!document.hidden)readTrash();},60000);
   wire();render();notify('');
   if(account.user){
     $('sync-bar').hidden=false;
     requestSync=startSync({account,key:storageKey,read,validate:checkedList,
-      showTrash(rows){trash=rows;$('bin').hidden=!rows.length;},
+      showTrash:cacheTrash,
       apply(rows){write(rows,true);render();},
       status(message){
         $('sync-state').textContent=message;
-        $('activate').hidden=!account.user?.is_admin || !message.includes('云端尚未启用');
         if(account.user)$('cloud-account-link').textContent=account.user.nickname;
         $('original-backup').hidden=!localStorage.getItem(storageKey+':before-sync');
       }});
     $('sync-now').onclick=requestSync;
-    $('copy-sql').onclick=async()=>{
-      try{
-        const res=await fetch('assets/setup/008-exam-sync.sql');
-        if(!res.ok)throw Error();
-        await navigator.clipboard.writeText(await res.text());
-        notify('已复制。请在 SQL Editor 粘贴并运行一次，再点「立即同步」。');
-      }catch{location.href='assets/setup/008-exam-sync.sql';}
-    };
   }
   $('create').disabled=false;$('workspace').hidden=false;
   if(Object.hasOwn(catalog,key)){

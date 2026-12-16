@@ -1,4 +1,19 @@
 export const retention=30*86400000;
+// Missing means a legacy copy. An explicit [] means the user cleared the checks.
+export function recoverChecks(current, copy, now=Date.now()){
+  if(!current?.questions || !copy?.questions || current.id!==copy.id ||
+     current.paper!==copy.paper || current.questions.length!==copy.questions.length)return current;
+  let changed=false;
+  const questions=current.questions.map((q,i)=>{
+    const old=copy.questions[i];
+    if(q.weak!==undefined || !old?.weak?.length || q.score!==old.score ||
+       (q.tags && !old.weak.every(t=>q.tags.includes(t))))return q;
+    changed=true;
+    return {...q,...(!q.tags && old.tags?{tags:old.tags}:{}),weak:[...old.weak]};
+  });
+  return changed?{...current,questions,updated:Math.max(now,current.updated+1,copy.updated+1)}:current;
+}
+
 // Identity is per attempt. Two sittings of the same paper may even share a date.
 export function reconcile(local, base, remote, actions=[], now=Date.now(), cached=[]) {
   const rows = new Map(remote.rows.map(a=>[a.id,a]));
@@ -20,13 +35,17 @@ export function reconcile(local, base, remote, actions=[], now=Date.now(), cache
     // Legacy deletion markers had no recoverable copy. Keep a surviving record.
     if ((trash.has(a.id)||removed.has(a.id)) && pending.get(a.id)!=='restore') continue;
     if (deleted.delete(a.id)||removed.has(a.id)) {trash.delete(a.id);removed.delete(a.id);changed=true;}
-    if (previous === a.updated && rows.has(a.id)) continue;
+
     const other = rows.get(a.id);
     // Only compare library sizes on initial migration. Explicit later edits win.
     const rank = base === null ? count : Number.MAX_SAFE_INTEGER;
-    const prior = priority.get(a.id) ?? 0;
-    if (other && (rank < prior || (rank === prior && other.updated >= a.updated))) continue;
-    rows.set(a.id,a);
+    const prior = priority.get(a.id) ?? (base===null ? remote.rows.filter(r=>!r.draft).length : 0);
+    if (other && (previous===a.updated || rank < prior || (rank === prior && other.updated >= a.updated))){
+      const repaired=recoverChecks(other,a,now);
+      if(repaired!==other){rows.set(a.id,repaired);changed=true;}
+      continue;
+    }
+    rows.set(a.id,recoverChecks(a,other,now));
     priority.set(a.id,rank);
     changed = true;
   }

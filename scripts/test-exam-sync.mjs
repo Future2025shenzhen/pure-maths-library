@@ -36,3 +36,14 @@ assert.deepEqual(restored.trash,[]);
 const newer={...row,updated:row.updated+1};
 assert.deepEqual(reconcile([],null,{...empty,rows:[newer]},remove,now).library.rows,[newer]);
 console.log('PASS offline delete, recovery, 30-day expiry, stale device and concurrent edit');
+
+const legacy={id:'a',paper:'P3-2026-1-A',updated:40,questions:[{score:3,note:'new'}]};
+const marked={...legacy,updated:10,questions:[{score:3,note:'old',tags:['x','y'],weak:['x']}]};
+for(const [local,cloud,baseline] of [[marked,legacy,null],[legacy,marked,null],[marked,legacy,[['a',10]]]]){
+  const next=reconcile([local],baseline,{...empty,rows:[cloud]},[],100);
+  assert.deepEqual(next.library.rows[0].questions[0],{...marked.questions[0],note:'new'});
+  assert.equal(reconcile(next.library.rows,[['a',100]],next.library).changed,false);
+}
+const cleared={...legacy,questions:[{score:3,weak:[]}]};
+assert.deepEqual(reconcile([marked],null,{...empty,rows:[cleared]}).library.rows,[cleared]);
+console.log('PASS missing checks repaired in both directions, newer notes and explicit clear preserved');

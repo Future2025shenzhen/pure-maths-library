@@ -1,4 +1,4 @@
-import {startSync, retention} from './exam-sync.js?v=4';
+import {startSync, retention, recoverChecks} from './exam-sync.js?v=5';
 import {mountPreviews,clearPreviews} from './exam-preview.js?v=1';
 import {account, mountAccountLink} from './account-client.js';
 import {total, selectAttempts, losses, causes, reviewTags, topicName, sortHistory} from './exam-stats.js?v=3';
@@ -615,11 +615,11 @@ ${row.date} · ${row.draft?'草稿':total(row)+' / 75'}
   };
   let candidates=[];
   function preview(rows,bin=false){
-    const ids=new Set(read().map(a=>a.id));
-    candidates=checkedList(rows).filter(a=>!ids.has(a.id));
-    $('preview-note').textContent=(account.user?account.user.nickname:'本机访客')+' · 可恢复 '+candidates.length+' 条，跳过 '+(rows.length-candidates.length)+' 条已有记录。';
+    const ids=new Map(read().map(a=>[a.id,a]));
+    candidates=checkedList(rows).filter(a=>!ids.has(a.id)||(!bin&&recoverChecks(ids.get(a.id),a)!==ids.get(a.id)));
+    $('preview-note').textContent=(account.user?account.user.nickname:'本机访客')+' · 可恢复 '+candidates.length+' 条，跳过 '+(rows.length-candidates.length)+' 条无需更改的记录。';
     if(bin)$('preview-note').textContent=candidates.length?'删除后保留 30 天，勾选要恢复的作答。':'最近 30 天没有可恢复的作答。';
-    $('preview-list').innerHTML=candidates.map(a=>`<label><input type="checkbox" ${bin&&candidates.length>1?"":"checked"} value="${a.id}"><span>${paperName(a.paper)}<small>${a.date}${bin?" · 剩余 "+Math.ceil((a.deletedAt+retention-Date.now())/86400000)+" 天":""}</small></span><b>${a.draft?'草稿':total(a)+' / 75'}</b></label>`).join('');
+    $('preview-list').innerHTML=candidates.map(a=>`<label><input type="checkbox" ${bin&&candidates.length>1?"":"checked"} value="${a.id}"><span>${paperName(a.paper)}${ids.has(a.id)?" · 仅补回缺失勾选":""}<small>${a.date}${bin?" · 剩余 "+Math.ceil((a.deletedAt+retention-Date.now())/86400000)+" 天":""}</small></span><b>${a.draft?'草稿':total(a)+' / 75'}</b></label>`).join('');
     $('merge').disabled=!$('preview-list').querySelector(':checked');
   }
   function parseBackup(){
@@ -629,7 +629,7 @@ ${row.date} · ${row.draft?'草稿':total(row)+' / 75'}
       if(data?.version!==1)throw Error();
       preview(data.attempts);
     }catch{
-      $('preview-note').textContent=text?'备份不完整或分值不符，请检查原文。':'只补充缺少的作答，已有记录保持原样。';
+      $('preview-note').textContent=text?'备份不完整或分值不符，请检查原文。':'可补回作答和缺失的薄弱题型勾选，保留现有勾选。';
       $('preview-list').replaceChildren();
       $('merge').disabled=true;
       candidates=[];
@@ -658,8 +658,11 @@ ${row.date} · ${row.draft?'草稿':total(row)+' / 75'}
       const current=read(), ids=new Set(current.map(a=>a.id));
       const available=$('backup-text').hidden?readTrash():candidates;
       const fresh=available.filter(a=>selected.has(a.id)&&!ids.has(a.id)).map(({deletedAt,...a})=>a);
-      if(fresh.length)write([...current,...fresh],false,fresh.map(a=>[a.id,'restore']));
-      $('recovery').close();reset();notify('本机已补入 '+fresh.length+' 条作答，已有记录未修改。');
+      const copies=new Map(available.filter(a=>selected.has(a.id)).map(a=>[a.id,a]));
+      const repaired=$('backup-text').hidden?current:current.map(a=>recoverChecks(a,copies.get(a.id)));
+      const count=repaired.filter((a,i)=>a!==current[i]).length;
+      if(fresh.length||count)write([...repaired,...fresh],false,fresh.map(a=>[a.id,'restore']));
+      $('recovery').close();reset();notify('已补入 '+fresh.length+' 条作答，补回 '+count+' 条作答的勾选。');
     }catch(e){$('preview-note').textContent='恢复失败。'+e.message;}
   };
   $('restore').onclick=()=>$('file').click();
@@ -697,10 +700,20 @@ async function init(){
   $('storage-note').textContent=account.user?'同步状态见页首。可随时导出或粘贴备份。':'访客记录仅保存在此浏览器。';
   if(!account.user && account.readSession()?.user_id)throw Error('暂时无法确认登录账号，请联网后刷新。');
   attempts=read();
+  let recoveryNote='';
+  try{
+    const copies=new Map(checkedList(JSON.parse(localStorage.getItem(storageKey+':before-sync')||'[]')).map(a=>[a.id,a]));
+    const repaired=attempts.map(a=>recoverChecks(a,copies.get(a.id)));
+    const count=repaired.filter((a,i)=>a!==attempts[i]).length;
+    if(count){
+      write(repaired);
+      recoveryNote='已从本机合并前备份补回 '+count+' 条作答的薄弱题型勾选。';
+    }
+  }catch{recoveryNote='暂时无法核对合并前备份，已保留原记录。';}
   mountPreviews(sourceMap,nativePapers);
   readTrash();
   setInterval(()=>{if(!document.hidden)readTrash();},60000);
-  wire();render();notify('');
+  wire();render();notify(recoveryNote);
   if(account.user){
     $('sync-bar').hidden=false;
     requestSync=startSync({account,key:storageKey,read,validate:checkedList,

@@ -681,7 +681,13 @@ async function init(){
     if(!response.ok)throw Error('暂时无法读取试卷，请刷新页面。');
     return response.json();
   };
-  const [data,labels,original,extra,recent,local]=await Promise.all([load('exam-analysis'),load('exam-types'),load('paper-archive'),load('extra-papers'),load('archive-supplement'),load('extra-downloads').catch(()=>({})),mountAccountLink()]);
+  const embedded=$('math-archive');
+  const source=embedded?JSON.parse(embedded.textContent):null;
+  const [data,labels,original,extra,recent,local]=await Promise.all([
+    load('exam-analysis'),load('exam-types'),source?.original??load('paper-archive'),
+    source?.extra??load('extra-papers'),source?.recent??load('archive-supplement'),
+    source?.files??load('extra-downloads').catch(()=>({})),mountAccountLink()
+  ]);
   catalog=data;types=labels;
   for(const r of original.papers)nativePapers.add([r.stage,r.year,r.month,r.variant||'base'].join('-'));
   for(const r of original.papers)sourceMap.set([r.stage,r.year,r.month,r.variant||'base'].join('-'),{qp:r.pdf,ms:r.markScheme});

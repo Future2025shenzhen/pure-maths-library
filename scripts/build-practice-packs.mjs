@@ -52,3 +52,19 @@ for(const [paper,rows] of Object.entries(marks)){
   });
 }
 console.log('Verified '+coverage.size+' unique exam analysis links');
+
+// Embed only the six maths catalogues so browsing papers never waits for account or download indexes.
+if(!process.argv[2]){
+  const units=new Set([...original,'P4','M1','S1']);
+  const subset=table=>Object.fromEntries(Object.entries(table).filter(([key])=>units.has(key)));
+  const compact={original:{papers:archive.papers.map(({stage,year,month,variant,pdf,markScheme,printPdf})=>
+    ({stage,year,month,variant,pdf,markScheme,printPdf}))},extra:subset(extra),recent:subset(supplement),
+    files:Object.fromEntries(Object.entries(downloads).filter(([key])=>units.has(key.split('-')[0])))};
+  const payload=JSON.stringify(compact).replaceAll('<','\\u003c');
+  for(const page of ['extra-papers','analysis']){
+    const path='dist/'+page+'.html';
+    const html=readFileSync(path,'utf8');
+    writeFileSync(path,html.replace(/<!--MATH_ARCHIVE-->|<script id="math-archive" type="application\/json">.*?<\/script>/,
+      ()=>'<script id="math-archive" type="application/json">'+payload+'</script>'));
+  }
+}

@@ -2,7 +2,7 @@ import {yearPicker} from './year-picker.js?v=1';
 let picker;
 import {igcseArchive} from './igcse-archive.js?v=1';
 import {chapterMatches, shuffle} from './core.js?v=15';
-import {mountAccountLink} from './account-client.js';
+
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -551,9 +551,13 @@ async function load() {
   const archiveUrl = school ? 'data/igcse-online-files.json?v=2' : builtInArchive ? 'data/paper-archive.json?v=18' :
     advanced ? 'data/ial-papers.json?v=3' : 'data/extra-papers.json?v=2';
   const fast=archive?null:await window.practicePack?.(key);
-  const localFiles = !fast && (archive && !school && !advanced || subject === 'addmaths')
+  const embedded=archive && requestedUnit && $('math-archive');
+  const compact=embedded ? JSON.parse(embedded.textContent) : null;
+  const localFiles = !compact && !fast && (archive && !school && !advanced || subject === 'addmaths')
     ? json('data/extra-downloads.json?v=5').catch(() => ({})) : {};
-  const [response, files, taxonomy, practiceData, archiveSupplement] = fast ? [{ok:true,json:()=>fast.catalog},fast.files,fast.taxonomy,fast.practice,fast.supplement] : await Promise.all([
+  const [response, files, taxonomy, practiceData, archiveSupplement] = compact
+    ? [{ok:true,json:()=>builtInArchive?compact.original:compact.extra},compact.files,null,null,compact.recent]
+    : fast ? [{ok:true,json:()=>fast.catalog},fast.files,fast.taxonomy,fast.practice,fast.supplement] : await Promise.all([
     fetch(archiveUrl), localFiles,
     archive ? null : json(advanced ? 'data/ial-topics.json?v=2' : 'data/extra-topics.json?v=3'),
     archive ? null : json(`data/extra-practice-${key}.json?v=8`),
@@ -670,5 +674,9 @@ async function load() {
   if (matchMedia('(max-width: 720px)').matches) $('extra-filter-panel').open=false;
   render();
 }
-mountAccountLink().catch(console.error);
-load().catch(error => { $('paper-count').textContent = error.message; });
+import('./account-client.js').then(m=>m.mountAccountLink()).catch(console.error);
+load().catch(error => {
+  const retry=document.createElement('button');
+  retry.textContent='重新加载';retry.onclick=()=>location.reload();
+  $('paper-count').replaceChildren(error.message+' ',retry);
+});

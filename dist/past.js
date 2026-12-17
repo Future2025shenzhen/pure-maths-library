@@ -118,7 +118,7 @@ function extraCard(q,p){
  <div class="past-images">${extraImages(q.crops,'题目')}</div>
  <div class="card-footer"><button class="answer-toggle" data-answer="${q.id}" aria-expanded="${expanded}" aria-controls="solution-${q.id}">${expanded?'收起答案':'查看官方答案'}</button><a href="${p.pdf}#page=${q.sourcePages[0]}" target="_blank" rel="noopener">查看完整版题目</a><a href="${p.markScheme}" target="_blank" rel="noopener">完整评分标准</a></div>
  <section class="past-solution" id="solution-${q.id}" ${expanded?'':'hidden'}><h3>官方答案与评分标准</h3>${q.topics.length?scopeSummary(q):''}<p class="past-source">来源：${esc(p.title)} · ${extraUnits[q.stage] || "WMA1"+q.stage[1]}/01</p>
- ${extraImages(q.answerCrops,'官方评分标准')}${q.answerCrops.length?'':`<a href="${p.markScheme}" target="_blank" rel="noopener">打开完整评分标准核对本题</a>`}</section>${examNotes(q)}</article>`;
+ <div class="official-scheme-images">${extraImages(q.answerCrops,'官方评分标准')}</div>${q.answerCrops.length?'':`<a href="${p.markScheme}" target="_blank" rel="noopener">打开完整评分标准核对本题</a>`}</section>${examNotes(q)}</article>`;
 }
 function card(q){const p=data.papers.find(p=>p.id===q.paper),saved=isSaved(q),done=isDone(q),official=q.officialMarkScheme&&q.markSchemePages?.length,guest=isGuest();if(q.extra)return extraCard(q,p);return `<article class="question-card past-card" data-id="${q.id}" id="question-${q.id}"><div class="card-head"><div class="card-meta"><span class="q-number">Question ${q.number}</span><span class="tag">${q.stage} · 真题</span><span class="q-id">${q.id}</span></div><div class="card-actions"><button class="small-action" data-save="${q.id}" aria-pressed="${saved}" ${guest&&!linkedRow(q)?'disabled title="登录后可收藏"':''}>${saved?'已收藏':'收藏'}</button><button class="small-action" data-done="${q.id}" aria-pressed="${done}" ${guest&&!linkedRow(q)?'disabled title="登录后可保存"':''}>${done?'已做':'未做'}</button></div></div><div class="past-images">${questionImages(q,p)}</div><div class="card-footer"><button class="answer-toggle" data-answer="${q.id}" aria-expanded="${opened.has(q.id)}" aria-controls="solution-${q.id}">${opened.has(q.id)?'收起答案':official?'查看官方答案':'查看解析'}</button><button class="text-button" data-doc="${p.pdf}" data-page="${q.sourcePages[0]}" data-title="${esc(p.title)} · Q${q.number}">查看完整版题目</button><button class="text-button" data-doc="${p.markScheme}" data-title="${esc(p.title)} · 官方评分标准">完整评分标准</button>${q.marks?`<span class="total-marks">Total <strong>${q.marks}</strong> marks</span>`:''}</div><section class="past-solution" id="solution-${q.id}" ${opened.has(q.id)?'':'hidden'}><h3>${official?'官方答案与评分标准':'中文分步解答'}</h3>${scopeSummary(q)}<p class="question-coverage"><b>考查范围：</b>${q.stage} · ${chapters[q.stage].filter(c=>linkedChapters(q).includes(c.id)).map(c=>`第${c.id}章 ${esc(c.zh)}`).join('、')}<br><b>主要考点：</b>${q.topics.map(esc).join('、')}</p><p class="past-source">来源：${esc(p.title)} · WMA1${q.stage.slice(1)}/01 · Question ${q.number}。题面及原图保持原样。</p>${official?officialMarkScheme(q,p):solutionSections(q)}<p class="past-source">${esc(q.verification)}${official?'':'。如需核对官方得分点，请打开本卷评分标准。'}</p></section>${examNotes(q)}${guest?'<section class="guest-save-note"><p class="note-status"><a href="account.html">登录后可保存收藏、已做记录和个人备注</a></p></section>':notePlaceholder(q.id)}</article>`;}
 function render(){
@@ -298,6 +298,23 @@ async function init(){try{
    if(location.href){const url=new URL(location.href);url.searchParams.set('stage',stage);url.searchParams.delete('q');url.searchParams.delete('chapters');history.replaceState(null,'',url);}
   }catch(error){if(request===stageChange){e.target.value=stage;alert(error.message);}}
  });$('#past-shuffle').addEventListener('click',()=>{order=new Map(shuffle(data.questions.map(q=>q.id)).map((id,i)=>[id,i]));page=1;render();$('#past-results').scrollIntoView({block:'start',behavior:'smooth'});});for(const [id,set] of [['past-month',v=>month=v]])$('#'+id).addEventListener('change',e=>{set(e.target.value);page=1;options();render();});$('#past-search').addEventListener('input',e=>{query=e.target.value;page=1;options();render();});$('#past-reset').addEventListener('click',reset);$('#past-cross-chapter').addEventListener('change',e=>{allowCrossChapter=e.target.checked;page=1;options();render();});for(const id of ['past-all-mode','past-targeted-practice','past-p3-cross-chapter'])$('#'+id).addEventListener('change',e=>{if(!e.target.checked)return;allowCrossChapter=id==='past-p3-cross-chapter';showAllScopes=id==='past-all-mode';page=1;options();render();});
+ // Extra-paper answers are linked images, without the PDF renderer's fallback.
+ document.addEventListener('error',event=>{
+   const image=event.target;
+   if(!image?.matches?.('.past-solution .official-scheme-images a.past-image-link > img'))return;
+   const link=image.parentElement;
+   const retry=document.createElement('button');
+   retry.type='button';
+   retry.className='text-button';
+   retry.textContent=image.alt+'加载失败，点击重试';
+   retry.onclick=()=>{
+     const url=new URL(link.href);
+     url.searchParams.set('retry',String(Date.now()));
+     image.src=url.href;
+     retry.replaceWith(link);
+   };
+   link.replaceWith(retry);
+ },true);
  document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.answer){const id=b.dataset.answer;opened.has(id)?opened.delete(id):opened.add(id);const panel=$('#solution-'+id);panel.hidden=!opened.has(id);b.setAttribute('aria-expanded',String(opened.has(id)));b.textContent=opened.has(id)?'收起答案':'查看官方答案';math(panel);mountPdfCrops(panel);if(opened.has(id))account.activity('solution','past',id).catch(()=>{});}for(const [field,key] of [['save','saved'],['done','done']])if(b.dataset[field]){if(recordBusy)return;recordBusy=true;try{const id=b.dataset[field];
  const q=data.questions.find(row=>row.id===id);
  if(q&&linkedRow(q)){

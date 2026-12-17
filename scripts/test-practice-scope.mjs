@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {practiceKey} from '../dist/practice-links.js';
 import {shuffle,chapterMatches,filterQuestions} from '../dist/core.js';
 import {applyClassification,linkedChapters} from '../dist/classification.js';
 import {archivePapers,inYearRange,validateArchive} from '../dist/paper-archive.js';
@@ -25,9 +26,23 @@ let errors=[];
 const fakeAccount={enabled:true,user:{nickname:'test'},ready:Promise.resolve(),getState:()=>({saved:[],done:[]}),addEventListener(){},activity:async()=>{}};
 class ContinuousPdfViewerStub{constructor(){this.current=1;}open(){}go(){}setZoom(){}resize(){}destroyDocument(){}}
 const filtersStorage=new Map();
-const context={cropMarkup,createCropLoader:()=>({disconnect(){},observe(){}}),console:{error:e=>errors.push(e)},account:fakeAccount,mountAccountLink:async()=>{},archivePapers,inYearRange,validateArchive,shuffle,chapterMatches,Stopwatch,ContinuousPdfViewer:ContinuousPdfViewerStub,applyClassification,linkedChapters,applyPastScope,improveMath:x=>x,renderMath(){},notePlaceholder:()=>'',warmPdfControls(){},mountNotes(){},localStorage:{getItem:()=>null},sessionStorage:{getItem:key=>filtersStorage.get(key),setItem:(key,value)=>filtersStorage.set(key,value)},innerWidth:1000,URLSearchParams,location:{search:''},document:{body:{classList:{toggle(){}}},querySelector:s=>s.startsWith('#')?nodes.get(s.slice(1))||null:null,addEventListener(){}},window:{addEventListener(){}},setInterval,clearInterval,setTimeout,clearTimeout,fetch:async url=>({ok:true,json:async()=>JSON.parse(read(url.split('?')[0]))})};
+const context={practiceKey,cropMarkup,createCropLoader:()=>({disconnect(){},observe(){}}),console:{error:e=>errors.push(e)},account:fakeAccount,mountAccountLink:async()=>{},archivePapers,inYearRange,validateArchive,shuffle,chapterMatches,Stopwatch,ContinuousPdfViewer:ContinuousPdfViewerStub,applyClassification,linkedChapters,applyPastScope,improveMath:x=>x,renderMath(){},notePlaceholder:()=>'',warmPdfControls(){},mountNotes(){},localStorage:{getItem:()=>null},sessionStorage:{getItem:key=>filtersStorage.get(key),setItem:(key,value)=>filtersStorage.set(key,value)},innerWidth:1000,URLSearchParams,location:{search:''},document:{body:{classList:{toggle(){}}},querySelector:s=>s.startsWith('#')?nodes.get(s.slice(1))||null:null,addEventListener(){}},window:{addEventListener(){}},setInterval,clearInterval,setTimeout,clearTimeout,fetch:async url=>({ok:true,json:async()=>JSON.parse(read(url.split('?')[0]))})};
 vm.createContext(context);let src=read('past.js').replace(/^import .*;\n/gm,'').replaceAll('import.meta.url',JSON.stringify(new URL('../dist/past.js',import.meta.url).href));src=src.replace(/init\(\);\s*$/,'globalThis.initialized=init();');vm.runInContext(src,context);await context.initialized;
-assert.deepEqual(errors,[]);assert.equal(typeof nodes.get('reader-close').listeners.click,'function');assert.equal(typeof nodes.get('reader-full').listeners.click,'function');assert.equal(typeof nodes.get('timer-start').listeners.click,'function');assert(nodes.get('past-results').innerHTML.includes('question-card'));
+assert.deepEqual(errors,[]);
+const examTypes=JSON.parse(read('data/exam-types.json'));
+const examRows=JSON.parse(read('data/exam-analysis.json'));
+for(const [paper,rows] of Object.entries(examRows)){
+ if(!/^P[123]-/.test(paper))continue;
+ assert.equal(examTypes[paper]?.length,rows.length,paper);
+ for(const tags of examTypes[paper]){
+  assert(tags.length && new Set(tags).size===tags.length);
+  assert(!tags.includes('其他')||tags.length===1);
+ }
+}
+assert(examTypes['P3-2025-6-base'][9].includes('绝对值函数交点问题'));
+assert(examTypes['P2-2026-1-base'][6].includes('指数与对数转换'));
+assert(examTypes['P1-2026-1-base'][2].includes('区间的范围'));
+assert.equal(typeof nodes.get('reader-close').listeners.click,'function');assert.equal(typeof nodes.get('reader-full').listeners.click,'function');assert.equal(typeof nodes.get('timer-start').listeners.click,'function');assert(nodes.get('past-results').innerHTML.includes('question-card'));
 assert(nodes.get('paper-directory').innerHTML.includes('2019'));assert(nodes.get('paper-directory').innerHTML.includes('2025'));assert(!nodes.get('paper-directory').innerHTML.includes('2026'));assert(!html.includes('reserve-directory'));
 const from=nodes.get('past-year-from'),to=nodes.get('past-year-to');
 from.value='2024';from.listeners.change();

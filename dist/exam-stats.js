@@ -24,8 +24,11 @@ export function reviewTags(q, defaults) {
 
 // Only normalize display groups. Personal tags and backups keep the original spelling.
 const aliases = new Map([
+  ['区间的范围','区间R的范围'],['指数与对数应用题','指数与对数模型'],
+  ['绝对值方程','绝对值方程与不等式'],['绝对值不等式','绝对值方程与不等式'],
+  ['三角函数的性质','三角函数的性质或图像'],['绝对值函数交点个数','绝对值函数交点问题'],
   ['求导','导数'],['微分','导数'],['函数图像','函数的图像'],['函数值域','函数的范围'],
-  ['指对数应用题','指数与对数应用题'],['三角恒等式证明','三角函数的证明']
+  ['指对数应用题','指数与对数模型'],['三角恒等式证明','三角函数的证明']
 ]);
 export function topicName(tag) {
   return aliases.get(tag) || tag;

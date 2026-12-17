@@ -41,7 +41,12 @@ for(const [paper,rows] of Object.entries(examRows)){
 }
 assert(examTypes['P3-2025-6-base'][9].includes('绝对值函数交点问题'));
 assert(examTypes['P2-2026-1-base'][6].includes('指数与对数转换'));
-assert(examTypes['P1-2026-1-base'][2].includes('区间的范围'));
+assert.deepEqual(examTypes['P1-2026-1-base'][7],['P1导数','通过导函数求原函数']);
+assert(examTypes['P1-2026-1-base'][0].includes('P1不定积分'));
+assert(examTypes['P1-2021-1-base'][8].includes('通过导函数求原函数'));
+assert(examTypes['P1-2021-1-base'][8].includes('P1不定积分'));
+assert(examTypes['P3-2025-6-base'][9].includes('绝对值方程与不等式'));
+assert(examTypes['P1-2026-1-base'][2].includes('区间R的范围'));
 assert.equal(typeof nodes.get('reader-close').listeners.click,'function');assert.equal(typeof nodes.get('reader-full').listeners.click,'function');assert.equal(typeof nodes.get('timer-start').listeners.click,'function');assert(nodes.get('past-results').innerHTML.includes('question-card'));
 assert(nodes.get('paper-directory').innerHTML.includes('2019'));assert(nodes.get('paper-directory').innerHTML.includes('2025'));assert(!nodes.get('paper-directory').innerHTML.includes('2026'));assert(!html.includes('reserve-directory'));
 const from=nodes.get('past-year-from'),to=nodes.get('past-year-to');

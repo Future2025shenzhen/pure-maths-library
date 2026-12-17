@@ -110,7 +110,7 @@ function typeSummary(q){
 }
 async function showTypes(nodes){
  try{
-  typeRequest??=fetch('data/exam-types.json?v=3').then(r=>{
+  typeRequest??=fetch('data/exam-types.json?v=4').then(r=>{
    if(!r.ok)throw new Error('HTTP '+r.status);
    return r.json();
   });

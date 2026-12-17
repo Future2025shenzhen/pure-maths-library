@@ -1,7 +1,8 @@
+import {previousTypes} from './previous-types.js?v=1';
 import {startSync, retention, recoverChecks} from './exam-sync.js?v=5';
 import {mountPreviews,clearPreviews} from './exam-preview.js?v=1';
 import {account, mountAccountLink} from './account-client.js';
-import {total, selectAttempts, losses, causes, reviewTags, topicName, sortHistory} from './exam-stats.js?v=4';
+import {total, selectAttempts, losses, causes, reviewTags, topicName, sortHistory} from './exam-stats.js?v=5';
 
 const $ = id => document.getElementById(id);
 const units = ['P1','P2','P3','P4','S1','M1'];
@@ -221,6 +222,36 @@ function historyRows() {
   }).join('') || '<p class="no-history">暂无符合条件的作答记录</p>';
   syncExpand();
 }
+// Project old labels for display only. The stored record remains the source for edits and backups.
+function displayAttempt(a) {
+  if(!a || !previousTypes[a.paper] || !types[a.paper])return a;
+  const questions=a.questions.map((q,i)=>{
+    const current=defaultTypes(a.paper,i), original=catalog[a.paper][i].slice(1);
+    const tags=q.tags||original;
+    const same=xs=>xs.length===tags.length && xs.every((x,j)=>x===tags[j]);
+    const splitIntegral=current.includes('通过导函数求原函数') && current.includes('P1不定积分')
+      && same(current.filter(t=>t!=='通过导函数求原函数'));
+    const system=!same(current) && (splitIntegral || same(previousTypes[a.paper][i]) || same(original));
+    const unique=xs=>[...new Set(xs)];
+    const convert=t=>{
+      if(t==='P1不定积分' && current.includes('通过导函数求原函数') && !current.includes(t))return '通过导函数求原函数';
+      if(current.includes(topicName(t)) || ['区间的范围','指数与对数应用题','绝对值方程','绝对值不等式','三角函数的性质'].includes(t))return topicName(t);
+      if(system){
+        const choices=({'积分':['P1不定积分','通过导函数求原函数','三角函数积分','定积分求面积'],
+          '导数':['P1导数','P2导数','P3导数','求导化为指定形式'],'切线与法线':['P1导数'],
+          '函数':['P3函数'],'函数的范围':['P3函数'],'迭代公式':['迭代法求根'],
+          '不等式':['区间R的范围'],'三角函数图像':['三角函数的图像']})[t];
+        return choices?.find(x=>current.includes(x))||t;
+      }
+      return t;
+    };
+    const all=q.weak?.length && tags.every(t=>q.weak.includes(t));
+    const weak=all && system ? current : q.weak?.map(convert);
+    const labels=system ? unique([...current,...(weak||[])]) : unique(tags.map(convert));
+    return {...q,tags:labels,...(weak?{weak:unique(weak)}:{})};
+  });
+  return {...a,questions};
+}
 function render() {
   nav();
   const {from,to}=limits(), unit=$('unit').value;
@@ -228,9 +259,9 @@ function render() {
     $('dashboard').innerHTML='<p role="alert">开始日期应早于或等于结束日期。</p>';
     visible=[];
   } else {
-    const list=selectAttempts(attempts,{unit,from,to,scope:$('scope').value});
+    const list=selectAttempts(attempts,{unit,from,to,scope:$('scope').value}).map(displayAttempt);
     const drafts=attempts.filter(a=>a.draft && (!unit||a.paper.startsWith(unit+'-')) && (!from||a.date>=from) && (!to||a.date<=to));
-    visible=[...drafts,...list].sort(compare).reverse();
+    visible=[...drafts.map(displayAttempt),...list].sort(compare).reverse();
     $('dashboard').innerHTML=dashboard(list);
   }
   historyRows();
@@ -272,7 +303,7 @@ const unitGroups={
    [
     "基础代数",
     "坐标几何",
-    "区间的范围",
+    "区间R的范围",
     "数形结合",
     "三角基本运算与定理",
     "三角函数的图像",
@@ -280,6 +311,7 @@ const unitGroups={
     "弧度制",
     "P1导数",
     "P1不定积分",
+    "通过导函数求原函数",
     "其他"
    ]
   ]
@@ -300,7 +332,7 @@ const unitGroups={
     "级数",
     "解三角方程",
     "三角函数的证明",
-    "三角函数的性质",
+    "三角函数的性质或图像",
     "微分应用题",
     "P2导数",
     "梯形法则",
@@ -323,7 +355,7 @@ const unitGroups={
    "绝对值",
    [
     "绝对值函数",
-    "绝对值方程",
+    "绝对值方程与不等式",
     "绝对值函数交点问题"
    ]
   ],
@@ -356,7 +388,7 @@ const unitGroups={
    "代数与应用",
    [
     "P3长除法",
-    "指数与对数应用题",
+    "指数与对数模型",
     "其他"
    ]
   ]
@@ -370,7 +402,7 @@ function showOptions(row){
   const collect=t=>{if(!known.has(t)&&(!known.has(topicName(t))||selected.includes(t)))custom.add(t);};
   const unit=$('module').value;
   for(const r of attempts){
-    if(r.paper.startsWith(unit+'-'))for(const q of r.questions)q.tags?.forEach(collect);
+    if(r.paper.startsWith(unit+'-'))for(const q of displayAttempt(r).questions)q.tags?.forEach(collect);
   }
   $('questions').querySelectorAll('.custom-tags').forEach(input=>parseTypes(input).forEach(collect));
   row.querySelector('.type-groups').innerHTML=[...groups,['我的标签',[...custom]]].filter(([,tags])=>tags.length)
@@ -491,7 +523,7 @@ function openEditor(key, attempt) {
   $('editor-title').textContent=attempt?(attempt.draft?'继续录入':'作答详情'):'录入成绩';
   $('draft').hidden=Boolean(attempt&&!attempt.draft);
   $('error').hidden=true;
-  buildRows(attempt);
+  buildRows(displayAttempt(attempt));
   $('editor').showModal();
   $('editor').scrollTop=0;
 }
@@ -524,7 +556,7 @@ function save(draft) {
         continue;
       }
       const q={score,reason:selected[0]||'',reasons:selected,note:row.querySelector('.note').value};
-      if(!prior || row.dataset.typesChanged)q.tags=tags;
+      if(!prior || row.dataset.typesChanged || previousTypes[editing?.paper])q.tags=tags;
       else if(prior.tags)q.tags=prior.tags;
       if(!prior || prior.weak!==undefined || row.dataset.changed || prior.score!==score)
         q.weak=lost?checked(row,'weak-type'):[];
@@ -799,7 +831,7 @@ function showAccountNotice(){
 }
 async function init(){
   const load=async file=>{
-    const response=await fetch('data/'+file+'.json'+(file==='exam-analysis'?'?v=3':file==='exam-types'?'?v=3':''));
+    const response=await fetch('data/'+file+'.json'+(file==='exam-analysis'?'?v=3':file==='exam-types'?'?v=4':''));
     if(!response.ok)throw Error('暂时无法读取试卷，请刷新页面。');
     return response.json();
   };

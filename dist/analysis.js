@@ -258,7 +258,9 @@ function syncTypes(row) {
   const previous=[...row.querySelectorAll('.weak-type')].map(box=>box.value);
   const removed=previous.filter(t=>!labels.includes(t));
   const added=labels.filter(t=>!previous.includes(t));
-  if(removed.length===1 && added.length===1 && weak.includes(removed[0]))weak.push(added[0]);
+  if(removed.length===1 && added.length===1){
+    if(weak.includes(removed[0]))weak.push(added[0]);
+  }else weak.push(...added);
   row.querySelector('.types').textContent=labels.join(' · ');
   row.querySelector('.weak-types').innerHTML=checkboxes(labels,weak,'weak-type');
   for(const option of row.querySelectorAll('.preset'))option.checked=labels.includes(option.value);
@@ -297,7 +299,8 @@ function buildRows(a) {
     const q=a?.questions[i], label='第 '+(i+1)+' 题';
     const prior=previous.find(r=>r.questions[i].tags)?.questions[i];
     const skills=q ? q.tags||original : prior?.tags||defaultTypes(key,i);
-    const weak=q?.weak||[];
+    // Unscored drafts and full marks have no previous mistake selections.
+    const weak=(!q || q.score===null || q.score===max) ? skills : (q.weak ?? []);
     return `<div class="question" data-paper-key="${key}" role="group" aria-label="${label}">
       <div class="question-label"><strong>Q${i+1}</strong><button class="preview-toggle" type="button" aria-expanded="false" data-preview="${i+1}">原题</button> <span class="types">${skills.map(esc).join(' · ')}</span></div>
       <label class="mark"><input aria-label="${label}得分" class="score" type="number" inputmode="numeric" min="0" max="${max}" required value="${q?.score??''}"> / ${max}</label>

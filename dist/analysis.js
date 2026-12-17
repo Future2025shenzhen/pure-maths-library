@@ -679,6 +679,30 @@ ${row.date} · ${row.draft?'草稿':total(row)+' / 75'}
   window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=true;}});
   window.addEventListener('storage',e=>{if(e.key===storageKey){attempts=read();render();}});
 }
+const loginURL='account.html?next='+encodeURIComponent('analysis.html'+location.search);
+const hadSession=!!account.readSession()?.user_id;
+function showAccountNotice(){
+  if(account.user)return;
+  const waiting=!!account.readSession()?.user_id;
+  const expired=hadSession&&!waiting;
+  $('guest-info').hidden=false;
+  $('guest-login').href=$('sign-in').href=$('cloud-account-link').href=loginURL;
+  $('account-retry').onclick=()=>location.reload();
+  $('account-retry').hidden=!waiting&&!account.error;
+  if(waiting){
+    notify('');
+    $('guest-text').textContent=account.error?.network?'暂时连不上账户服务，记录仍保留。请联网后重新连接。':'暂时无法确认账号，请登录后重试。已有记录仍保留。';
+    return;
+  }
+  $('guest-text').textContent=account.error?'账户服务暂时不可用，访客记录仅保存在本机。':'访客模式 · 成绩仅保存在此浏览器。登录后可查看云端记录。';
+  if(account.error)return;
+  const tip=$('login-tip');
+  if(expired)$('login-title').textContent='登录已过期，请登录后重试';
+  try{if(!expired&&sessionStorage.getItem('analysis-guest-notice'))return;}catch{}
+  $('guest-continue').onclick=()=>tip.close();
+  tip.onclose=()=>{try{sessionStorage.setItem('analysis-guest-notice','1');}catch{}};
+  tip.showModal();
+}
 async function init(){
   const load=async file=>{
     const response=await fetch('data/'+file+'.json'+(file==='exam-analysis'?'?v=3':file==='exam-types'?'?v=2':''));
@@ -708,7 +732,7 @@ async function init(){
   if(units.includes(unit))$('unit').value=unit;
   storageKey='pure-exams-v1:'+(account.user?.id||'guest');
   $('storage-note').textContent=account.user?'同步状态见页首。可随时导出或粘贴备份。':'访客记录仅保存在此浏览器。';
-  if(!account.user && account.readSession()?.user_id)throw Error('暂时无法确认登录账号，请联网后刷新。');
+  if(!account.user && account.readSession()?.user_id)return showAccountNotice();
   attempts=read();
   let recoveryNote='';
   try{
@@ -741,6 +765,6 @@ async function init(){
     openEditor(key);
     history.replaceState(null,'','analysis.html?unit='+unit);
   }
+  showAccountNotice();
 }
-init().catch(e=>notify('载入失败。'+e.message));
-
+init().catch(e=>notify('试卷资料暂时无法读取，请检查网络后刷新。'+e.message));

@@ -79,3 +79,61 @@ class IalGrade extends HTMLElement {
   }
 }
 customElements.define('ial-grade',IalGrade);
+
+// A worked example uses the same verified row and conversion as the calculator.
+class IalGuide extends HTMLElement {
+  async connectedCallback(){
+    const params=new URLSearchParams(location.search);
+    const unit=params.get('unit')?.toUpperCase();
+    if(params.get('view')!=='archive'||!['P1','P2','P3','P4','M1','S1'].includes(unit))return;
+    const data=await source;
+    const row=data?.papers[unit+'-2025-6-base'];
+    if(!row||row.length<2)return;
+    const star=row[0].length===6;
+    const labels=star?['A*参考','A','B','C','D','E']:['A','B','C','D','E'];
+    const raw=row[0][star?1:0]+2;
+    const {grade,ums}=result(row,raw);
+    const step=260/labels.length;
+    const title=unit+' · 2025 年 6 月 · '+data.codes[unit]+'/01';
+    const root=this.shadowRoot||this.attachShadow({mode:'open'});
+    root.innerHTML=`<style>
+    :host{display:block;margin:14px 0 20px;color:#193c3a;font:14px/1.6 system-ui,sans-serif}
+    details{background:#f0f7f5;border:1px solid #cfe2dc;border-radius:14px}
+    summary{cursor:pointer;font-size:16px;font-weight:700;padding:13px 16px}
+    summary::marker{color:#187064}
+    figure{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:center;gap:18px;margin:0;padding:0 16px 14px}
+    svg{display:block;width:100%;max-width:430px;margin:auto}
+    figcaption{display:grid;gap:9px}
+    p{display:flex;align-items:baseline;gap:8px;margin:0}
+    b{flex:none;background:#146459;color:white;border-radius:50%;font-size:12px;text-align:center;width:21px;line-height:21px}
+    footer{border-top:1px solid #d0e2dd;padding:10px 16px;font-size:13px;color:#405e59}
+    a{color:#146459;white-space:nowrap}
+    @media(max-width:850px){figure{grid-template-columns:1fr;gap:12px;padding:0 10px 12px}summary{padding:12px;font-size:15px}}
+    </style>
+    <details open><summary>怎么看等级线和 UMS？</summary>
+    <figure>
+    <svg viewBox="0 0 336 184" role="img" aria-label="${title} 示例，原始分 ${raw} 分，对应 ${grade} 等级，${ums} UMS">
+      <rect x="1" y="1" width="334" height="182" rx="12" fill="white" stroke="#cfe2dc"/>
+      <g fill="#213e3c" font-size="13">
+        <text x="15" y="23" font-weight="600">${title}</text>
+        <text x="15" y="50" fill="#146459" font-weight="700">▼ 官方等级线</text>
+        <rect x="135" y="31" width="135" height="27" rx="6" fill="#ffedbd"/>
+        <text x="202" y="49" text-anchor="middle" font-weight="700">${grade} · ${ums} UMS</text>
+        <path d="M15 69 H320 M15 122 H320" stroke="#d4e6e1"/>
+        <text x="15" y="88">等级</text><text x="15" y="111">原始分</text>
+        ${labels.map((l,i)=>`<g transform="translate(${66+step*(i+.5)} 0)" text-anchor="middle">${l==='A'?'<rect x="-19" y="72" width="38" height="47" rx="5" fill="#146459"/>':''}<g fill="${l==='A'?'white':'#213e3c'}"><text y="88" font-size="12">${l}</text><text y="111" font-weight="600">${row[0][i]}</text></g></g>`).join('')}
+        <text x="15" y="157">原始分</text><rect x="65" y="136" width="62" height="31" rx="6" fill="#fff" stroke="#146459"/>
+        <text x="96" y="157" text-anchor="middle" font-size="16" font-weight="700">${raw}</text><text x="137" y="157">/ 75</text>
+      </g>
+      ${[[119,45],[187,152],[291,45]].map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="10" fill="#146459"/><text x="${x}" y="${y+4}" fill="white" font-size="12" text-anchor="middle">${i+1}</text>`).join('')}
+    </svg>
+    <figcaption>
+      <p><b>1</b><span>选好年份和卷别，点试卷下方的「官方等级线」。表中数字是达到各等级的最低原始分。</span></p>
+      <p><b>2</b><span>在「原始分」输入卷面总分，例如 ${raw} 分。这里只试算，不保存成绩。</span></p>
+      <p><b>3</b><span>看「官方等级线」右侧的结果。这张卷的 ${raw} 分对应 <strong>${grade} · ${ums} UMS</strong>。UMS 满分为 100。</span></p>
+    </figcaption></figure>
+    <footer>${star?'P3、P4 的 A* 是理论参考线，单元最高等级仍为 A。':'P1、P2、M1、S1 单元最高等级为 A，没有单独的 A* 等级线。'} 不同考季和卷别的换算可能不同。未核实官方换算表时不显示 UMS。 <a href="${data.urls['2025-6']}" target="_blank" rel="noopener">示例来源 ↗</a></footer>
+    </details>`;
+  }
+}
+customElements.define('ial-guide',IalGuide);

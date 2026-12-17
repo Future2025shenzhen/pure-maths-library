@@ -156,3 +156,26 @@ await nodes.get('past-stage').listeners.change({target:{value:'P3'}});
 assert(vm.runInContext("stage==='P3'&&pool().length>2",restored));
 assert.deepEqual(errors,[]);
 console.log('PASS additional maths units use the original sidebar and question list');
+
+
+// A topic selection is a union, independent of both chapter scope switches.
+const checkPractice=expr=>vm.runInContext(expr,restored);
+checkPractice("reset();chapter=[];options();render()");
+assert.equal(checkPractice("pool().length"),0);
+nodes.get('by-type').listeners.click();
+assert.equal(nodes.get('past-p3-scope').hidden,true);
+const choose=value=>nodes.get('type-list').listeners.change({target:{value,checked:true}});
+choose('反函数');
+choose('复合函数');
+assert(checkPractice("pool().length>0 && pool().every(q=>tagsFor(q).some(t=>chosenTypes.includes(t)))"));
+assert(checkPractice("new Set(pool().map(q=>q.id)).size===pool().length"));
+assert(checkPractice("pool().length===questionContext().filter(q=>tagsFor(q).some(t=>chosenTypes.includes(t))).length"));
+assert(checkPractice('drawQuestions(2) && drawQuestions(1) && new Set(picked).size===3'));
+assert(checkPractice('!drawQuestions(9999) && picked.length===3'));
+nodes.get('by-chapter').listeners.click();
+assert.equal(checkPractice('pool().length'),0);
+assert.equal(nodes.get('past-p3-scope').hidden,false);
+nodes.get('past-reset').listeners.click();
+assert(checkPractice('!typeMode && !chosenTypes.length && picked.length===3'));
+assert(checkPractice("query='绝对值函数交点问题';questionContext().some(q=>tagsFor(q).includes(query))"));
+console.log('PASS separate chapter/type selections, type search and distinct paper draws');

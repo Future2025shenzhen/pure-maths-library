@@ -158,7 +158,7 @@ assert.deepEqual(errors,[]);
 console.log('PASS additional maths units use the original sidebar and question list');
 
 
-// A topic selection is a union, independent of both chapter scope switches.
+// A topic selection is an intersection, independent of both chapter scope switches.
 const checkPractice=expr=>vm.runInContext(expr,restored);
 checkPractice("reset();chapter=[];options();render()");
 assert.equal(checkPractice("pool().length"),0);
@@ -167,11 +167,18 @@ assert.equal(nodes.get('past-p3-scope').hidden,true);
 const choose=value=>nodes.get('type-list').listeners.change({target:{value,checked:true}});
 choose('反函数');
 choose('复合函数');
-assert(checkPractice("pool().length>0 && pool().every(q=>tagsFor(q).some(t=>chosenTypes.includes(t)))"));
+assert(checkPractice("pool().length>0 && pool().every(q=>tagsFor(q).includes('反函数')&&tagsFor(q).includes('复合函数'))"));
 assert(checkPractice("new Set(pool().map(q=>q.id)).size===pool().length"));
-assert(checkPractice("pool().length===questionContext().filter(q=>tagsFor(q).some(t=>chosenTypes.includes(t))).length"));
+assert(checkPractice("pool().length===questionContext().filter(q=>tagsFor(q).includes('反函数')&&tagsFor(q).includes('复合函数')).length"));
 assert(checkPractice('drawQuestions(2) && drawQuestions(1) && new Set(picked).size===3'));
 assert(checkPractice('!drawQuestions(9999) && picked.length===3'));
+assert(checkPractice('selectedQuestions().every(q=>chosenTypes.every(t=>tagsFor(q).includes(t)))'));
+choose('迭代法求根');
+assert.equal(checkPractice('pool().length'),0);
+assert(checkPractice('!drawQuestions(1) && picked.length===3'));
+assert.match(nodes.get('past-results').innerHTML,/没有同时包含/);
+nodes.get('past-clear').listeners.click();
+assert.equal(checkPractice('chosenTypes.length'),0);
 nodes.get('by-chapter').listeners.click();
 assert.equal(checkPractice('pool().length'),0);
 assert.equal(nodes.get('past-p3-scope').hidden,false);

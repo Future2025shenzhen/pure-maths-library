@@ -80,7 +80,7 @@ function chapterCounts(questions){
  return new Map(chapters[stage].map(c=>[c.id,questions.filter(q=>chapterMatches(q,[c.id],true)).length]));
 }
 function pool(questions=questionContext()){
- return questions.filter(q=>matchesRecord(q)&&(typeMode?tagsFor(q).some(t=>chosenTypes.includes(t)):((q.extra&&showAllScopes)||((!q.extra||allowCrossChapter||q.scopeComplete)&&chapterMatches(q,chapter,allowCrossChapter))))).sort((a,b)=>order.get(a.id)-order.get(b.id));
+ return questions.filter(q=>matchesRecord(q)&&(typeMode?chosenTypes.length>0&&matchesTypes(q):((q.extra&&showAllScopes)||((!q.extra||allowCrossChapter||q.scopeComplete)&&chapterMatches(q,chapter,allowCrossChapter))))).sort((a,b)=>order.get(a.id)-order.get(b.id));
 }
 function solutionSections(q){if(!q.solutionSections?.length)return `<p>${esc(improveMath(q.solutionZh)).replace(/\n/g,'</p><p>')}</p>`;return q.solutionSections.map(s=>`<section class="past-answer-section"><h4>${esc(s.label)}</h4>${s.approach?`<p class="answer-approach"><b>思路：</b>${esc(improveMath(s.approach))}</p>`:''}<ol class="solution-steps">${s.steps.map(t=>`<li>${esc(improveMath(t))}</li>`).join('')}</ol></section>`).join('');}
 // Render the question crop from the original PDF and keep older images as a fallback.
@@ -109,6 +109,10 @@ function byQuestion(table,q){
  return table[paper]?.[Number(n)-1];
 }
 const tagsFor=q=>byQuestion(examTypes,q)||[];
+function matchesTypes(q){
+ const tags=tagsFor(q);
+ return chosenTypes.every(t=>tags.includes(t));
+}
 function typeNames(){
  return [...new Set(Object.keys(examTypes).filter(key=>key.startsWith(stage+'-')).flatMap(key=>examTypes[key].flat()))];
 }
@@ -118,6 +122,7 @@ function updateModes(){
  $('#by-chapter').setAttribute('aria-pressed',String(!typeMode));
  $('#by-type').setAttribute('aria-pressed',String(typeMode));
  $('#type-panel').hidden=!typeMode;
+ $('#past-all').hidden=typeMode;
  $('#past-chapter').hidden=typeMode;
  $('#past-p3-scope').hidden=typeMode;
  $('#pick-title').textContent=typeMode?'题型':'章节';
@@ -147,7 +152,7 @@ function bindTypes(){
   refresh();
  });
  for(const id of ['past-all','past-clear'])$('#'+id).addEventListener('click',()=>{
-  if(typeMode)chosenTypes=id==='past-all'?typeNames():[];
+  if(typeMode)chosenTypes=[];
   else{chapter=id==='past-all'?chapters[stage].map(c=>c.id):[];showAllScopes=false;}
   refresh();
  });
@@ -316,6 +321,7 @@ function render(){
  if(typeMode){
   const totals=new Map();
   for(const q of context.filter(matchesRecord)){
+   if(!matchesTypes(q))continue;
    for(const t of tagsFor(q))totals.set(t,(totals.get(t)||0)+1);
   }
   for(const label of $('#type-list').querySelectorAll?.('label')||[]){
@@ -326,8 +332,8 @@ function render(){
   node.textContent=counts.get(Number(node.dataset.chapterCount));
  }
  const pages=Math.max(1,Math.ceil(list.length/SIZE));if(!inPaper)page=Math.min(page,pages);
- const hint=typeMode&&!chosenTypes.length?'请在「按题型」中勾选一个或多个题型。':'请调整年份、筛选范围或关键词。';
- const typeLabel=!chosenTypes.length?'未选择题型':chosenTypes.length===typeNames().length?'全部题型':chosenTypes.length>3?'已选 '+chosenTypes.length+' 个题型':esc(chosenTypes.join('、'));
+ const hint=typeMode&&!chosenTypes.length?'请在「按题型」中勾选一个或多个题型。':typeMode?'当前筛选下没有同时包含全部所选题型的真题。可取消部分勾选或调整其他筛选条件。':'请调整年份、筛选范围或关键词。';
+ const typeLabel=!chosenTypes.length?'未选择题型':chosenTypes.length>3?'同时包含 '+chosenTypes.length+' 个题型':esc(chosenTypes.join(' ＋ '));
  $('#past-results').innerHTML=inPaper?list.map(card).join(''):`<div class="result-row"><span>${stage} · ${typeMode?typeLabel:chapter.length===chapters[stage].length?'全部章节':chapter.length?chapter.map(c=>'第'+c+'章').join('、'):'未选择章节'} · 当前筛选 <strong>${list.length}</strong> 道题</span><span class="past-stats">当前筛选已做 ${list.filter(isDone).length} / ${list.length}</span></div>${list.length?list.slice((page-1)*SIZE,page*SIZE).map(card).join(''):`<div class="empty"><h2>${typeMode&&!chosenTypes.length?'选择练习题型':'没有符合条件的真题'}</h2><p>${hint}</p></div>`}<div class="pagination"><button class="secondary" data-turn="-1" ${page<=1?'disabled':''}>← 上一页</button><span>第 ${page} / ${pages} 页</span><button class="secondary" data-turn="1" ${page>=pages?'disabled':''}>下一页 →</button></div>`;
  const first=document.querySelector('.past-images img');if(first){first.fetchPriority='high';first.loading='eager';}
  for(const panel of $('#past-results').querySelectorAll?.('.past-solution:not([hidden])')||[])math(panel);mountPdfCrops($('#past-results'));Promise.resolve(mountNotes($('#past-results'))).catch(error=>console.error(error));}

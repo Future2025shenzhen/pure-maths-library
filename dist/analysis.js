@@ -1,7 +1,7 @@
 import {startSync, retention, recoverChecks} from './exam-sync.js?v=5';
 import {mountPreviews,clearPreviews} from './exam-preview.js?v=1';
 import {account, mountAccountLink} from './account-client.js';
-import {total, selectAttempts, losses, causes, reviewTags, topicName, sortHistory} from './exam-stats.js?v=3';
+import {total, selectAttempts, losses, causes, reviewTags, topicName, sortHistory} from './exam-stats.js?v=4';
 
 const $ = id => document.getElementById(id);
 const units = ['P1','P2','P3','P4','S1','M1'];
@@ -265,14 +265,103 @@ function syncTypes(row) {
   row.querySelector('.weak-types').innerHTML=checkboxes(labels,weak,'weak-type');
   for(const option of row.querySelectorAll('.preset'))option.checked=labels.includes(option.value);
 }
-const p3Groups=[
-  ['三角函数',['三角恒等式证明','辅助角公式','解三角方程','三角函数积分']],
-  ['微积分',['导数','求导化为指定形式','积分']],
-  ['数值解',['迭代公式','根的区间']],
-  ['函数与图像',['复合函数','反函数','函数','函数的范围','函数上点坐标的变化','函数的图像']],
-  ['绝对值',['绝对值函数','绝对值方程','绝对值函数交点个数','绝对值不等式']],
-  ['代数与应用',['指对数应用题','P3长除法']]
-];
+const unitGroups={
+ "P1": [
+  [
+   "常用题型",
+   [
+    "基础代数",
+    "坐标几何",
+    "区间的范围",
+    "数形结合",
+    "三角基本运算与定理",
+    "三角函数的图像",
+    "三角函数交点个数",
+    "弧度制",
+    "P1导数",
+    "P1不定积分",
+    "其他"
+   ]
+  ]
+ ],
+ "P2": [
+  [
+   "常用题型",
+   [
+    "数学证明",
+    "P2长除法",
+    "圆的坐标几何",
+    "对数与指数运算",
+    "指数与对数转换",
+    "二项式展开",
+    "二项式展开相乘",
+    "数列应用题",
+    "递推数列",
+    "级数",
+    "解三角方程",
+    "三角函数的证明",
+    "三角函数的性质",
+    "微分应用题",
+    "P2导数",
+    "梯形法则",
+    "定积分求面积",
+    "其他"
+   ]
+  ]
+ ],
+ "P3": [
+  [
+   "函数与图像",
+   [
+    "P3函数",
+    "反函数",
+    "复合函数",
+    "函数上点坐标的变化"
+   ]
+  ],
+  [
+   "绝对值",
+   [
+    "绝对值函数",
+    "绝对值方程",
+    "绝对值函数交点问题"
+   ]
+  ],
+  [
+   "三角函数",
+   [
+    "三角函数的图像",
+    "辅助角公式",
+    "三角函数的证明",
+    "解三角方程"
+   ]
+  ],
+  [
+   "微积分",
+   [
+    "P3导数",
+    "求导化为指定形式",
+    "积分",
+    "三角函数积分"
+   ]
+  ],
+  [
+   "数值解",
+   [
+    "根的区间",
+    "迭代法求根"
+   ]
+  ],
+  [
+   "代数与应用",
+   [
+    "P3长除法",
+    "指数与对数应用题",
+    "其他"
+   ]
+  ]
+ ]
+};
 let groups;
 function showOptions(row){
   const selected=parseTypes(row.querySelector('.custom-tags'));
@@ -292,17 +381,19 @@ function buildRows(a) {
   $('source').href=source.downloadQp || source.qp;
   $('scheme').href=source.downloadMs || source.ms;
   const unit=key.split('-')[0];
-  groups=unit==='P3'?p3Groups:[['常用题型',[...new Set(orderedKeys.filter(k=>k.startsWith(unit+'-')).flatMap(k=>catalog[k].flatMap((_,i)=>defaultTypes(k,i))))]]];
+  groups=unitGroups[unit] || [['常用题型',[...new Set(orderedKeys.filter(k=>k.startsWith(unit+'-')).flatMap(k=>catalog[k].flatMap((_,i)=>defaultTypes(k,i))))]]];
   const previous=attempts.filter(r=>r.paper===key).sort((a,b)=>b.updated-a.updated);
   clearPreviews($('questions'));
   $('questions').innerHTML=catalog[key].map(([max,...original],i)=>{
     const q=a?.questions[i], label='第 '+(i+1)+' 题';
     const prior=previous.find(r=>r.questions[i].tags)?.questions[i];
-    const skills=q ? q.tags||original : prior?.tags||defaultTypes(key,i);
+    const skills=q ? q.tags||original : (unitGroups[unit] ? defaultTypes(key,i) : prior?.tags||defaultTypes(key,i));
+    const reference=q && unitGroups[unit] && skills.join('、')!==defaultTypes(key,i).join('、')
+      ? '<small>本卷题型　'+defaultTypes(key,i).map(esc).join(' · ')+'</small>' : '';
     // Unscored drafts and full marks have no previous mistake selections.
     const weak=(!q || q.score===null || q.score===max) ? skills : (q.weak ?? []);
     return `<div class="question" data-paper-key="${key}" role="group" aria-label="${label}">
-      <div class="question-label"><strong>Q${i+1}</strong><button class="preview-toggle" type="button" aria-expanded="false" data-preview="${i+1}">原题</button> <span class="types">${skills.map(esc).join(' · ')}</span></div>
+      <div class="question-label"><strong>Q${i+1}</strong><button class="preview-toggle" type="button" aria-expanded="false" data-preview="${i+1}">原题</button> <span class="types">${skills.map(esc).join(' · ')}</span>${reference}</div>
       <label class="mark"><input aria-label="${label}得分" class="score" type="number" inputmode="numeric" min="0" max="${max}" required value="${q?.score??''}"> / ${max}</label>
       <textarea class="note" rows="1" aria-label="${label}备注" placeholder="逐题备注">${esc(q?.note||'')}</textarea>
       <div class="bank-flags" role="group" aria-label="${label}题库标记">
@@ -708,7 +799,7 @@ function showAccountNotice(){
 }
 async function init(){
   const load=async file=>{
-    const response=await fetch('data/'+file+'.json'+(file==='exam-analysis'?'?v=3':file==='exam-types'?'?v=2':''));
+    const response=await fetch('data/'+file+'.json'+(file==='exam-analysis'?'?v=3':file==='exam-types'?'?v=3':''));
     if(!response.ok)throw Error('暂时无法读取试卷，请刷新页面。');
     return response.json();
   };

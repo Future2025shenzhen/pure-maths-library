@@ -12,7 +12,8 @@
 <link rel="stylesheet" href="analysis.css?v=9">
 <link rel="preload" as="fetch" href="data/exam-analysis.json?v=3" crossorigin>
 <script defer src="practice-start.js?v=1"></script>
-<script type="module" src="analysis.js?v=11"></script>
+<script type="module" src="ial-grades.js?v=1"></script>
+<script type="module" src="analysis.js?v=12"></script>
 </head>
 <body class="analysis">
 <header class="topbar study-topbar">
@@ -71,11 +72,12 @@
     <button id="split-time" hidden type="button">拆分用时</button>
    </div>
    <div class="paper-links"><a id="source" target="_blank" rel="noopener">打开题卷 ↗</a><a id="scheme" target="_blank" rel="noopener">评分标准 ↗</a><button type="button" id="reveal" aria-pressed="false">隐藏题型</button></div>
+   <ial-grade editor id="grade-panel"></ial-grade>
    <p class="tag-help">填分后默认标为已做，失分题自动收藏。可逐题取消，保存后生效。</p><div id="questions"></div>
    <label>整卷复盘<textarea id="reflection" rows="3" placeholder="这次的主要失分原因、下次要调整的做法，或粘贴你的分析记录"></textarea></label>
   </div>
   <div class="editor-foot">
-   <div><strong id="total" aria-live="polite"></strong><small id="progress"></small></div>
+   <div><strong id="total" aria-live="polite"></strong><small id="progress"></small><small id="grade-note" style="display:block;color:#14655f"></small></div>
    <button type="button" id="draft">保存草稿</button><button class="primary" type="submit">保存成绩</button>
   </div>
   <p role="alert" id="error" hidden></p>
@@ -83,3 +85,4 @@
 </dialog>
 <!--MATH_ARCHIVE-->
 </body></html>
+

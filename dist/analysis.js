@@ -210,6 +210,7 @@ function historyRows() {
     return `<details class="history-item" data-paper-key="${a.paper}" data-id="${a.id}" ${open.has(a.id)?'open':''}><summary><span><strong>${paperName(a.paper)}</strong><small>${a.date} · ${a.draft?'草稿':'第 '+(index+1)+' 次'}${a.duration?' · 共 '+a.duration+' 分钟':''}</small></span>
       <span class="run-score"><b>${a.draft?a.questions.filter(q=>q.score!==null).length+' 题已填':total(a)+' / 75'}</b>${delta}</span></summary>
       ${a.review!==undefined?`<small>做题 ${a.duration-a.review} 分钟 · 检查 ${a.review} 分钟</small>`:''}
+      <ial-grade paper="${a.paper}" score="${a.draft?'':total(a)}"></ial-grade>
       <div class="row-tools"><button data-edit="${a.id}">${a.draft?'继续录入':'查看与编辑'}</button>${a.draft?'':`<button data-again="${a.paper}">再做一次</button>`}<button data-delete="${a.id}">删除</button></div>
       <small>点击题号查看原题和答案</small><div class="score-strip" aria-label="逐题得分，点击查看该题">${a.questions.map((q,i)=>{
         const max=catalog[a.paper][i][0];
@@ -354,6 +355,9 @@ function updateScore() {
     if(!row.dataset.savedOverride)saved.checked=lost;
     if(input.validity.valid){sum+=input.valueAsNumber;filled++;}
   }
+  const panel=$('grade-panel');
+  if(panel && panel.getAttribute('paper')!==$('paper').value)panel.setAttribute('paper',$('paper').value);
+  panel?.setAttribute('score',filled===scores.length?String(sum):'');
   $('total').textContent=sum+' / 75 分';
   $('progress').textContent=`已填 ${filled} / ${scores.length} 题`;
 }
@@ -739,3 +743,4 @@ async function init(){
   }
 }
 init().catch(e=>notify('载入失败。'+e.message));
+

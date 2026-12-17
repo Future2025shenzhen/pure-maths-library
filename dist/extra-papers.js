@@ -491,6 +491,12 @@ function show(subject, unit, storageKey) {
           recordLink.className = 'record-exam';
         }
         row.append(name, links);
+        if (unit) {
+          const grades=document.createElement('ial-grade');
+          grades.setAttribute('calculator','');
+          grades.setAttribute('paper',paperKey(unit,entry));
+          row.append(grades);
+        }
         rows.append(row);
       }
       section.append(rows);
@@ -680,3 +686,4 @@ load().catch(error => {
   retry.textContent='重新加载';retry.onclick=()=>location.reload();
   $('paper-count').replaceChildren(error.message+' ',retry);
 });
+

@@ -57,7 +57,9 @@ function options(){
  scopeControls();updateModes();
  $('#past-all-nav').classList.toggle('active',record!=='saved');$('#past-saved-nav').classList.toggle('active',record==='saved');
 
- $('#past-chapter').innerHTML=chapters[stage].map(c=>`<div class="chapter-row"><button class="chapter-pick ${chapter.includes(c.id)?'selected':''}" data-past-chapter="${c.id}" aria-pressed="${chapter.length===1&&chapter[0]===c.id}"><span>${c.id} · ${esc(c.zh)}<small class="chapter-english" lang="en">${esc(c.title)}</small></span><small data-chapter-count="${c.id}" title="涉及本章的题目（含跨章节）"></small></button><label class="chapter-add"><input type="checkbox" value="${c.id}" ${chapter.includes(c.id)?'checked':''} aria-label="多选第${c.id}章"></label></div>`).join('');
+ const context=questionContext(),counts=chapterCounts(context);
+ options.pending=context;
+ $('#past-chapter').innerHTML=chapters[stage].map(c=>`<div class="chapter-row"><button class="chapter-pick ${chapter.includes(c.id)?'selected':''}" data-past-chapter="${c.id}" aria-pressed="${chapter.length===1&&chapter[0]===c.id}"><span>${c.id} · ${esc(c.zh)}<small class="chapter-english" lang="en">${esc(c.title)}</small></span><small data-chapter-count="${c.id}" title="涉及本章的题目（含跨章节）">${counts.get(c.id)}</small></button><label class="chapter-add"><input type="checkbox" value="${c.id}" ${chapter.includes(c.id)?'checked':''} aria-label="多选第${c.id}章"></label></div>`).join('');
  const directoryKey=JSON.stringify([stage,yearFrom,yearTo,month,query,picker?.years]);
  if(options.directoryKey===directoryKey)return;
  options.directoryKey=directoryKey;
@@ -356,7 +358,8 @@ function warmNext(q){
 function render(){
  updateStrip();
  try{sessionStorage.setItem(filterKey,JSON.stringify({stage,years:picker?.years,yearFrom,yearTo,month,chapter,typeMode,chosenTypes,query,allowCrossChapter,practiceRecord,showAllScopes,chapterVersion:2}));}catch{}
- const context=questionContext(),list=inPaper?selectedQuestions():pool(context),counts=chapterCounts(context);
+ const context=options.pending||questionContext(),list=inPaper?selectedQuestions():pool(context);
+ options.pending=null;
  if(typeMode){
   const totals=new Map();
   for(const q of context.filter(matchesRecord)){
@@ -366,9 +369,6 @@ function render(){
   for(const label of $('#type-list').querySelectorAll?.('label')||[]){
    label.querySelector('[data-topic-count]').textContent=totals.get(label.querySelector('input').value)||0;
   }
- }
- for(const node of $('#past-chapter').querySelectorAll?.('[data-chapter-count]')||[]){
-  node.textContent=counts.get(Number(node.dataset.chapterCount));
  }
  const pages=Math.max(1,Math.ceil(list.length/SIZE));if(!inPaper)page=Math.min(page,pages);
  const hint=typeMode&&!chosenTypes.length?'请在「按题型」中勾选一个或多个题型。':typeMode?'当前筛选下没有同时包含全部所选题型的真题。可取消部分勾选或调整其他筛选条件。':'请调整年份、筛选范围或关键词。';

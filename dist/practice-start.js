@@ -2,7 +2,7 @@
 (()=>{
   const pending=new Map();
   const pack=async key=>{
-    const response=await fetch('data/start-'+key+'.json.gz?v=1',{priority:'high'});
+    const response=await fetch('data/start-'+key+'.json.gz?v=2',{priority:'high'});
     if(!response.ok)throw Error('Missing catalogue');
     const bytes=await response.arrayBuffer();
     if(new Uint8Array(bytes)[0]!==31)return JSON.parse(new TextDecoder().decode(bytes));
@@ -25,7 +25,18 @@
   }
   warm(new URL(location.href));
   if(!navigator.connection?.saveData){
-    const hover=e=>{const a=e.target.closest('a[href]');if(a&&a.origin===location.origin)warm(new URL(a.href));};
+    const seen=new Set();
+    function hover(e){
+      const a=e.target.closest?.('a[href]');
+      if(!a||a.origin!==location.origin||a.download||seen.has(a.href))return;
+      const url=new URL(a.href);
+      if(!/\/(?:past|extra-papers|analysis|books|index|cs-bank|physics-bank)\.html$/.test(url.pathname))return;
+      seen.add(a.href);
+      warm(url);
+      if(url.pathname===location.pathname)return;
+      const hint=document.createElement('link');
+      hint.rel='prefetch';hint.as='document';hint.href=url.href;document.head.append(hint);
+    }
     for(const name of ['pointerover','focusin','touchstart'])document.addEventListener(name,hover,{passive:true});
   }
 })();

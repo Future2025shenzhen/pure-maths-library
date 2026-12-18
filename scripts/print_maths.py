@@ -46,8 +46,26 @@ def has_artwork(page):
     return dividers > 1
 
 
-def print_copy(source, target):
+def answer_sheets(document):
+    # Page numbers are one-based and refer to the unmodified question PDF.
+    rows = {}
+    for i in range(1, len(document)):
+        text = ' '.join(document[i].get_text().split())[:420]
+        entry = re.search(r'\bQuestion\s+(\d{1,2})\s+(continued|Write the answer to Question)\b', text, re.I)
+        if not entry:
+            continue
+        number, label = entry.groups()
+        item = rows.setdefault(number, {'pages': []})
+        if label.lower().startswith('write'):
+            item['book'] = True
+        item['pages'].append(i + 1)
+    return rows
+
+
+def print_copy(source, target, sheets=None):
     with fitz.open(source) as document:
+        if sheets is not None:
+            sheets.update(answer_sheets(document))
         keep = [0]
         needs_space = set()
         answer_pages = {}
@@ -119,10 +137,13 @@ def build_print_copies(dist, cache, downloads, download):
                 return stem, None
         return stem, source
 
+    sheets = {}
     with ThreadPoolExecutor(max_workers=6) as pool:
         for stem, source in pool.map(get_source, sources.items()):
             if source is None:
                 continue
             path = f'assets/extra-papers/{stem}-print-original.pdf'
-            print_copy(source, dist / path)
+            print_copy(source, dist / path, sheets.setdefault(stem, {}))
             downloads.setdefault(stem, {})['printPdf'] = path
+
+    (dist / 'data' / 'answer-sheets.json').write_text(json.dumps(sheets, separators=(',', ':')))

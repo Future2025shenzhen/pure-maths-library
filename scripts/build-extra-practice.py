@@ -402,6 +402,13 @@ def build(item, cache, dest, fetch):
                                                   scheme_text='\n'.join(ms[p-1].get_text('text', clip=fitz.Rect(c)*ms[p-1].derotation_matrix)
                                                                          for p,c in answer) if key in ('addmaths', *NEW_MATH_SUBJECTS) else '')
                 record={'n':number,'topics':topics,'scopeComplete':complete,'qPage':rects[0][0],'aPage':answer[0][0] if answer else 1}
+                if key in KEYS:
+                    # Retain vector source bounds, independent of the WebP display assets.
+                    record['parts'] = []
+                    for page, (left, top, right, bottom) in rects:
+                        box = qp[page - 1].rect
+                        crop = [left / box.width, top / box.height, (right-left) / box.width, (bottom-top) / box.height]
+                        record['parts'].append([page, [round(v, 7) for v in crop]])
                 if key in ('cs','physics'):
                     record['text'] = ' '.join(qtext.split())
                     if is_mcq:

@@ -7,7 +7,7 @@ const dir=process.argv[2] || 'dist/data';
 const file=name=>dir+'/'+name+'.json';
 const read=name=>JSON.parse(readFileSync(file(name)));
 const pack=(key,data)=>writeFileSync(file('start-'+key)+'.gz',gzipSync(JSON.stringify(data),{level:9}));
-const marks=read('exam-analysis');
+const marks=read('exam-analysis'),types=read('exam-types');
 const coverage=new Set();
 function register(paper,n){
   const id=paper+'#'+n;
@@ -34,7 +34,9 @@ for(const unit of [...original,'P4','M1','S1']){
   const name='extra-practice-'+unit;
   const additional=existsSync(file(name))?read(name):{};
   for(const [id,rows] of Object.entries(additional))for(const q of rows)register(id,q.n);
-  pack(unit,{questions,papers:bank.papers.filter(p=>p.stage===unit),external:bank.externalPapers.filter(p=>p.stage===unit),
+  const forUnit=table=>Object.fromEntries(Object.entries(table).filter(([k])=>k.startsWith(unit+'-')));
+  const points=Object.fromEntries(Object.entries(marks).map(([k,rows])=>[k,rows.map(row=>[row[0]])]));
+  pack(unit,{types:forUnit(types),points,questions,papers:bank.papers.filter(p=>p.stage===unit),external:bank.externalPapers.filter(p=>p.stage===unit),
     archive:archive.papers.filter(p=>p.stage===unit),chapters:chapters[unit],
     extra:[[{[unit]:extra[unit]},{[unit]:topics[unit],legacy:topics.legacy},{[unit]:supplement[unit]},files],additional]});
 }
@@ -55,6 +57,32 @@ console.log('Verified '+coverage.size+' unique exam analysis links');
 
 // Embed only the six maths catalogues so browsing papers never waits for account or download indexes.
 if(!process.argv[2]){
+  // Start the catalogue during HTML parsing. Expose nested module dependencies
+  // to the preload scanner before module execution and avoid CSS request chains.
+  const bootstrap=readFileSync('dist/practice-start.js','utf8');
+  for(const page of ['past','index','extra-papers','analysis','books']){
+    const path='dist/'+page+'.html';
+    let html=readFileSync(path,'utf8');
+    const script=/<script (?:async|defer) src="practice-start[.]js[?]v=2"><\/script>/;
+    if(script.test(html)||page==='books'&&!html.includes('window.practicePack=')){
+      html=html.replace(script,'').replace(/<meta charset="utf-8">/i,m=>m+'<script>'+bootstrap+'</script>');
+    }
+    const hints=new Set();
+    for(const [,name] of html.matchAll(/<script type="module" src="([\w.-]+[.]js)(?:[?][^"]*)?">/g)){
+      const source=readFileSync('dist/'+name,'utf8');
+      for(const [,dep] of source.matchAll(/^import .*?from ['"]\.\/([\w.\-?=]+)['"]/gm))hints.add(dep);
+    }
+    if(page==='past'){
+      hints.add('note-store.js?v=9');hints.add('p3-past-scope.js?v=1');
+    }
+    const links=[...hints].filter(dep=>!html.includes('href="'+dep+'"')).map(dep=>'<link rel="modulepreload" href="'+dep+'">').join('');
+    html=html.replace(/<meta charset="utf-8">/i,m=>m+links);
+    html=html.replace(/<link rel="stylesheet" href="([\w.-]+[.]css)(?:[?][^"]*)?">/g,(match,name)=>{
+      const css=readFileSync('dist/'+name,'utf8');
+      return css.length<80000&&!/@import|url\(|<\/style/i.test(css)?'<style>'+css+'</style>':match;
+    });
+    writeFileSync(path,html);
+  }
   const units=new Set([...original,'P4','M1','S1']);
   const subset=table=>Object.fromEntries(Object.entries(table).filter(([key])=>units.has(key)));
   const compact={original:{papers:archive.papers.map(({stage,year,month,variant,pdf,markScheme,printPdf})=>

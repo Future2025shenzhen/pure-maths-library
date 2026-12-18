@@ -1,64 +1,61 @@
-import {loadPdfJs,openPdfDocument} from './continuous-pdf.js?v=5';
-
-// Printed questions are independent of the visible cards and lazy canvas eviction.
-async function raster(node){
- const {pdf,page,crop:[x,y,w,h]}=JSON.parse(decodeURIComponent(node.dataset.pdfCrop));
- const engine=await loadPdfJs(),task=openPdfDocument(engine,pdf,'preview');
- try{
-  const pdfPage=await (await task.promise).getPage(page);
-  const natural=pdfPage.getViewport({scale:1});
-  const scale=Math.min(1600/(natural.width*w),Math.sqrt(3000000/(natural.width*w*natural.height*h)));
-  const viewport=pdfPage.getViewport({scale}),canvas=document.createElement('canvas');
-  canvas.width=Math.round(viewport.width*w);
-  canvas.height=Math.round(viewport.height*h);
-  await pdfPage.render({canvasContext:canvas.getContext('2d'),viewport,transform:[1,0,0,1,-x*viewport.width,-y*viewport.height]}).promise;
-  const image=new Image();
-  image.src=canvas.toDataURL('image/png');
-  await image.decode();
-  return image;
- }finally{await task.destroy();}
+let task,latest,frame;
+const byId=id=>document.getElementById(id);
+function release(){
+ frame?.remove();frame=null;
+ if(latest)URL.revokeObjectURL(latest.url);
+ latest=null;
 }
-async function prepare(node){
- if(node.tagName==='IMG'){
-  node.loading='eager';
-  try{await node.decode();return node;}
-  catch(error){if(!node.dataset.pdfCrop)throw error;}
- }
- return raster(node);
+function stop(){
+ task?.terminate();task=null;
+ for(const id of ['paper-pdf','paper-print','paper-space','paper-back','paper-open'])byId(id).disabled=false;
+ byId('paper-cancel').hidden=true;
 }
-export async function printPaper(items,title,source,images){
- const area=document.getElementById('paper-printout');
- area.replaceChildren();
- const heading=document.createElement('h2');
- heading.textContent=title;
- area.append(heading);
- try{
-  for(const [i,q] of items.entries()){
-   const article=document.createElement('article'),label=document.createElement('h3');
-   label.textContent='第 '+(i+1)+' 题　'+source(q);
-   article.append(label);
-   const temp=document.createElement('div');
-   temp.innerHTML=images(q);
-   const figures=temp.querySelectorAll('figure');
-   if(!figures.length)throw Error('Missing question '+q.id);
-   for(const figure of figures){
-    const node=figure.querySelector('[data-pdf-crop],img');
-    if(!node)throw Error('Missing image '+q.id);
-    try{const image=await prepare(node);article.append(image.parentElement?.classList.contains('past-crop')?image.parentElement:image);}
-    catch(error){
-     const fallback=figure.querySelector('[data-crop-fallback] img');
-     if(!fallback)throw error;
-     await prepare(fallback);
-     const holder=fallback.parentElement;
-     holder.hidden=false;article.append(holder);
-    }
-   }
-   area.append(article);
-  }
-  document.body.classList.add('printing');
-  window.print();
- }finally{
-  document.body.classList.remove('printing');
-  area.replaceChildren();
+function deliver(action,file){
+ const link=byId('paper-file');
+ link.hidden=false;
+ link.href=file.url;
+ link.textContent='打开 PDF';
+ byId('paper-status').textContent=action==='pdf'?'PDF 已生成。':'若未弹出打印窗口，请打开 PDF 后打印。';
+ if(action==='pdf'){
+  const a=document.createElement('a');
+  a.href=file.url;a.download=file.name;document.body.append(a);a.click();a.remove();
+ }else{
+  frame?.remove();
+  const view=document.createElement('iframe');
+  frame=view;view.title='试卷打印';view.className='paper-frame';
+  view.onload=()=>{
+   if(view!==frame)return;
+   try{view.contentWindow.focus();view.contentWindow.print();}catch{}
+  };
+  view.src=file.url;document.body.append(view);
  }
+}
+export function exportPaper(action,items,space,title){
+ if(task)return;
+ const key=JSON.stringify([items.map(q=>[q.key,q.num]),space]);
+ if(latest?.key===key)return deliver(action,latest);
+ release();
+ const status=byId('paper-status');
+ status.textContent='正在读取原卷…';
+ byId('paper-file').hidden=true;
+ function fail(detail){
+  stop();status.textContent='无法完成排版，请重试。'+detail;
+ }
+ try{
+  const worker=new Worker(new URL('./paper-worker.js?v=1',import.meta.url));
+  task=worker;
+  for(const id of ['paper-pdf','paper-print','paper-space','paper-back','paper-open'])byId(id).disabled=true;
+  byId('paper-cancel').hidden=false;
+  byId('paper-cancel').onclick=()=>{stop();status.textContent='已取消。';};
+  worker.onmessage=({data})=>{
+   if(worker!==task)return;
+   if(data.status){status.textContent=data.status;return;}
+   if(data.error)return fail(data.error);
+   stop();
+   latest={key,url:URL.createObjectURL(new Blob([data.bytes],{type:'application/pdf'})),name:title+'.pdf'};
+   deliver(action,latest);
+  };
+  worker.onerror=()=>{if(worker===task)fail('请检查网络连接。');};
+  worker.postMessage({items,space,title});
+ }catch(error){fail(error.message);}
 }

@@ -188,7 +188,7 @@ function mountPdfCrops(root){
 }
 function scopeSummary(q){return `<p class="past-required-scope"><b>${q.extra&&!q.scopeComplete?'已识别的章节：':'所需章节：'}</b>${chapters[q.stage].filter(c=>q.requiredChapters.includes(c.id)).map(c=>`第${c.id}章 ${esc(c.zh)}`).join('、')}</p>`;}
 function extraImages(files,title){
- return files.map(([name,width,height,page])=>`<figure><a class="past-image-link" href="assets/extra-practice/${name}?v=clear1&rev=2" target="_blank" rel="noopener"><img src="assets/extra-practice/${name}?v=clear1&rev=2" width="${width}" height="${height}" loading="lazy" decoding="async" alt="${esc(title)} · 原卷第 ${page} 页"></a></figure>`).join('');
+ return files.map(([name,width,height,page])=>`<figure><a class="past-image-link" href="assets/extra-practice/${name}?v=clear1&rev=3" target="_blank" rel="noopener"><img src="assets/extra-practice/${name}?v=clear1&rev=3" width="${width}" height="${height}" loading="lazy" decoding="async" alt="${esc(title)} · 原卷第 ${page} 页"></a></figure>`).join('');
 }
 function extraCard(q,p){
  const saved=isSaved(q),done=isDone(q),expanded=opened.has(q.id);
@@ -327,7 +327,7 @@ function bindBuilder(){
   $('#paper-file').hidden=true;
   $('#paper-status').textContent='正在准备原卷…';
   try{
-   const {exportPaper}=await import('./print-paper.js?v=2');
+   const {exportPaper}=await import('./print-paper.js?v=3');
    if(inPaper&&!$('#paper-feedback').hidden)exportPaper(action,items,$('#paper-space').checked,'Pure Practice - '+stage+' - '+items.length+' questions');
   }catch(error){console.error(error);$('#paper-status').textContent='无法加载排版工具，请检查网络后重试。';}
  });
@@ -352,7 +352,7 @@ function warmNext(q){
  previewTimer=setTimeout(()=>{
   const preview=new Image();
   preview.fetchPriority='low';
-  preview.src=q.extra?'assets/extra-practice/'+first[0]+'?v=clear1&rev=2':'assets/practice-previews/'+first[0]+'.webp';
+  preview.src=q.extra?'assets/extra-practice/'+first[0]+'?v=clear1&rev=3':'assets/practice-previews/'+first[0]+'.webp';
  },450);
 }
 function render(){

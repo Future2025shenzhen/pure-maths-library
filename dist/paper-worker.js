@@ -17,17 +17,29 @@ function rules(page,top){
  for(let y=top;y>=42;y-=24)
   page.drawLine({start:{x:43,y},end:{x:W-43,y},color:rgb(.76,.79,.83),thickness:.45});
 }
+// Keep source PDF points at 1:1. Use the same interior column as the
+// on-screen question, including when copying answer lines or a separate book.
+async function placeSheet(out,source,item,n){
+ const box=source.getCropBox();
+ const bounds=item.windows?.[n];
+ if(!bounds)throw Error(item.key+' 第 '+n+' 页缺少原卷边界');
+ const [x,y,right,bottom]=bounds;
+ const fragment=await out.embedPage(source,{
+  left:box.x+x,top:box.y+box.height-y,right:box.x+right,bottom:box.y+box.height-bottom
+ });
+ const page=out.addPage([W,H]);
+ page.drawPage(fragment,{x:(W-item.column)/2,y:H-y-fragment.height});
+}
 async function compose(out,item,pages,space){
  const {parts,extra,label,whole}=item;
  const original=n=>pages.get(n);
  let remaining=0;
  if(space&&whole){
-  // Keep the full physical page, including original writing lines, diagrams and margins.
+  // Preserve writing lines and diagrams in their original page order.
   const order=[...new Set([...parts.map(([n])=>n),...extra])].sort((a,b)=>a-b);
   for(const n of order){
    const page=original(n),b=page.getCropBox();
-   page.setMediaBox(b.x,b.y,b.width,b.height);
-   out.addPage(page);
+   await placeSheet(out,page,item,n);
    const ends=parts.filter(([page])=>page===n).map(([,r])=>r[1]+r[3]);
    remaining=(1-Math.max(0,...ends))*b.height-45;
   }
@@ -46,7 +58,7 @@ async function compose(out,item,pages,space){
     top=height-39;
    }
    top-=fragment.height;
-   page.drawPage(fragment,{x:(page.getWidth()-fragment.width)/2,y:top});
+   page.drawPage(fragment,{x:(page.getWidth()-item.column)/2,y:top});
    top-=8;
   }
   remaining=top-42;
@@ -54,9 +66,7 @@ async function compose(out,item,pages,space){
  }
  if(space){
   for(const n of whole?[]:extra){
-   const sheet=original(n),b=sheet.getCropBox();
-   sheet.setMediaBox(b.x,b.y,b.width,b.height);
-   out.addPage(sheet);
+   await placeSheet(out,original(n),item,n);
   }
   if(!extra.length && remaining<Math.max(144,Number(item.marks||6)*27)){
    const sheet=out.addPage([W,H]);
@@ -68,7 +78,7 @@ async function compose(out,item,pages,space){
 async function generate({items,space,title}){
  const out=await PDFDocument.create();
  out.setTitle(title);out.setCreator('Pure Practice');
- const sheets=space?await getFile('data/answer-sheets.json?v=1',true):{};
+ const sheets=space?await getFile('data/answer-sheets.json?v=2',true):{};
  const groups=new Map();
  for(const item of items){
   if(!item.parts?.length||!item.pdf)throw Error(item.label+' 缺少原卷定位');
@@ -85,6 +95,8 @@ async function generate({items,space,title}){
     const used=new Set();
     for(const item of group){
      const info=sheets[item.key]?.[item.num],body=new Set(item.parts.map(([n])=>n));
+     item.windows=sheets[item.key]?.windows;
+     item.column=sheets[item.key]?.column||518;
      item.extra=(info?.pages||[]).filter(n=>!body.has(n)&&!item.occupied.includes(n));
      item.whole=!item.shared&&!info?.book;
      for(const n of [...body,...item.extra]){

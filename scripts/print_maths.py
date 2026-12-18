@@ -4,6 +4,7 @@ import json
 import re
 
 import fitz
+from question_crops import maths_window, MATH_WIDTH
 
 
 UNITS = ('P1', 'P2', 'P3', 'P4', 'M1', 'S1')
@@ -48,8 +49,10 @@ def has_artwork(page):
 
 def answer_sheets(document):
     # Page numbers are one-based and refer to the unmodified question PDF.
-    rows = {}
+    rows = {'column': MATH_WIDTH, 'windows': {}}
     for i in range(1, len(document)):
+        # The worker reuses the same frame-free interior for full answer pages.
+        rows['windows'][i + 1] = [round(v, 4) for v in maths_window(document[i])]
         text = ' '.join(document[i].get_text().split())[:420]
         entry = re.search(r'\bQuestion\s+(\d{1,2})\s+(continued|Write the answer to Question)\b', text, re.I)
         if not entry:

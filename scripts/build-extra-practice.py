@@ -15,7 +15,7 @@ import fitz
 from PIL import Image
 from print_maths import build_print_copies
 from practice_previews import prepare_practice_previews
-from question_crops import compact_question, compact_legacy, page_geometry, pearson_content_box
+from question_crops import compact_question, compact_legacy, page_geometry, pearson_content_box, maths_cut, maths_preview
 from extra_scope import answer_key, migrate_physics, question_scope
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -279,14 +279,17 @@ def download(folder, name, url):
     raise ValueError('No valid PDF returned by the archive')
 
 
-def render(document, rects, folder, stem):
+def render(document, rects, folder, stem, maths=False):
     matrix = fitz.Matrix(CROP_SCALE, CROP_SCALE)
     output = []
     for segment, (page, coordinates) in enumerate(rects):
         cut = fitz.Rect(coordinates)
-        pix = document[page-1].get_pixmap(matrix=matrix,clip=cut,colorspace=fitz.csGRAY,alpha=False)
         name = f'{stem}-{segment}.webp'
-        image = Image.frombytes('L', (pix.width, pix.height), pix.samples)
+        if maths:
+            image = maths_preview(document[page-1], cut)
+        else:
+            pix = document[page-1].get_pixmap(matrix=matrix,clip=cut,colorspace=fitz.csGRAY,alpha=False)
+            image = Image.frombytes('L', (pix.width, pix.height), pix.samples)
         bbox = image.point(INK_BOUNDS).getbbox()
         if bbox:
             image = image.crop((0, max(0, bbox[1]-7), image.width, min(image.height, bbox[3]+7)))
@@ -390,6 +393,7 @@ def build(item, cache, dest, fetch):
             choice_answers=answer_key(ms) if is_mcq else {}
             out=[]
             detected_marks = 0
+            maths_geometry = {}
             for number,rects in qrects.items():
                 if number in omitted:
                     continue
@@ -405,6 +409,16 @@ def build(item, cache, dest, fetch):
                 if key in KEYS:
                     # Retain vector source bounds, independent of the WebP display assets.
                     record['parts'] = []
+                    # Standardize only after classification so layout never affects topics.
+                    aligned = []
+                    for number_in_pdf, coords in rects:
+                        page_obj = qp[number_in_pdf - 1]
+                        if number_in_pdf not in maths_geometry:
+                            maths_geometry[number_in_pdf] = page_geometry(page_obj)
+                        area = maths_cut(page_obj, fitz.Rect(coords), maths_geometry[number_in_pdf])
+                        if not area.is_empty:
+                            aligned.append((number_in_pdf, list(area)))
+                    rects = aligned
                     for page, (left, top, right, bottom) in rects:
                         box = qp[page - 1].rect
                         crop = [left / box.width, top / box.height, (right-left) / box.width, (bottom-top) / box.height]
@@ -417,7 +431,7 @@ def build(item, cache, dest, fetch):
                     reference = re.search(r'\banswer book\b', re.sub(r'\s+', ' ', qtext), re.I)
                     if reference and number in booklet:
                         rects = [*rects, *booklet[number]]
-                    record.update(q=render(qp,rects,dest,f'{stem}-q{number}'),
+                    record.update(q=render(qp,rects,dest,f'{stem}-q{number}', maths=key in KEYS),
                                   a=render(ms,answer,dest,f'{stem}-a{number}'))
                 else:
                     record['a']=bool(answer)

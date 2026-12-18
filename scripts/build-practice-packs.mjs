@@ -34,6 +34,11 @@ for(const unit of [...original,'P4','M1','S1']){
   const name='extra-practice-'+unit;
   const additional=existsSync(file(name))?read(name):{};
   for(const [id,rows] of Object.entries(additional))for(const q of rows)register(id,q.n);
+  if(!process.argv[2]){
+    const previews=[...questions.flatMap(q=>q.pages.map(p=>p.preview)),...Object.values(additional).flatMap(rows=>rows.flatMap(q=>q.q))];
+    if(previews.some(v=>v?.[1]!==1320))throw Error(unit+' has a missing or inconsistent maths preview');
+    console.log('Verified '+unit+' widths for '+previews.length+' question previews');
+  }
   const forUnit=table=>Object.fromEntries(Object.entries(table).filter(([k])=>k.startsWith(unit+'-')));
   const points=Object.fromEntries(Object.entries(marks).map(([k,rows])=>[k,rows.map(row=>[row[0]])]));
   pack(unit,{types:forUnit(types),points,questions,papers:bank.papers.filter(p=>p.stage===unit),external:bank.externalPapers.filter(p=>p.stage===unit),

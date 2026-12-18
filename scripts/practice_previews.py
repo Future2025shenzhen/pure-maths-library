@@ -8,6 +8,7 @@ from pathlib import Path
 
 import fitz
 from PIL import Image
+from question_crops import maths_preview
 
 GRAY_LEVELS = [round(level / 17) * 17 for level in range(256)]
 
@@ -19,7 +20,7 @@ def render_paper(batch, dist, output):
         return {}
     previews = {}
     with fitz.open(path) as pdf:
-        for key, (number, crop) in crops.items():
+        for key, (number, crop, is_maths) in crops.items():
             if not 1 <= number <= len(pdf):
                 continue
             page = pdf[number - 1]
@@ -29,11 +30,14 @@ def render_paper(batch, dist, output):
                             (x + w) * bounds.width, (y + h) * bounds.height) & bounds
             if box.is_empty:
                 continue
-            scale = min(1320 / box.width, (2_600_000 / box.get_area()) ** .5)
-            pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), clip=box, colorspace=fitz.csGRAY)
-            img = Image.frombytes('L', (pix.width, pix.height), pix.samples)
+            if is_maths:
+                img = maths_preview(page, box)
+            else:
+                scale = min(1320 / box.width, (2_600_000 / box.get_area()) ** .5)
+                pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), clip=box, colorspace=fitz.csGRAY)
+                img = Image.frombytes('L', (pix.width, pix.height), pix.samples)
             img.point(GRAY_LEVELS).save(output / f'{key}.webp', 'WEBP', lossless=True, method=2)
-            previews[key] = [key, pix.width, pix.height]
+            previews[key] = [key, img.width, img.height]
     return previews
 
 
@@ -48,12 +52,13 @@ def prepare_practice_previews(dist: Path, workers: int):
     references = defaultdict(list)
 
     def collect(crop, source=None):
+        is_maths = source is not None
         source = crop.get('pdf') or source
         coords = crop.get('crop')
         if not source or not source.startswith('assets/') or not coords:
             return
-        spec = crop['page'], coords
-        key = blake2s(json.dumps((source, spec)).encode(), digest_size=10).hexdigest()
+        spec = crop['page'], coords, is_maths
+        key = blake2s(json.dumps((source, spec if is_maths else spec[:2])).encode(), digest_size=10).hexdigest()
         batches[source][key] = spec
         references[key].append(crop)
 

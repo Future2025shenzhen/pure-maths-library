@@ -42,7 +42,7 @@ export function exportPaper(action,items,space,title){
   stop();status.textContent='无法完成排版，请重试。'+detail;
  }
  try{
-  const worker=new Worker(new URL('./paper-worker.js?v=1',import.meta.url));
+  const worker=new Worker(new URL('./paper-worker.js?v=2',import.meta.url));
   task=worker;
   for(const id of ['paper-pdf','paper-print','paper-space','paper-back','paper-open'])byId(id).disabled=true;
   byId('paper-cancel').hidden=false;

@@ -2,7 +2,7 @@
 (()=>{
   const pending=new Map();
   const pack=async key=>{
-    const response=await fetch('data/start-'+key+'.json.gz?v=2',{priority:'high'});
+    const response=await fetch('data/start-'+key+'.json.gz?v=3',{priority:'high'});
     if(!response.ok)throw Error('Missing catalogue');
     const bytes=await response.arrayBuffer();
     if(new Uint8Array(bytes)[0]!==31)return JSON.parse(new TextDecoder().decode(bytes));

@@ -12,6 +12,61 @@ PAGE_LABEL = re.compile(
 )
 
 
+# Use one physical column and one display scale for all Edexcel IAL maths
+# papers. The early template has a narrow examiner column on the right.
+MATH_WIDTH = 518
+MATH_PIXELS = 1320
+
+
+def maths_window(page, drawings=None):
+    if drawings is None:
+        drawings = [d['rect'] * page.rotation_matrix for d in page.get_drawings()]
+    width, height = page.rect.width, page.rect.height
+    left, right = 38.5, min(38.5 + MATH_WIDTH, width - 38.5)
+    top, bottom = 42, height - 51
+    for box in drawings:
+        if box.height < height * .77:
+            continue
+        if 25 < box.x0 < 42 and width - 42 < box.x1 < width - 25:
+            left, right = max(left, box.x0 + 2), min(right, box.x1 - 2)
+            top, bottom = max(top, box.y0 + 2), min(bottom, box.y1 - 2)
+        elif box.width < 2 and width - 80 < box.x0 < width - 60:
+            right = min(right, box.x0 - 2)
+        elif box.width < 2 and 60 < box.x0 < 80:
+            left = max(left, box.x1 + 2)
+    if right < width - 60 and left < 50:
+        # Match the indent of the older template, unless a graph enters it.
+        if not any(39 < b.x0 < 51 and b.y1 > top and b.y0 < bottom and b.width > 1
+                   and b.height < height * .77 for b in drawings):
+            if not any(38 <= w[0] < 51 and top <= w[1] < bottom for w in page.get_text('words')):
+                left = 50
+    return fitz.Rect(left, top, right, bottom)
+
+
+def maths_cut(page, cut, geometry):
+    window = maths_window(page, geometry[1])
+    area = fitz.Rect(window.x0, cut.y0, window.x1, cut.y1) & window
+    # The first writing rule sometimes falls inside a crop's bottom padding.
+    for word in page.get_text('words', clip=area):
+        if len(word[4]) >= 25 and ANSWER_RULE.fullmatch(word[4]) and 0 < area.y1-word[3] < 10:
+            area.y1 = min(area.y1, word[3]-6)
+    return area
+
+
+def maths_preview(page, area):
+    # Render directly from the PDF at a constant scale; use white space to
+    # complete a narrower form's column, never enlarge its text to fill it.
+    from PIL import Image
+    scale = (MATH_PIXELS - 2) / MATH_WIDTH
+    pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), clip=area, colorspace=fitz.csGRAY, alpha=False)
+    content = Image.frombytes('L', (pix.width, pix.height), pix.samples)
+    if content.width > MATH_PIXELS:
+        raise ValueError('Question exceeds the maths column')
+    result = Image.new('L', (MATH_PIXELS, pix.height), 255)
+    result.paste(content, (0, 0))
+    return result
+
+
 def trim_paper_total(cut, geometry):
     # Match the closing banner only. Keep each part's mark and all working diagrams.
     for box, text in geometry[0]:
@@ -179,6 +234,14 @@ def compact_legacy(dist):
                         {**original, 'crop': [x, round(band.y0 / height, 6), w, round(band.height / height, 6)]}
                         for band in bands
                     ]
+                if name in math_sources:
+                    aligned = []
+                    for part in segments[index]:
+                        x, y, w, h = part['crop']
+                        area = maths_cut(page, fitz.Rect(x*width, y*height, (x+w)*width, (y+h)*height), geometry[page_number])
+                        if not area.is_empty:
+                            aligned.append({**part, 'crop': [area.x0/width, area.y0/height, area.width/width, area.height/height]})
+                    segments[index] = aligned
     for target, key, segments, originals in targets:
         compact = [segment for group in segments for segment in group]
         if compact and compact != originals:

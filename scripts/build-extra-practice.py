@@ -425,8 +425,8 @@ def build(item, cache, dest, fetch):
                         record['parts'].append([page, [round(v, 7) for v in crop]])
                 if key in ('cs','physics'):
                     record['text'] = ' '.join(qtext.split())
-                    if is_mcq:
-                        record['answer'] = choice_answers.get(number)
+                if is_mcq:
+                    record['answer'] = choice_answers.get(number)
                 if dest:
                     reference = re.search(r'\banswer book\b', re.sub(r'\s+', ' ', qtext), re.I)
                     if reference and number in booklet:

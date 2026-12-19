@@ -1,3 +1,5 @@
+import {openQuiz} from './mcq.js?v=1';
+import {validAnswer} from './mcq-session.js?v=1';
 import {yearPicker} from './year-picker.js?v=1';
 let picker;
 import {igcseArchive} from './igcse-archive.js?v=1';
@@ -367,6 +369,32 @@ function questionCard({entry, content, id}, key) {
   return card;
 }
 
+function offerQuiz(rows, key) {
+  if (!['biology','chemistry','economics'].includes(key)) return;
+  const eligible = rows.filter(({entry,content}) =>
+    (key === 'economics' ? entry.paper.startsWith('1') : /^[12]/.test(entry.paper)) &&
+    validAnswer(content.answer) && content.q?.length);
+  const start = $('mcq-start');
+  start.hidden = !eligible.length;
+  start.onclick = () => openQuiz({
+    pool: eligible.map(({entry,content,id}) => ({
+      id, answer: content.answer, pages: content.q,
+      label: `${entry.year} 年 · ${labels[entry.month]} · Paper ${entry.paper} · Question ${content.n}`
+    })),
+    renderQuestion(target, question) {
+      addCrops(target, question.pages, question.label);
+    },
+    save(updates) {
+      for (const [name, set] of [['saved',saved], ['done',done]]) {
+        if (!updates[name].length) continue;
+        for (const id of updates[name]) set.add(id);
+        localStorage.setItem(`pure-extra-${name}-v1`, JSON.stringify([...set]));
+      }
+    },
+    refresh: () => form.dispatchEvent(new Event('change'))
+  });
+}
+
 function showQuestions(filtered, key) {
   const term = query.trim().toLowerCase(), scope = scopeMode(), selected = [...selections];
   const eligiblePapers = new Set(filtered);
@@ -380,6 +408,7 @@ function showQuestions(filtered, key) {
       ...(content.topics || []).flatMap(id => [chapterTitles[id]?.zh, chapterTitles[id]?.title])].join(' ').toLowerCase();
     return item.search.includes(term);
   });
+  offerQuiz(rows, key);
   $('paper-count').textContent = `${rows.length} 道题`;
   sentinel?.disconnect();
   items.replaceChildren();
@@ -566,7 +595,7 @@ async function load() {
     : fast ? [{ok:true,json:()=>fast.catalog},fast.files,fast.taxonomy,fast.practice,fast.supplement] : await Promise.all([
     fetch(archiveUrl), localFiles,
     archive ? null : json(advanced ? 'data/ial-topics.json?v=2' : 'data/extra-topics.json?v=3'),
-    archive ? null : json(`data/extra-practice-${key}.json?v=8`),
+    archive ? null : json(`data/extra-practice-${key}.json?v=9`),
     json('data/archive-supplement.json?v=1')
   ]);
   if (!response.ok) throw Error('真题档案暂时无法加载，请刷新重试。');

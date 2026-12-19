@@ -3,7 +3,11 @@ import {Session} from './mcq-session.js?v=1';
 const preferences = 'pure-mcq-options-v1';
 const options = ['A','B','C','D'];
 
-export function openQuiz({pool, renderQuestion, save, refresh}) {
+export function openQuiz({pool, initialPaper = '', tiers = false, renderQuestion, save, refresh}) {
+  const codes = [...new Set(pool.map(q => q.paper))].sort();
+  const groups = [...new Set(codes.map(code => code[0]))];
+  const selected = new Set(codes.filter(code => code.startsWith(initialPaper)));
+  const counts = new Map(codes.map(code => [code, pool.filter(q => q.paper === code).length]));
   const dialog = document.createElement('dialog');
   dialog.className = 'mcq';
   dialog.setAttribute('aria-labelledby','mcq-title');
@@ -42,7 +46,16 @@ export function openQuiz({pool, renderQuestion, save, refresh}) {
     try { prefs = JSON.parse(localStorage.getItem(preferences)); } catch {}
     screen('选择题速刷', `
       <form class="mcq-setup">
-        <p>从当前筛选的 <b>${pool.length}</b> 道选择题中随机抽取</p>
+        <fieldset class="mcq-papers"><legend>题库 · 可多选</legend>
+          ${groups.map(group => `
+            <div class="mcq-paper">
+              <label><input type="checkbox" name="group" value="${group}">Paper ${group}${tiers ? `<span>${group === '1' ? 'Core' : 'Extended'}</span>` : ''}</label>
+              <div>${codes.filter(code => code[0] === group).map(code => `
+                <label><input type="checkbox" name="variant" value="${code}" aria-label="卷号 ${code}">${code}</label>
+              `).join('')}</div>
+            </div>`).join('')}
+          <small class="mcq-total" role="status"></small>
+        </fieldset>
         <fieldset><legend>批改方式</legend>
           <label><input type="radio" name="mode" value="instant" checked>逐题批改<small>选完立即显示对错，答案锁定</small></label>
           <label><input type="radio" name="mode" value="batch">统一批改<small>全部答完再交卷，提交前可改选</small></label>
@@ -73,24 +86,57 @@ export function openQuiz({pool, renderQuestion, save, refresh}) {
         sync();
       };
     }
+    const variants = [...form.querySelectorAll('[name=variant]')];
+    const parents = [...form.querySelectorAll('[name=group]')];
+    function syncPapers(input) {
+      if (input) {
+        for (const code of codes) {
+          if (!code.startsWith(input.value)) continue;
+          if (input.checked) selected.add(code);
+          else selected.delete(code);
+        }
+      }
+      for (const box of variants) box.checked = selected.has(box.value);
+      for (const box of parents) {
+        const subset = variants.filter(v => v.value[0] === box.value);
+        box.checked = subset.every(v => v.checked);
+        box.indeterminate = !box.checked && subset.some(v => v.checked);
+      }
+      const total = [...selected].reduce((n, code) => n + counts.get(code), 0);
+      find('.mcq-total').textContent = total ? `已选 ${total} 道 · 勾选整组或单独选择卷号` : '请至少选择一个卷号';
+      find('.main-action').disabled = !total;
+      fields.amount.max = total;
+      if (total && fields.amount.valueAsNumber > total) fields.amount.value = total;
+      sync();
+    }
     function sync() {
+      const total = Number(fields.amount.max);
       const instant = fields.mode.value === 'instant';
       fields.endless.parentElement.hidden = !instant;
-      fields.amount.disabled = instant && fields.endless.checked;
-      find('.mcq-presets').hidden = !presets.length || fields.amount.disabled;
-      for (const button of presets) button.setAttribute('aria-pressed', String(fields.amount.value === button.value));
+      fields.amount.disabled = !total || (instant && fields.endless.checked);
+      find('.mcq-presets').hidden = total < 5 || fields.amount.disabled;
+      for (const button of presets) {
+        button.hidden = Number(button.value) > total;
+        button.setAttribute('aria-pressed', String(fields.amount.value === button.value));
+      }
+      find('.mcq-hint').hidden = !total;
       find('.mcq-hint').textContent = fields.amount.disabled
-        ? '刷完当前题库会重新打乱，可随时结束。' : `可选 1–${pool.length} 道，本轮不重复。`;
+        ? '刷完当前题库会重新打乱，可随时结束。' : `可选 1–${total} 道，本轮不重复。`;
     }
-    form.oninput = sync;
-    sync();
+    form.oninput = ({target}) => {
+      if (target.closest('.mcq-papers')) syncPapers(target);
+      else sync();
+    };
+    syncPapers();
     form.onsubmit = event => {
       event.preventDefault();
+      if (!selected.size) return;
       settings = {saved:fields.saved.checked,done:fields.done.checked};
       if (save) {
         try { localStorage.setItem(preferences,JSON.stringify(settings)); } catch {}
       }
-      round = new Session(pool, fields.amount.disabled ? null : fields.amount.valueAsNumber,
+      const questions = pool.filter(q => selected.has(q.paper));
+      round = new Session(questions, fields.amount.disabled ? null : fields.amount.valueAsNumber,
         fields.mode.value === 'instant');
       show(0);
     };

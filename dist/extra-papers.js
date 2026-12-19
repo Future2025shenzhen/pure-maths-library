@@ -1,4 +1,4 @@
-import {openQuiz} from './mcq.js?v=1';
+import {openQuiz} from './mcq.js?v=2';
 import {validAnswer} from './mcq-session.js?v=1';
 import {yearPicker} from './year-picker.js?v=1';
 let picker;
@@ -375,10 +375,12 @@ function offerQuiz(rows, key) {
     (key === 'economics' ? entry.paper.startsWith('1') : /^[12]/.test(entry.paper)) &&
     validAnswer(content.answer) && content.q?.length);
   const start = $('mcq-start');
-  start.hidden = !eligible.length;
+  start.hidden = !eligible.some(({entry}) => !paper.value || entry.paper[0] === paper.value);
   start.onclick = () => openQuiz({
+    initialPaper: paper.value,
+    tiers: key !== 'economics',
     pool: eligible.map(({entry,content,id}) => ({
-      id, answer: content.answer, pages: content.q,
+      id, answer: content.answer, pages: content.q, paper: entry.paper,
       label: `${entry.year} 年 · ${labels[entry.month]} · Paper ${entry.paper} · Question ${content.n}`
     })),
     renderQuestion(target, question) {
@@ -398,7 +400,7 @@ function offerQuiz(rows, key) {
 function showQuestions(filtered, key) {
   const term = query.trim().toLowerCase(), scope = scopeMode(), selected = [...selections];
   const eligiblePapers = new Set(filtered);
-  const rows = orderedQuestions.filter(item => {
+  const matches = orderedQuestions.filter(item => {
     const {entry, content, id} = item;
     if (!eligiblePapers.has(entry) || !matchesChapters(content, scope, selected)) return false;
     if (record === 'saved' && !saved.has(id) || record === 'done' && !done.has(id) || record === 'undone' && done.has(id)) return false;
@@ -408,7 +410,10 @@ function showQuestions(filtered, key) {
       ...(content.topics || []).flatMap(id => [chapterTitles[id]?.zh, chapterTitles[id]?.title])].join(' ').toLowerCase();
     return item.search.includes(term);
   });
-  offerQuiz(rows, key);
+  // The sidebar supplies the initial paper. Keep other matching papers
+  // available in the quiz without changing the list underneath it.
+  offerQuiz(matches, key);
+  const rows = paper.value ? matches.filter(({entry}) => paperGroup(entry, key) === paper.value) : matches;
   $('paper-count').textContent = `${rows.length} 道题`;
   sentinel?.disconnect();
   items.replaceChildren();
@@ -464,8 +469,7 @@ function show(subject, unit, storageKey) {
     sessionStorage.setItem(storageKey, JSON.stringify(values));
   } catch {}
   const filtered = entries.filter(entry => {
-    const group = paperGroup(entry, subject);
-    return (!paper.value || group === paper.value) && picker.includes(entry.year) && (!season.value || entry.month === +season.value);
+    return (!archive || !paper.value || paperGroup(entry, subject) === paper.value) && picker.includes(entry.year) && (!season.value || entry.month === +season.value);
   });
   if (!archive) { updateChapterControls(); updateScopeHelp(); showQuestions(filtered,unit || subject); return; }
   const complete = filtered.filter(entry => entry.qp && entry.ms).length;

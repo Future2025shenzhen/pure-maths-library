@@ -1,4 +1,4 @@
-import {openQuiz} from './mcq.js?v=1';
+import {openQuiz} from './mcq.js?v=2';
 import {validAnswer} from './mcq-session.js?v=1';
 import {yearPicker} from './year-picker.js?v=1';
 let picker;
@@ -52,8 +52,9 @@ function offerQuiz(list) {
   const start = $('#mcq-start');
   start.hidden = !eligible.length;
   start.onclick = () => openQuiz({
+    tiers: true,
     pool: eligible.map(q => ({
-      id: q.id, answer: q.answer, pages: q.pages,
+      id: q.id, answer: q.answer, pages: q.pages, paper: `2${q.variant}`,
       label: `${q.year} 年 · ${seasons[q.session]} · Paper 2${q.variant} · Question ${q.number}`
     })),
     renderQuestion(target, question) {

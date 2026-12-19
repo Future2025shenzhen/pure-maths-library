@@ -12,8 +12,8 @@
 <link rel="stylesheet" href="site-theme.css?v=4">
 <link rel="stylesheet" href="extra-papers.css?v=8">
 <script type="module" src="ial-grades.js?v=2"></script>
-<script type="module" src="extra-papers.js?v=20"></script>
-<link rel="stylesheet" href="study-header.css?v=1"><link rel="stylesheet" href="practice-ui.css?v=1"></head>
+<script type="module" src="extra-papers.js?v=21"></script>
+<link rel="stylesheet" href="study-header.css?v=1"><link rel="stylesheet" href="practice-ui.css?v=1"><link rel="stylesheet" href="mcq.css?v=1"></head>
 <body>
 <header class="topbar study-topbar">
   <a class="brand" href="index.html">Pure Practice</a>
@@ -55,7 +55,7 @@
     </div>
     <div class="past-tools" id="extra-tools" hidden>
       <label class="search-box"><input type="search" id="extra-search" placeholder="搜索章节、年份或题号…" aria-label="搜索真题"></label>
-      <button class="secondary" type="button" id="extra-shuffle">刷新排序</button>
+      <button class="secondary" type="button" id="extra-shuffle">刷新排序</button><button type="button" class="primary" id="mcq-start" hidden>选择题速刷</button>
     </div>
     <p id="syllabus-note" class="archive-hint" hidden></p>
     <ial-guide></ial-guide>

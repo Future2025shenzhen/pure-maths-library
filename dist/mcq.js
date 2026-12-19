@@ -1,0 +1,210 @@
+import {Session} from './mcq-session.js?v=1';
+
+const preferences = 'pure-mcq-options-v1';
+const options = ['A','B','C','D'];
+
+export function openQuiz({pool, renderQuestion, save, refresh}) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'mcq';
+  dialog.setAttribute('aria-labelledby','mcq-title');
+  document.body.append(dialog);
+  const find = selector => dialog.querySelector(selector);
+  let round, position, settings, zoom = false, changed = false, saveFailed = false;
+
+  function close() {
+    if (round && !round.finished && round.answered &&
+        !confirm(round.instant ? '退出本轮练习？' : '退出后将丢弃未提交的答案，确定退出？')) return;
+    dialog.close();
+  }
+  dialog.oncancel = event => { event.preventDefault(); close(); };
+  dialog.onclose = () => {
+    dialog.remove();
+    if (changed) refresh();
+  };
+
+  function screen(title, content) {
+    dialog.innerHTML = `
+      <div class="mcq-top"><h2 id="mcq-title" tabindex="-1">${title}</h2>
+      <button class="mcq-close" aria-label="关闭刷题">×</button></div>
+      ${content}`;
+    find('.mcq-close').onclick = close;
+    dialog.scrollTop = 0;
+    find('h2').focus({preventScroll:true});
+  }
+
+  function setup() {
+    round = null;
+    let prefs;
+    try { prefs = JSON.parse(localStorage.getItem(preferences)); } catch {}
+    screen('选择题速刷', `
+      <form class="mcq-setup">
+        <p>从当前筛选的 <b>${pool.length}</b> 道选择题中随机抽取</p>
+        <fieldset><legend>批改方式</legend>
+          <label><input type="radio" name="mode" value="instant" checked>逐题批改<small>选完立即显示对错，答案锁定</small></label>
+          <label><input type="radio" name="mode" value="batch">统一批改<small>全部答完再交卷，提交前可改选</small></label>
+        </fieldset>
+        <div class="mcq-row">
+          <label>题量 <input name="amount" type="number" inputmode="numeric" min="1" max="${pool.length}" required value="${Math.min(10,pool.length)}"> 道</label>
+          <label><input name="endless" type="checkbox">不限题量</label>
+        </div>
+        <small class="mcq-hint"></small>
+        <label><input name="saved" type="checkbox">答错自动收藏</label>
+        <label><input name="done" type="checkbox">自动标记已做</label>
+        <small>${save ? '批改时更新本机记录' : '物理题库需<a href="account.html">登录</a>后才能保存记录'}</small>
+        <button class="main-action">开始刷题</button>
+      </form>`);
+    const form = find('form'), fields = form.elements;
+    for (const key of ['saved','done']) {
+      fields[key].disabled = !save;
+      fields[key].checked = !!save && !!prefs?.[key];
+    }
+    function sync() {
+      const instant = fields.mode.value === 'instant';
+      fields.endless.parentElement.hidden = !instant;
+      fields.amount.disabled = instant && fields.endless.checked;
+      find('.mcq-hint').textContent = fields.amount.disabled
+        ? '刷完当前题库会重新打乱，可随时结束。' : `可选 1–${pool.length} 道，本轮不重复。`;
+    }
+    form.onchange = sync;
+    sync();
+    form.onsubmit = event => {
+      event.preventDefault();
+      settings = {saved:fields.saved.checked,done:fields.done.checked};
+      if (save) {
+        try { localStorage.setItem(preferences,JSON.stringify(settings)); } catch {}
+      }
+      round = new Session(pool, fields.amount.disabled ? null : fields.amount.valueAsNumber,
+        fields.mode.value === 'instant');
+      show(0);
+    };
+  }
+
+  function record(items) {
+    if (!save) return;
+    const saved = [], done = [];
+    for (const {question,choice} of items) {
+      if (settings.saved && choice !== question.answer) saved.push(question.id);
+      if (settings.done) done.push(question.id);
+    }
+    if (!saved.length && !done.length) return;
+    changed = true;
+    try { save({saved,done}); } catch { saveFailed = true; }
+  }
+
+  function finish() {
+    if (!round.finish()) return;
+    if (!round.instant) record(round.items);
+    summary();
+  }
+
+  function summary() {
+    const total = round.answered, wrong = round.wrong.length, correct = total - wrong;
+    screen('本轮成绩', `
+      <div class="mcq-summary">
+        <strong>${Math.round(correct * 100 / total)}%</strong>
+        <p>答对 ${correct} / ${total} 道 · 错题 ${wrong} 道</p>
+        <small>${saveFailed ? '本机保存失败，请检查浏览器存储空间。' :
+          [settings.saved && wrong && '错题已收藏',settings.done && '已标记已做'].filter(Boolean).join(' · ')}</small>
+        <div class="mcq-row"><button class="again main-action">再来一轮</button><button class="back">返回题库</button></div>
+        <h3>答题回顾</h3><small>点击题号查看原题和答案</small>
+        <div class="mcq-grid"></div>
+      </div>`);
+    const grid = find('.mcq-grid');
+    round.items.forEach(({question,choice},i) => {
+      const button = document.createElement('button');
+      const ok = choice === question.answer;
+      button.className = ok ? 'correct' : 'wrong';
+      button.textContent = `${i+1} ${ok ? '✓' : '×'}`;
+      button.onclick = () => show(i);
+      grid.append(button);
+    });
+    find('.back').onclick = close;
+    find('.again').onclick = setup;
+  }
+
+  function choose(choice) {
+    if (!round.choose(position,choice)) return;
+    if (round.instant) record([round.items[position]]);
+    update();
+  }
+
+  function update() {
+    const {instant,finished,answered,count,items} = round;
+    const {question,choice} = items[position];
+    const graded = finished || (instant && !!choice);
+    const correct = choice === question.answer;
+    find('.mcq-status').textContent = graded
+      ? (correct ? '答对了！' : `你选了 ${choice} · 正确答案 ${question.answer}`)
+      : instant ? '选择后立即批改' : `已答 ${answered} / ${count} 道 · 提交前可改选`;
+    find('.mcq-status').className = 'mcq-status' + (graded ? correct ? ' correct' : ' wrong' : '');
+    for (const button of dialog.querySelectorAll('.mcq-options button')) {
+      const letter = button.textContent;
+      button.disabled = graded;
+      button.setAttribute('aria-pressed',String(choice === letter));
+      button.className = graded && letter === question.answer ? 'correct'
+        : graded && letter === choice ? 'wrong' : '';
+    }
+    find('.mcq-error').hidden = !saveFailed;
+    const next = find('.next'), end = find('.end');
+    const last = position === items.length - 1;
+    next.hidden = last && (finished || (instant && count !== null) || (!instant && answered === count));
+    next.disabled = instant && !choice;
+    next.textContent = last && !instant ? '跳到未答题' : '下一题';
+    end.textContent = finished ? '返回成绩' : instant ? (answered === count ? '查看成绩' : '结束练习') : '交卷批改';
+    end.disabled = instant ? !answered : answered !== count;
+    end.classList.toggle('main-action', next.hidden);
+  }
+
+  function show(i) {
+    position = i;
+    const {items,instant,count,finished} = round;
+    const {question} = items[i];
+    const total = finished ? items.length : count;
+    screen(`${finished ? '答题回顾' : instant ? '逐题批改' : '统一批改'} · ${i+1} / ${total ?? '∞'}`, `
+      <div class="mcq-content">
+        <div class="mcq-row"><small></small><button class="mcq-zoom">放大题图</button></div>
+        <div class="mcq-scroll"><div class="mcq-image"></div></div>
+      </div>
+      <div class="mcq-controls">
+        <div class="mcq-status" role="status"></div>
+        <small class="mcq-error" hidden>本机保存失败</small>
+        <div class="mcq-options">${options.map(letter => `<button>${letter}</button>`).join('')}</div>
+        <div class="mcq-row"><button class="end"></button>
+          <button class="prev">上一题</button><button class="next main-action">下一题</button>
+        </div>
+      </div>`);
+    find('.mcq-content small').textContent = question.label;
+    function applyZoom() {
+      find('.mcq-image').classList.toggle('zoomed', zoom);
+      find('.mcq-zoom').textContent = zoom ? '适合宽度' : '放大题图';
+    }
+    find('.mcq-zoom').onclick = () => { zoom = !zoom; applyZoom(); };
+    applyZoom();
+    renderQuestion(find('.mcq-image'),question);
+    for (const button of dialog.querySelectorAll('.mcq-options button')) {
+      button.onclick = () => choose(button.textContent);
+    }
+    find('.prev').disabled = !i;
+    find('.prev').onclick = () => show(i-1);
+    find('.next').onclick = () => {
+      if (i+1 < items.length) return show(i+1);
+      if (!instant) return show(items.findIndex(item => !item.choice));
+      round.append();
+      show(i+1);
+    };
+    find('.end').onclick = finished ? summary : finish;
+    update();
+  }
+
+  dialog.onkeydown = event => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || !find('.mcq-controls')) return;
+    const key = event.key.toUpperCase();
+    if (options.includes(key)) choose(key);
+    else if (key === 'ARROWLEFT') find('.prev').click();
+    else if (key === 'ARROWRIGHT') find('.next:not([hidden])')?.click();
+    else return;
+    event.preventDefault();
+  };
+  setup();
+  dialog.showModal();
+}

@@ -1,3 +1,5 @@
+import {openQuiz} from './mcq.js?v=1';
+import {validAnswer} from './mcq-session.js?v=1';
 import {yearPicker} from './year-picker.js?v=1';
 let picker;
 import {loadPracticeData} from './practice-data.js?v=5';
@@ -45,7 +47,30 @@ function cropImages(pages,title){return pages.map(page=>{const label=`${title}�
 function note(question){if(guest())return '<section class="physics-note"><p><a href="account.html">登录后可保存收藏、已做记录和个人备注</a></p></section>';return `<section class="physics-note" data-note-id="${question.id}"><details ${notes[question.id]?'open':''}><summary>我的备注${notes[question.id]?' · 编辑':' · 添加'}</summary><textarea maxlength="10000" rows="4" placeholder="记录错因、思路或需要复习的内容">${esc(notes[question.id]||'')}</textarea><small>${(notes[question.id]||'').length}/10000 · 自动保存在本机</small></details></section>`;}
 function card(question){const paper=bank.papers.find(item=>item.id===question.paper),saved=state.saved.includes(question.id),done=state.done.includes(question.id),type=`Paper ${question.paperType}`,visitor=guest();return `<article class="question-card past-card" data-id="${question.id}" id="question-${question.id}"><div class="card-head"><div class="card-meta"><span class="q-number">Question ${question.number}</span><span class="tag">${type} · 真题</span><span class="q-id">${question.id}</span></div><div class="card-actions"><button class="small-action ${saved?'on':''}" data-save="${question.id}" aria-pressed="${saved}" ${visitor?'disabled title="登录后可收藏"':''}>${saved?'已收藏':'收藏'}</button><button class="small-action ${done?'on':''}" data-done="${question.id}" aria-pressed="${done}" ${visitor?'disabled title="登录后可保存"':''}>${done?'已做':'未做'}</button></div></div><div class="past-images">${cropImages(question.pages,`Physics 0625 · Question ${question.number}`)}</div><div class="card-footer"><button class="answer-toggle" data-answer="${question.id}" aria-controls="solution-${question.id}" aria-expanded="${opened.has(question.id)}">${opened.has(question.id)?'收起答案':'查看官方答案'}</button><button class="text-button" data-doc="${paper.qp}" data-page="${question.pages[0].page}" data-title="${esc(paper.title)} · Question ${question.number}">查看原题</button><button class="text-button" data-doc="${paper.ms}" data-page="${question.markSchemePages[0].page}" data-title="${esc(paper.title)} · 官方评分标准">完整评分标准</button>${question.marks?`<span class="total-marks">Total <strong>${question.marks}</strong> marks</span>`:''}</div><section class="past-solution" id="solution-${question.id}" ${opened.has(question.id)?'':'hidden'}><h3>官方答案与评分标准</h3><p class="question-coverage"><b>${question.scopeComplete?'考查范围：':'已识别的考点：'}</b>${indexedSections(question).map(sectionName).join('、')||'尚未确认'}</p><p class="physics-question-source">来源：${esc(paper.title)} · 0625/${paper.paper} · Question ${question.number}</p>${question.answer?`<p class="physics-answer-key">答案：${esc(question.answer==='Question Discounted'?'本题取消计分（Question Discounted）':question.answer)}</p>`:''}<div class="official-scheme-images">${cropImages(question.markSchemePages,`${paper.title} · Question ${question.number} · 官方评分标准`)}</div><p class="physics-question-source">${esc(question.verification)}</p></section>${note(question)}</article>`;}
 function mountCrops(root=document){for(const canvas of root.querySelectorAll('[data-pdf-crop]:not([data-ready])'))cropObserver.observe(canvas);}
+function offerQuiz(list) {
+  const eligible = list.filter(q => q.group === 'paper2' && validAnswer(q.answer) && q.pages.length);
+  const start = $('#mcq-start');
+  start.hidden = !eligible.length;
+  start.onclick = () => openQuiz({
+    pool: eligible.map(q => ({
+      id: q.id, answer: q.answer, pages: q.pages,
+      label: `${q.year} 年 · ${seasons[q.session]} · Paper 2${q.variant} · Question ${q.number}`
+    })),
+    renderQuestion(target, question) {
+      target.innerHTML = question.pages.map(page => cropMarkup(page,esc(question.label))).join('');
+      mountCrops(target);
+    },
+    save: guest() ? null : updates => {
+      for (const key of ['saved','done']) {
+        if (updates[key].length) state[key] = [...new Set([...state[key],...updates[key]])];
+      }
+      saveState();
+    },
+    refresh: render
+  });
+}
 function render(){
+ $('#mcq-start').hidden = true;
  if(query.trim()&&practiceData.loadSearch&&!searchReady){
   if(!loadingSearch){
    $('#physics-count').textContent='正在读取搜索索引…';
@@ -62,7 +87,9 @@ function render(){
  $('#physics-cross-chapter').checked=allowCross&&!showAllScopes;
  $('#physics-scope-help').textContent=showAllScopes?'显示所有题目，包括尚未确认章节的题目。':allowCross?'至少涉及一个勾选小节，也可能用到其他知识。':'整道题的必需考点都须在勾选范围内。';
  const context=questionContext();refreshSectionCounts(context);
- const list=pool(context),visible=list.slice(0,limit);$('#physics-count').textContent=`2019—2026 · ${list.length} 道题`;$('#physics-heading').textContent=`${groups[group]} · 逐题练习`;$('#physics-all-nav').classList.toggle('active',record!=='saved');$('#physics-saved-nav').classList.toggle('active',record==='saved');for(const [id,active] of [['physics-all-nav',record!=='saved'],['physics-saved-nav',record==='saved']]){if(active)$('#'+id).setAttribute('aria-current','page');else $('#'+id).removeAttribute('aria-current');}$('#physics-results').innerHTML=`<div class="result-row"><span>当前筛选 <strong>${list.length}</strong> 道题</span><span id="physics-shown">已显示 ${visible.length} 道</span></div>${visible.length?visible.map(card).join(''):'<div class="empty"><h2>没有符合条件的真题</h2><p>请调整章节、年份或记录筛选。</p></div>'}${visible.length<list.length?'<div id="physics-more" class="physics-load-sentinel">继续向下滑动加载…</div>':''}`;const first=document.querySelector('.past-images img');if(first){first.fetchPriority='high';first.loading='eager';}mountCrops();const more=$('#physics-more');if(more)moreObserver.observe(more);}
+ const list=pool(context),visible=list.slice(0,limit);
+ offerQuiz(list);
+ $('#physics-count').textContent=`2019—2026 · ${list.length} 道题`;$('#physics-heading').textContent=`${groups[group]} · 逐题练习`;$('#physics-all-nav').classList.toggle('active',record!=='saved');$('#physics-saved-nav').classList.toggle('active',record==='saved');for(const [id,active] of [['physics-all-nav',record!=='saved'],['physics-saved-nav',record==='saved']]){if(active)$('#'+id).setAttribute('aria-current','page');else $('#'+id).removeAttribute('aria-current');}$('#physics-results').innerHTML=`<div class="result-row"><span>当前筛选 <strong>${list.length}</strong> 道题</span><span id="physics-shown">已显示 ${visible.length} 道</span></div>${visible.length?visible.map(card).join(''):'<div class="empty"><h2>没有符合条件的真题</h2><p>请调整章节、年份或记录筛选。</p></div>'}${visible.length<list.length?'<div id="physics-more" class="physics-load-sentinel">继续向下滑动加载…</div>':''}`;const first=document.querySelector('.past-images img');if(first){first.fetchPriority='high';first.loading='eager';}mountCrops();const more=$('#physics-more');if(more)moreObserver.observe(more);}
 const moreObserver=new IntersectionObserver(entries=>{
  const sentinel=$('#physics-more');
  if(!sentinel||!entries.some(entry=>entry.target===sentinel&&entry.isIntersecting))return;

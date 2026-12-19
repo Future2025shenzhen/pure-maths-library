@@ -16,7 +16,11 @@ export function openQuiz({pool, renderQuestion, save, refresh}) {
         !confirm(round.instant ? '退出本轮练习？' : '退出后将丢弃未提交的答案，确定退出？')) return;
     dialog.close();
   }
-  dialog.oncancel = event => { event.preventDefault(); close(); };
+  dialog.oncancel = event => {
+    event.preventDefault();
+    if (find('.mcq-sheet')) show(position);
+    else close();
+  };
   dialog.onclose = () => {
     dialog.remove();
     if (changed) refresh();
@@ -47,6 +51,10 @@ export function openQuiz({pool, renderQuestion, save, refresh}) {
           <label>题量 <input name="amount" type="number" inputmode="numeric" min="1" max="${pool.length}" required value="${Math.min(10,pool.length)}"> 道</label>
           <label><input name="endless" type="checkbox">不限题量</label>
         </div>
+        <div class="mcq-presets" aria-label="常用题量">
+          ${[5,10,20,30,40].filter(n => n <= pool.length).map(n =>
+            `<button type="button" value="${n}">${n} 题</button>`).join('')}
+        </div>
         <small class="mcq-hint"></small>
         <label><input name="saved" type="checkbox">答错自动收藏</label>
         <label><input name="done" type="checkbox">自动标记已做</label>
@@ -58,14 +66,23 @@ export function openQuiz({pool, renderQuestion, save, refresh}) {
       fields[key].disabled = !save;
       fields[key].checked = !!save && !!prefs?.[key];
     }
+    const presets = [...dialog.querySelectorAll('.mcq-presets button')];
+    for (const button of presets) {
+      button.onclick = () => {
+        fields.amount.value = button.value;
+        sync();
+      };
+    }
     function sync() {
       const instant = fields.mode.value === 'instant';
       fields.endless.parentElement.hidden = !instant;
       fields.amount.disabled = instant && fields.endless.checked;
+      find('.mcq-presets').hidden = !presets.length || fields.amount.disabled;
+      for (const button of presets) button.setAttribute('aria-pressed', String(fields.amount.value === button.value));
       find('.mcq-hint').textContent = fields.amount.disabled
         ? '刷完当前题库会重新打乱，可随时结束。' : `可选 1–${pool.length} 道，本轮不重复。`;
     }
-    form.onchange = sync;
+    form.oninput = sync;
     sync();
     form.onsubmit = event => {
       event.preventDefault();
@@ -97,15 +114,40 @@ export function openQuiz({pool, renderQuestion, save, refresh}) {
     summary();
   }
 
+  function answerSheet() {
+    const remaining = round.count - round.answered;
+    screen('答题卡', `
+      <div class="mcq-summary mcq-sheet">
+        <p>${remaining ? `还有 ${remaining} 道未答，点击题号继续` : '已全部作答，点击题号可修改答案'}</p>
+        <div class="mcq-row"><button class="resume">返回第 ${position+1} 题</button>
+          <button class="submit-round main-action">${remaining ? '继续未答题' : '确认交卷'}</button></div>
+        <div class="mcq-grid"></div>
+      </div>`);
+    find('.resume').onclick = () => show(position);
+    find('.submit-round').onclick = remaining ? () => show(round.items.findIndex(item => !item.choice)) : finish;
+    const grid = find('.mcq-grid');
+    round.items.forEach(({choice},i) => {
+      const button = document.createElement('button');
+      button.textContent = `${i+1} · ${choice || '—'}`;
+      button.setAttribute('aria-label', `第 ${i+1} 题，${choice || '未答'}`);
+      if (choice) button.className = 'answered';
+      if (i === position) button.setAttribute('aria-current','true');
+      button.onclick = () => show(i);
+      grid.append(button);
+    });
+  }
+
   function summary() {
     const total = round.answered, wrong = round.wrong.length, correct = total - wrong;
+    const retryPool = [...new Map(round.wrong.map(({question}) => [question.id,question])).values()];
     screen('本轮成绩', `
       <div class="mcq-summary">
         <strong>${Math.round(correct * 100 / total)}%</strong>
         <p>答对 ${correct} / ${total} 道 · 错题 ${wrong} 道</p>
         <small>${saveFailed ? '本机保存失败，请检查浏览器存储空间。' :
           [settings.saved && wrong && '错题已收藏',settings.done && '已标记已做'].filter(Boolean).join(' · ')}</small>
-        <div class="mcq-row"><button class="again main-action">再来一轮</button><button class="back">返回题库</button></div>
+        ${wrong ? `<button class="retry main-action">重练错题 · ${retryPool.length} 道</button>` : ''}
+        <div class="mcq-row"><button class="again ${wrong ? '' : 'main-action'}">再来一轮</button><button class="back">返回题库</button></div>
         <h3>答题回顾</h3><small>点击题号查看原题和答案</small>
         <div class="mcq-grid"></div>
       </div>`);
@@ -118,6 +160,10 @@ export function openQuiz({pool, renderQuestion, save, refresh}) {
       button.onclick = () => show(i);
       grid.append(button);
     });
+    if (wrong) find('.retry').onclick = () => {
+      round = new Session(retryPool, retryPool.length, true);
+      show(0);
+    };
     find('.back').onclick = close;
     find('.again').onclick = setup;
   }
@@ -150,8 +196,9 @@ export function openQuiz({pool, renderQuestion, save, refresh}) {
     next.hidden = last && (finished || (instant && count !== null) || (!instant && answered === count));
     next.disabled = instant && !choice;
     next.textContent = last && !instant ? '跳到未答题' : '下一题';
-    end.textContent = finished ? '返回成绩' : instant ? (answered === count ? '查看成绩' : '结束练习') : '交卷批改';
-    end.disabled = instant ? !answered : answered !== count;
+    end.textContent = finished ? '返回成绩' : instant ? (answered === count ? '查看成绩' : '结束练习') : answered === count ? '检查并交卷' : '答题卡';
+    end.disabled = instant && !answered;
+    if (count && !finished) find('progress').value = answered;
     end.classList.toggle('main-action', next.hidden);
   }
 
@@ -161,6 +208,7 @@ export function openQuiz({pool, renderQuestion, save, refresh}) {
     const {question} = items[i];
     const total = finished ? items.length : count;
     screen(`${finished ? '答题回顾' : instant ? '逐题批改' : '统一批改'} · ${i+1} / ${total ?? '∞'}`, `
+      ${count && !finished ? `<progress aria-label="已答题量" max="${count}"></progress>` : ''}
       <div class="mcq-content">
         <div class="mcq-row"><small></small><button class="mcq-zoom">放大题图</button></div>
         <div class="mcq-scroll"><div class="mcq-image"></div></div>
@@ -192,7 +240,7 @@ export function openQuiz({pool, renderQuestion, save, refresh}) {
       round.append();
       show(i+1);
     };
-    find('.end').onclick = finished ? summary : finish;
+    find('.end').onclick = finished ? summary : instant ? finish : answerSheet;
     update();
   }
 

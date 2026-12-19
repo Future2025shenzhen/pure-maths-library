@@ -87,3 +87,25 @@ dialog.mcq {
 .mcq-sheet .mcq-grid .answered { background: var(--soft); border-style: solid; }
 .mcq-sheet [aria-current] { outline: 2px solid var(--focus); }
 .mcq-summary small:empty { display: none; }
+.mcq .mcq-paper, .mcq-paper > div { display: flex; align-items: center; gap: 6px; }
+.mcq .mcq-paper > label { flex: 1; white-space: nowrap; padding: 9px 8px; }
+.mcq .mcq-paper > label:has(:indeterminate) { background: var(--soft); }
+.mcq .mcq-paper > div label { position: relative; min-width: 42px; padding: 9px 6px; text-align: center; }
+.mcq .mcq-paper > div input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.mcq .mcq-paper > div label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
+.mcq .mcq-paper > div label:has(:checked) { background: var(--ink); color: white; }
+.mcq .mcq-papers { border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+@media (max-width: 360px) {
+  .mcq .mcq-paper > div label { min-width: 37px; }
+  .mcq .mcq-paper > label { font-size: 14px; padding-inline: 5px; }
+}
+.mcq-paper span { margin-left: 6px; color: var(--muted); font-size: 12px; font-weight: 500; }
+@media (max-width: 390px) {
+  .mcq .mcq-paper > label { padding-block: 4px; line-height: 1.3; }
+  .mcq-paper span { display: block; margin-left: 26px; }
+}
+@media (max-height: 880px) {
+  .mcq .mcq-setup { gap: 10px; padding-block: 12px; }
+  .mcq .mcq-top { padding-block: 7px; }
+  .mcq .mcq-hint { margin-top: -4px; }
+}

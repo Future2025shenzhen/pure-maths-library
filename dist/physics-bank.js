@@ -1,6 +1,6 @@
 import {openQuiz} from './mcq.js?v=2';
 import {validAnswer} from './mcq-session.js?v=1';
-import {yearPicker} from './year-picker.js?v=1';
+import {yearPicker} from './year-picker.js?v=2';
 let picker;
 import {loadPracticeData} from './practice-data.js?v=5';
 import {createCropLoader,cropMarkup} from './pdf-crops.js?v=6';
@@ -136,7 +136,7 @@ async function init(){try{
 const yearInput=$('#physics-year');
 picker=yearPicker(yearInput.parentElement,bank.papers.map(p=>p.year),selectedYears||[+year],()=>{year='';limit=8;render();});
 yearInput.parentElement.hidden=true;
-if(new URLSearchParams(location.search).get('record')==='saved'){record='saved';$('#physics-record').value=record;}if(innerWidth<=700)$('#physics-filters').open=false;chapterControls();render();
+if(new URLSearchParams(location.search).get('record')==='saved'){record='saved';$('#physics-record').value=record;}chapterControls();render();
 mountAccountLink().catch(console.error).then(()=>{
  accountPending=false;
  if(account.enabled&&!account.user){state={saved:[],done:[]};notes={};document.body.classList.add('guest-mode');}

@@ -1,5 +1,5 @@
 import {practiceBridge,practiceKey} from './practice-links.js?v=1';
-import {yearPicker} from './year-picker.js?v=1';
+import {yearPicker} from './year-picker.js?v=2';
 let picker;
 import {createCropLoader,cropMarkup} from './pdf-crops.js?v=5';
 import {applyPastScope} from './past-scope.js?v=1';

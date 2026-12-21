@@ -47,10 +47,8 @@
 .trend g:is(:focus,:hover) circle { fill:var(--c0); stroke-width:5; }
 .weak,.history { margin-top:16px; }
 .weak .panel-heading { margin-bottom:13px; }
-.weak button { width:100%; display:grid; grid-template-columns:1.2fr 2fr 64px; align-items:center; gap:16px; text-align:right; }
-.weak button span { text-align:left; overflow-wrap:anywhere; }
 .track { height:9px; background:#eff2f2; border-radius:6px; }
-.track div { height:100%; background:linear-gradient(90deg,#7099a5,#30596a); border-radius:inherit; }
+.track > * { display:block; height:100%; background:linear-gradient(90deg,#7099a5,#30596a); border-radius:inherit; }
 .welcome { padding:clamp(22px,4vw,50px); grid-template-columns:1fr 1fr; align-items:center; gap:32px;
   background:radial-gradient(ellipse at 95% 15%,#eef3f4,transparent 48%),linear-gradient(114deg,white,#f9faf9); }
 .welcome h2 { font-size:24px; }
@@ -114,8 +112,6 @@ body:has(#editor[open]) { overflow:hidden; }
   #dates { display:grid; grid-template-columns:1fr 1fr; }
   .unit-list { gap:7px; }
   .unit-list button { padding:10px; }
-  .weak button { grid-template-columns:1fr auto; gap:6px; padding:9px 0; }
-  .weak b { grid-area:1/2; }
   .trend text { font-size:18px; }
   .history #search { width:100%; }
   .editor-head,.editor-foot,.editor-body { padding:12px; gap:6px; }
@@ -268,3 +264,42 @@ body:has(#editor[open]) { overflow:hidden; }
 .exam-crop img {position:absolute;max-width:none}
 .exam-preview a {display:inline-block;font-size:13px;margin:10px;color:var(--muted)}
 .exam-preview button {margin:8px}
+
+/* Question-type results share the dashboard's selected set of attempts. */
+#topic-order, #topic-scope { width:auto; min-height:44px; }
+.topic-overview, #topic-history {
+  display:flex; flex-wrap:wrap; gap:5px 22px; align-items:center; margin-bottom:12px;
+  padding:12px 14px; border-radius:10px; background:var(--soft); font-size:14px;
+}
+.topic-overview strong { color:var(--ink); font-size:17px; margin-left:4px; }
+.topic-overview span:last-child { color:var(--muted); margin-left:auto; }
+.topic-columns,.weak [data-topic] {
+  width:100%; display:grid; grid-template-columns:minmax(210px,1.5fr) 135px 90px minmax(80px,1fr) 65px;
+  align-items:center; gap:14px; padding:12px 10px; text-align:right;
+}
+.topic-columns { color:var(--muted); font-size:13px; margin-top:6px; padding-bottom:6px; }
+.topic-columns span:last-child {grid-column:4/-1}
+.topic-columns span:first-child,.topic-label {text-align:left; overflow-wrap:anywhere}
+.weak [data-topic] { border-top:1px solid var(--line); border-radius:0; }
+.weak [data-topic] b { font-size:16px; }
+.topic-label small { font-weight:400; margin-top:4px; line-height:1.5; }
+.topic-loss { color:#9a4f25; font-weight:500; }
+.topic-loss.full { color:var(--ink); }
+.weak summary { padding:12px 0; }
+#topic-history strong { margin-right:auto; overflow-wrap:anywhere; }
+#topic-history button { min-height:44px; }
+.analysis .topic-detail { color:var(--ink); font-weight:600; }
+.analysis .score-strip .topic-match { background:var(--soft); outline:1px solid var(--ink); }
+@media(max-width:800px) {
+  .topic-columns { display:none; }
+  #topic-rows { margin-top:12px; }
+  .weak [data-topic] { grid-template-columns:1fr auto; gap:6px; padding:13px 0; }
+  .weak [data-topic] b { grid-area:1/2; align-self:start; }
+  .weak [data-topic] .track { grid-column:1/-1; height:6px; }
+  .topic-marks { text-align:left; }
+  .topic-marks::before { content:"实得 / 满分  "; color:var(--muted); font-size:12px; font-weight:400; }
+  .topic-overview { gap:4px 14px; padding:10px; }
+  .topic-overview span:last-child { margin-left:0; }
+  #topic-history { gap:6px; }
+  #topic-history strong { width:100%; }
+}

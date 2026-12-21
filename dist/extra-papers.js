@@ -1,6 +1,6 @@
 import {openQuiz} from './mcq.js?v=2';
 import {validAnswer} from './mcq-session.js?v=1';
-import {yearPicker} from './year-picker.js?v=1';
+import {yearPicker} from './year-picker.js?v=2';
 let picker;
 import {igcseArchive} from './igcse-archive.js?v=1';
 import {chapterMatches, shuffle} from './core.js?v=15';
@@ -710,7 +710,6 @@ async function load() {
     $('extra-search').value = '';
     requestAnimationFrame(() => archive ? render() : switchRecord('all'));
   });
-  if (matchMedia('(max-width: 720px)').matches) $('extra-filter-panel').open=false;
   render();
 }
 import('./account-client.js').then(m=>m.mountAccountLink()).catch(console.error);

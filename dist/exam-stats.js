@@ -53,7 +53,14 @@ export function sortHistory(rows, order) {
   });
 }
 
+// The mark belongs to the whole question. Count it once per distinct topic,
+// including when two aliases on the same question resolve to the same label.
+export function questionTopics(q, defaults) {
+  return [...new Set([...(q.tags ?? defaults), ...(q.weak ?? [])].map(topicName))];
+}
+
 export function losses(attempts, catalog, types={}) {
+  const scores = new Map();
   const topics = new Map(), selectedTopics = new Map(), oldTopics = new Map(), reasons = new Map();
   let missed=0, legacy=false;
   for (const a of attempts) {
@@ -61,6 +68,15 @@ export function losses(attempts, catalog, types={}) {
     a.questions.forEach((q,i) => {
       const [max,...defaults] = catalog[a.paper][i];
       const lost = max - q.score;
+      const tags = types[a.paper]?.[i] || defaults;
+      for (const tag of questionTopics(q,tags)) {
+        const row = scores.get(tag) || {tag, earned:0, possible:0, questions:0, missed:0};
+        row.possible += max;
+        row.earned += q.score;
+        row.questions++;
+        if (lost) row.missed++;
+        scores.set(tag,row);
+      }
       if (!lost) return;
       missed++;
       const selected = causes(q);
@@ -68,7 +84,7 @@ export function losses(attempts, catalog, types={}) {
         reasons.set(name,(reasons.get(name)||0)+1);
       }
       if (q.weak===undefined) legacy=true;
-      const labels = reviewTags(q,types[a.paper]?.[i] || defaults);
+      const labels = reviewTags(q,tags);
       for (const tag of new Set(labels.map(topicName))) {
         for (const group of [topics, q.weak===undefined ? oldTopics : selectedTopics]) {
           const stat = group.get(tag) || {tag, lost:0, count:0};
@@ -81,6 +97,10 @@ export function losses(attempts, catalog, types={}) {
   }
   const sorted=group=>[...group.values()].sort((a,b) => b.count-a.count || b.lost-a.lost);
   return {
+    topicScores: [...scores.values()].map(row => ({
+      ...row, lost: row.possible-row.earned, rate: row.earned/row.possible,
+      marked: selectedTopics.get(row.tag)?.count || 0
+    })),
     missed, legacy, topics:sorted(topics), selectedTopics:sorted(selectedTopics), oldTopics:sorted(oldTopics),
     reasons: [...reasons].sort((a,b) => b[1]-a[1])
   };

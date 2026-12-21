@@ -195,3 +195,28 @@ assert.equal(new Map(result.reasons).get('方法不熟'),1);
 assert.equal(sortHistory(samples,'low')[0],marked);
 assert.deepEqual(samples,copy);
 console.log('PASS compact question types, multiple causes, selected weaknesses, preserved legacy data');
+
+// Score rates include full marks and unmarked losses. Different question
+// weights, aliases and overlapping tags must not distort a type's denominator.
+const typeCatalog={'P1-2025-1-base':[[3,'旧分类'],[7,'积分'],[6,'图像']]};
+const testPaper=Object.keys(typeCatalog)[0];
+const testTypes={[testPaper]:[['导数'],['积分'],['图像']]};
+const firstTry={paper:testPaper,date:'2026-01-01',questions:[
+  {score:0,weak:['导数'],tags:['求导','导数','积分']},
+  {score:7,weak:[]},
+  {score:3,weak:[],tags:['自定义']}
+]};
+const lastTry={paper:testPaper,date:'2026-01-02',questions:[
+  {score:3},{score:5},{score:6}
+]};
+const scoreRuns=[firstTry,lastTry,{...firstTry,draft:true}];
+const byType=rows=>new Map(losses(rows,typeCatalog,testTypes).topicScores.map(t=>[t.tag,t]));
+const stats=byType(scoreRuns);
+assert.deepEqual(stats.get('积分'),{tag:'积分',earned:12,possible:17,rate:12/17,lost:5,missed:2,questions:3,marked:0});
+assert.deepEqual(stats.get('导数'),{tag:'导数',earned:3,possible:6,rate:0.5,lost:3,missed:1,questions:2,marked:1});
+assert.equal(stats.get('图像').rate,1);
+assert.equal(stats.get('自定义').rate,0.5);
+assert.equal(byType(selectAttempts(scoreRuns,{scope:'first'})).get('导数').rate,0);
+assert.equal(byType(selectAttempts(scoreRuns,{scope:'last'})).get('积分').rate,5/7);
+assert.equal(byType([{...firstTry,draft:true}]).size,0);
+console.log('PASS weighted scores by type, aliases, overlapping tags, full marks, retakes and drafts');

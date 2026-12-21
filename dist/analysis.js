@@ -2,7 +2,7 @@ import {previousTypes} from './previous-types.js?v=1';
 import {startSync, retention, recoverChecks} from './exam-sync.js?v=5';
 import {mountPreviews,clearPreviews} from './exam-preview.js?v=1';
 import {account, mountAccountLink} from './account-client.js';
-import {total, selectAttempts, losses, causes, reviewTags, topicName, sortHistory} from './exam-stats.js?v=5';
+import {total, selectAttempts, losses, causes, reviewTags, topicName, questionTopics, sortHistory} from './exam-stats.js?v=6';
 
 const $ = id => document.getElementById(id);
 const units = ['P1','P2','P3','P4','S1','M1'];
@@ -147,11 +147,40 @@ function trend(list) {
     ${guides}<polygon fill="url(#fill)" points="${points[0].x},185 ${coords} ${points.at(-1).x},185"/>
     <polyline points="${coords}"/>${dots}${dates}</svg>`;
 }
-function topicPanel(items){
-  if(!items.length)return '';
-  const bars=items.map(t=>`<button data-topic="${esc(t.tag)}"><span>${esc(t.tag)}</span><div class="track"><div style="width:${100*t.count/items[0].count}%"></div></div><b>${t.count} 题</b></button>`);
-  return `<section class="panel weak"><div class="panel-heading"><h2>优先复习</h2><small>按勾选次数排序</small></div>${bars.slice(0,6).join('')}
-    ${bars.length>6?`<details><summary>其余 ${bars.length-6} 个题型</summary>${bars.slice(6).join('')}</details>`:''}</section>`;
+let topicOrder = 'lost', topicStats = [];
+const percentage = rate => +(rate * 100).toFixed(1) + '%';
+function topicRows() {
+  const ordered = [...topicStats].sort((a,b) => {
+    const primary = topicOrder === 'rate' ? a.rate-b.rate : b[topicOrder]-a[topicOrder];
+    return primary || b.lost-a.lost || a.rate-b.rate || b.possible-a.possible;
+  });
+  const rows = ordered.map(t => `<button type="button" data-topic="${esc(t.tag)}">
+    <span class="topic-label">${esc(t.tag)}
+      <small>共 ${t.questions} 题 · 失分 ${t.missed} 题 · 勾选 ${t.marked} 题</small>
+    </span>
+    <span class="topic-marks">${t.earned} / ${t.possible} 分</span>
+    <span class="topic-loss${t.lost?"":" full"}">${t.lost ? '丢 '+t.lost+' 分' : '满分'}</span>
+    <span class="track"><span style="width:${100*t.rate}%"></span></span>
+    <b>${percentage(t.rate)}</b>
+  </button>`);
+  return rows.slice(0,6).join('') + (rows.length>6 ?
+    `<details><summary>其余 ${rows.length-6} 个题型</summary>${rows.slice(6).join('')}</details>` : '');
+}
+function topicPanel(items, earned, possible) {
+  topicStats = items;
+  const orders = [['lost','失分最多'],['rate','得分率最低'],['marked','勾选最多'],['possible','总分最高']];
+  return `<section class="panel weak">
+    <div class="panel-heading"><h2>优先复习</h2>
+      <select id="topic-order" aria-label="题型排序">${orders.map(([key,label]) =>
+        `<option value="${key}" ${topicOrder===key?'selected':''}>${label}</option>`).join('')}</select>
+    </div>
+    <div class="topic-overview"><span>整卷合计 <strong>${earned} / ${possible} 分</strong></span>
+      <span>得分率 <strong>${percentage(earned/possible)}</strong></span><span>共 ${items.length} 个题型</span></div>
+    <small>点击题型查看相关试卷和逐题得分。得分率按累计实得分 ÷ 累计满分计算。</small>
+    <small>一道题涉及多个题型时，每个题型都计入整题分数，整卷合计只计算一次。</small>
+    <div class="topic-columns"><span>题型</span><span>实得 / 满分</span><span>失分</span><span>得分率</span></div>
+    <div id="topic-rows">${topicRows()}</div>
+  </section>`;
 }
 function dashboard(list) {
   if (!list.length) {
@@ -165,14 +194,14 @@ function dashboard(list) {
   const times = list.map(a=>a.duration).filter(Boolean);
   const split = list.filter(a=>a.review !== undefined);
   const breakdown = split.length ? `<small>分项记录 ${split.length} 次 · 平均做题 ${average(split.map(a=>a.duration-a.review))} 分钟，检查 ${average(split.map(a=>a.review))} 分钟</small>` : '';
-  const {selectedTopics,reasons:errors,missed} = losses(list,catalog,types);
+  const {topicScores,reasons:errors,missed} = losses(list,catalog,types);
   const timed = list.filter(a=>a.duration && a.duration<=90).length;
   const metrics = [['平均分',average(scores),'/ 75'],['最高分',Math.max(...scores),'/ 75'],['平均总用时',average(times),'分钟'],['已完成',list.length,'次']];
   return `<div class="metrics">${metrics.map(([label,n,unit])=>`<div><span>${label}</span><strong>${n}</strong> <small>${unit}</small></div>`).join('')}</div>
     <div class="charts"><section class="panel"><div class="panel-heading"><h2>成绩走势</h2><small>按作答日期 · 满分 75</small></div>${trend(list)}${times.length?`<small>已填写用时的 ${times.length} 次中，${timed} 次在 90 分钟内完成。</small>${breakdown}`:''}</section>
     <section class="panel"><h2>失分原因</h2>${missed ? `<small>共 ${missed} 道失分题 · 同一题可有多个原因</small>
     ${errors.map(([name,n])=>`<div class="reason"><span>${esc(name)}</span><div class="track"><div style="width:${100*n/missed}%"></div></div><b>${n} 题</b></div>`).join('')}` : '<p>全部满分，没有失分记录。</p>'}</section></div>
-    ${topicPanel(selectedTopics)}`;
+    ${topicPanel(topicScores,scores.reduce((sum,n)=>sum+n,0),list.length*75)}`;
 }
 let reviewFilter='';
 function syncExpand() {
@@ -183,12 +212,23 @@ function syncExpand() {
 function historyRows() {
   const open=new Set([...$('history').querySelectorAll('details[open]')].map(row=>row.dataset.id));
   const term = $('search').value.trim().toLowerCase();
+  const related = new Map();
+  const scope = $('topic-scope').value;
+  $('topic-history').hidden = !reviewFilter;
+  $('topic-history').querySelector('strong').textContent = reviewFilter;
   const matches=visible.filter(a=>{
-    if(reviewFilter)return !a.draft && a.questions.some((q,i)=>{
-      const [max,...defaults]=catalog[a.paper][i];
-      return q.score<max && q.weak!==undefined &&
-        reviewTags(q,types[a.paper]?.[i]||defaults).map(topicName).includes(reviewFilter);
-    });
+    if(reviewFilter){
+      if(a.draft)return false;
+      const indices = new Set();
+      a.questions.forEach((q,i)=>{
+        const max=catalog[a.paper][i][0];
+        if(scope!=='all' && q.score===max)return;
+        if(scope==='marked' && !q.weak?.map(topicName).includes(reviewFilter))return;
+        if(questionTopics(q,defaultTypes(a.paper,i)).includes(reviewFilter))indices.add(i);
+      });
+      related.set(a.id,indices);
+      return indices.size>0;
+    }
     return [a.paper,paperName(a.paper),a.date,a.reflection,...a.questions.flatMap((q,i)=>[q.note,...causes(q),...(q.tags||catalog[a.paper][i].slice(1)),...reviewTags(q,defaultTypes(a.paper,i)).map(topicName)])].join(' ').toLowerCase().includes(term);
   });
   const rows=sortHistory(matches,'newest');
@@ -201,21 +241,24 @@ function historyRows() {
     const timeDiff = index>0 && a.duration && runs[index-1].duration ? a.duration-runs[index-1].duration : null;
     const timing = timeDiff===null ? '' : ' · 用时 '+(timeDiff>0?'+':'')+timeDiff+' 分钟';
     const delta = diff===null ? '' : `<small class="delta ${diff<0?'down':''}">较上次 ${diff>0?'+':''}${diff} 分${timing}</small>`;
+    const indices=related.get(a.id);
+    const detail=indices ? [...indices].map(i=>
+      'Q'+(i+1)+' '+a.questions[i].score+'/'+catalog[a.paper][i][0]+' 分').join(' · ') : '';
     const review=a.questions.map((q,i)=>{
       const [max]=catalog[a.paper][i];
-      if(q.score===null || q.score===max)return '';
+      if(q.score===null || q.score===max || (indices && !indices.has(i)))return '';
       const labels=reviewTags(q,defaultTypes(a.paper,i));
       return `<li><b>Q${i+1}</b><span>${causes(q).map(esc).join('、')||'未标错因'}</span>
         ${labels.length?`<span class="review-tags">${q.weak===undefined?'题型':'复习'} · ${labels.map(esc).join('、')}</span>`:''}</li>`;
     }).join('');
-    return `<details class="history-item" data-paper-key="${a.paper}" data-id="${a.id}" ${open.has(a.id)?'open':''}><summary><span><strong>${paperName(a.paper)}</strong><small>${a.date} · ${a.draft?'草稿':'第 '+(index+1)+' 次'}${a.duration?' · 共 '+a.duration+' 分钟':''}</small></span>
+    return `<details class="history-item" data-paper-key="${a.paper}" data-id="${a.id}" ${open.has(a.id)?'open':''}><summary><span><strong>${paperName(a.paper)}</strong><small>${a.date} · ${a.draft?'草稿':'第 '+(index+1)+' 次'}${a.duration?' · 共 '+a.duration+' 分钟':''}</small>${detail?`<small class="topic-detail">${detail}</small>`:''}</span>
       <span class="run-score"><b>${a.draft?a.questions.filter(q=>q.score!==null).length+' 题已填':total(a)+' / 75'}</b>${delta}</span></summary>
       ${a.review!==undefined?`<small>做题 ${a.duration-a.review} 分钟 · 检查 ${a.review} 分钟</small>`:''}
       <ial-grade paper="${a.paper}" score="${a.draft?'':total(a)}"></ial-grade>
       <div class="row-tools"><button data-edit="${a.id}">${a.draft?'继续录入':'查看与编辑'}</button>${a.draft?'':`<button data-again="${a.paper}">再做一次</button>`}<button data-delete="${a.id}">删除</button></div>
       <small>点击题号查看原题和答案</small><div class="score-strip" aria-label="逐题得分，点击查看该题">${a.questions.map((q,i)=>{
         const max=catalog[a.paper][i][0];
-        return `<button type="button" data-preview="${i+1}" aria-expanded="false" aria-label="查看第 ${i+1} 题原题，得 ${q.score??"—"} 分，满分 ${max}" style="--rate:${100*q.score/max}%"><span>Q${i+1}</span>${q.score??"—"}/${max}</button>`;
+        return `<button type="button" data-preview="${i+1}" ${indices?.has(i)?'class="topic-match"':''} aria-expanded="false" aria-label="查看第 ${i+1} 题原题，得 ${q.score??"—"} 分，满分 ${max}" style="--rate:${100*q.score/max}%"><span>Q${i+1}</span>${q.score??"—"}/${max}</button>`;
       }).join('')}</div><div class="exam-preview" hidden></div>
       ${review?`<ul class="review-list">${review}</ul>`:""}
       ${a.reflection?`<p>${esc(a.reflection)}</p>`:''}</details>`;
@@ -598,6 +641,13 @@ function reset() {
 function wire() {
   for(const id of ['unit','range','from','to','scope']) $(id).onchange=render;
   $('search').oninput=()=>{reviewFilter='';historyRows();};
+  $('topic-scope').onchange=historyRows;
+  $('topic-clear').onclick=()=>{reviewFilter='';$('search').value='';historyRows();$('search').focus();};
+  $('dashboard').onchange=e=>{
+    if(e.target.id!=='topic-order')return;
+    topicOrder=e.target.value;
+    $('topic-rows').innerHTML=topicRows();
+  };
   $('history').addEventListener('toggle',syncExpand,true);
   $('expand-all').onclick=()=>{
     const rows=[...$('history').querySelectorAll('details')];
@@ -718,6 +768,7 @@ function wire() {
     if('start' in data)openEditor();
     if('reset' in data)reset();
     if(data.topic){
+      $('topic-scope').value=topicOrder==='marked' && topicStats.some(t=>t.tag===data.topic && t.marked) ? 'marked' : 'all';
       reviewFilter=data.topic;$('search').value=data.topic;historyRows();
       $('search').scrollIntoView({block:'center'});
     }

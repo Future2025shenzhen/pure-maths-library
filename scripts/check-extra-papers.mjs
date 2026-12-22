@@ -212,11 +212,23 @@ const lastTry={paper:testPaper,date:'2026-01-02',questions:[
 const scoreRuns=[firstTry,lastTry,{...firstTry,draft:true}];
 const byType=rows=>new Map(losses(rows,typeCatalog,testTypes).topicScores.map(t=>[t.tag,t]));
 const stats=byType(scoreRuns);
-assert.deepEqual(stats.get('积分'),{tag:'积分',earned:12,possible:17,rate:12/17,lost:5,missed:2,questions:3,marked:0});
-assert.deepEqual(stats.get('导数'),{tag:'导数',earned:3,possible:6,rate:0.5,lost:3,missed:1,questions:2,marked:1});
+assert.deepEqual(stats.get('积分'),{tag:'积分',earned:12,possible:17,rate:12/17,lost:0,questions:3,marked:0});
+assert.deepEqual(stats.get('导数'),{tag:'导数',earned:3,possible:6,rate:0.5,lost:3,questions:2,marked:1});
 assert.equal(stats.get('图像').rate,1);
 assert.equal(stats.get('自定义').rate,0.5);
 assert.equal(byType(selectAttempts(scoreRuns,{scope:'first'})).get('导数').rate,0);
 assert.equal(byType(selectAttempts(scoreRuns,{scope:'last'})).get('积分').rate,5/7);
 assert.equal(byType([{...firstTry,draft:true}]).size,0);
 console.log('PASS weighted scores by type, aliases, overlapping tags, full marks, retakes and drafts');
+
+// One 9-mark question, four marks lost. Unchecked and legacy tags carry no loss.
+const trig=['辅助角公式','解三角方程'];
+for (const [weak,expected] of [[undefined,[0,0]],[[],[0,0]],[[trig[0]],[4,0]],[trig,[4,4]]]) {
+  const attempt={paper:testPaper,questions:[{score:5,tags:trig,weak}]};
+  const report=losses([attempt],{[testPaper]:[[9,...trig]]});
+  assert.deepEqual(report.topicScores.map(t=>t.lost),expected);
+  assert(report.topicScores.every(t=>t.rate===5/9 && t.earned===5 && t.possible===9));
+  assert.equal(report.missed,1);
+  assert.equal(total(attempt),5);
+}
+console.log('PASS full loss per checked topic, unchanged actual scores and paper total');

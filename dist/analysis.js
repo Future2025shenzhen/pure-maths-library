@@ -2,7 +2,7 @@ import {previousTypes} from './previous-types.js?v=1';
 import {startSync, retention, recoverChecks} from './exam-sync.js?v=5';
 import {mountPreviews,clearPreviews} from './exam-preview.js?v=1';
 import {account, mountAccountLink} from './account-client.js';
-import {total, selectAttempts, losses, causes, reviewTags, topicName, questionTopics, sortHistory} from './exam-stats.js?v=6';
+import {total, selectAttempts, losses, causes, reviewTags, topicName, questionTopics, sortHistory} from './exam-stats.js?v=7';
 
 const $ = id => document.getElementById(id);
 const units = ['P1','P2','P3','P4','S1','M1'];
@@ -147,7 +147,7 @@ function trend(list) {
     ${guides}<polygon fill="url(#fill)" points="${points[0].x},185 ${coords} ${points.at(-1).x},185"/>
     <polyline points="${coords}"/>${dots}${dates}</svg>`;
 }
-let topicOrder = 'lost', topicStats = [];
+let topicOrder = 'lost', topicStats = [], topicExpanded = true;
 const percentage = rate => +(rate * 100).toFixed(1) + '%';
 function topicRows() {
   const ordered = [...topicStats].sort((a,b) => {
@@ -156,10 +156,10 @@ function topicRows() {
   });
   const rows = ordered.map(t => `<button type="button" data-topic="${esc(t.tag)}">
     <span class="topic-label">${esc(t.tag)}
-      <small>共 ${t.questions} 题 · 失分 ${t.missed} 题 · 勾选 ${t.marked} 题</small>
+      <small>共 ${t.questions} 题 · 勾选 ${t.marked} 题</small>
     </span>
     <span class="topic-marks">${t.earned} / ${t.possible} 分</span>
-    <span class="topic-loss${t.lost?"":" full"}">${t.lost ? '丢 '+t.lost+' 分' : '满分'}</span>
+    <span class="topic-loss${t.lost?"":" full"}"><span>勾选失分 </span>${t.lost} 分</span>
     <span class="track"><span style="width:${100*t.rate}%"></span></span>
     <b>${percentage(t.rate)}</b>
   </button>`);
@@ -168,18 +168,22 @@ function topicRows() {
 }
 function topicPanel(items, earned, possible) {
   topicStats = items;
-  const orders = [['lost','失分最多'],['rate','得分率最低'],['marked','勾选最多'],['possible','总分最高']];
+  const orders = [['lost','勾选失分最多'],['rate','得分率最低'],['marked','勾选最多'],['possible','总分最高']];
   return `<section class="panel weak">
-    <div class="panel-heading"><h2>优先复习</h2>
-      <select id="topic-order" aria-label="题型排序">${orders.map(([key,label]) =>
+    <div class="panel-heading"><h2><button type="button" id="topic-toggle" aria-expanded="${topicExpanded}" aria-controls="topic-content">
+        优先复习 <span>${topicExpanded?'收起 ▴':'展开 ▾'}</span>
+      </button></h2>
+      <select id="topic-order" ${topicExpanded?"":"hidden"} aria-label="题型排序">${orders.map(([key,label]) =>
         `<option value="${key}" ${topicOrder===key?'selected':''}>${label}</option>`).join('')}</select>
     </div>
+    <div id="topic-content" ${topicExpanded?"":"hidden"}>
     <div class="topic-overview"><span>整卷合计 <strong>${earned} / ${possible} 分</strong></span>
       <span>得分率 <strong>${percentage(earned/possible)}</strong></span><span>共 ${items.length} 个题型</span></div>
-    <small>点击题型查看相关试卷和逐题得分。得分率按累计实得分 ÷ 累计满分计算。</small>
-    <small>一道题涉及多个题型时，每个题型都计入整题分数，整卷合计只计算一次。</small>
-    <div class="topic-columns"><span>题型</span><span>实得 / 满分</span><span>失分</span><span>得分率</span></div>
+    <small>只给勾选的「不熟练的题型」记失分。多选时每个题型都记整题失分，整卷只扣一次。</small>
+    <small>实得分、满分和得分率按全部相关题计算。点击题型可查看逐题得分。</small>
+    <div class="topic-columns"><span>题型</span><span>实得 / 满分</span><span>勾选失分</span><span>得分率</span></div>
     <div id="topic-rows">${topicRows()}</div>
+    </div>
   </section>`;
 }
 function dashboard(list) {
@@ -767,8 +771,14 @@ function wire() {
     if(data.unit)openEditor(orderedKeys.find(k=>k.startsWith(data.unit+'-')));
     if('start' in data)openEditor();
     if('reset' in data)reset();
+    if(target.id==='topic-toggle'){
+      topicExpanded=!topicExpanded;
+      target.setAttribute('aria-expanded',String(topicExpanded));
+      target.querySelector('span').textContent=topicExpanded?'收起 ▴':'展开 ▾';
+      $('topic-content').hidden=$('topic-order').hidden=!topicExpanded;
+    }
     if(data.topic){
-      $('topic-scope').value=topicOrder==='marked' && topicStats.some(t=>t.tag===data.topic && t.marked) ? 'marked' : 'all';
+      $('topic-scope').value=['lost','marked'].includes(topicOrder) && topicStats.some(t=>t.tag===data.topic && t.marked) ? 'marked' : 'all';
       reviewFilter=data.topic;$('search').value=data.topic;historyRows();
       $('search').scrollIntoView({block:'center'});
     }

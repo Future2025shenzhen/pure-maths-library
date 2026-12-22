@@ -9,11 +9,11 @@
 <link rel="stylesheet" href="account.css?v=5">
 <link rel="stylesheet" href="site-theme.css?v=4">
 <link rel="stylesheet" href="study-header.css?v=1">
-<link rel="stylesheet" href="analysis.css?v=10">
+<link rel="stylesheet" href="analysis.css?v=11">
 <link rel="preload" as="fetch" href="data/exam-analysis.json?v=3" crossorigin>
 <script defer src="practice-start.js?v=2"></script>
 <script type="module" src="ial-grades.js?v=1"></script>
-<script type="module" src="analysis.js?v=16"></script>
+<script type="module" src="analysis.js?v=17"></script>
 <style>
 #login-tip{box-sizing:border-box;width:min(410px,92vw);margin:auto;padding:24px;border:1px solid #dce6e5;border-radius:16px;color:#193436;background:white}
 #login-tip::backdrop{background:#152d325c}
@@ -67,7 +67,7 @@
    <div id="topic-history" hidden>
     <strong></strong>
     <select id="topic-scope" aria-label="相关题目范围">
-     <option value="all">全部相关题</option><option value="missed">仅失分题</option><option value="marked">仅勾选题</option>
+     <option value="all">全部相关题</option><option value="missed">整题有失分</option><option value="marked">仅勾选失分题</option>
     </select>
     <button type="button" id="topic-clear">清除筛选</button>
    </div>

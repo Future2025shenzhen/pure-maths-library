@@ -266,6 +266,8 @@ body:has(#editor[open]) { overflow:hidden; }
 .exam-preview button {margin:8px}
 
 /* Question-type results share the dashboard's selected set of attempts. */
+#topic-toggle { font:inherit; min-height:44px; padding-inline:0 8px; }
+#topic-toggle span { font-size:14px; margin-left:6px; }
 #topic-order, #topic-scope { width:auto; min-height:44px; }
 .topic-overview, #topic-history {
   display:flex; flex-wrap:wrap; gap:5px 22px; align-items:center; margin-bottom:12px;
@@ -284,6 +286,7 @@ body:has(#editor[open]) { overflow:hidden; }
 .weak [data-topic] b { font-size:16px; }
 .topic-label small { font-weight:400; margin-top:4px; line-height:1.5; }
 .topic-loss { color:#9a4f25; font-weight:500; }
+.topic-loss span { display:none; }
 .topic-loss.full { color:var(--ink); }
 .weak summary { padding:12px 0; }
 #topic-history strong { margin-right:auto; overflow-wrap:anywhere; }
@@ -296,6 +299,7 @@ body:has(#editor[open]) { overflow:hidden; }
   .weak [data-topic] { grid-template-columns:1fr auto; gap:6px; padding:13px 0; }
   .weak [data-topic] b { grid-area:1/2; align-self:start; }
   .weak [data-topic] .track { grid-column:1/-1; height:6px; }
+  .topic-loss span { display:inline; }
   .topic-marks { text-align:left; }
   .topic-marks::before { content:"实得 / 满分  "; color:var(--muted); font-size:12px; font-weight:400; }
   .topic-overview { gap:4px 14px; padding:10px; }

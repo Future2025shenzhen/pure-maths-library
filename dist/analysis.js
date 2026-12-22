@@ -2,7 +2,7 @@ import {previousTypes} from './previous-types.js?v=1';
 import {startSync, retention, recoverChecks} from './exam-sync.js?v=5';
 import {mountPreviews,clearPreviews} from './exam-preview.js?v=1';
 import {account, mountAccountLink} from './account-client.js';
-import {total, selectAttempts, losses, causes, reviewTags, topicName, questionTopics, sortHistory} from './exam-stats.js?v=7';
+import {total, selectAttempts, losses, causes, reviewTags, topicName, questionTopics, sortHistory} from './exam-stats.js?v=8';
 
 const $ = id => document.getElementById(id);
 const units = ['P1','P2','P3','P4','S1','M1'];
@@ -180,8 +180,8 @@ function topicPanel(items, earned, possible) {
     <div class="topic-overview"><span>整卷合计 <strong>${earned} / ${possible} 分</strong></span>
       <span>得分率 <strong>${percentage(earned/possible)}</strong></span><span>共 ${items.length} 个题型</span></div>
     <small>只给勾选的「不熟练的题型」记失分。多选时每个题型都记整题失分，整卷只扣一次。</small>
-    <small>实得分、满分和得分率按全部相关题计算。点击题型可查看逐题得分。</small>
-    <div class="topic-columns"><span>题型</span><span>实得 / 满分</span><span>勾选失分</span><span>得分率</span></div>
+    <small>题型得分 = 相关题满分之和 − 勾选失分。未勾选时得分率为 100%。点击题型可查看原题实际得分。</small>
+    <div class="topic-columns"><span>题型</span><span>题型得分 / 满分</span><span>勾选失分</span><span>得分率</span></div>
     <div id="topic-rows">${topicRows()}</div>
     </div>
   </section>`;

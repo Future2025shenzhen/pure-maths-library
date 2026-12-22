@@ -196,7 +196,7 @@ assert.equal(sortHistory(samples,'low')[0],marked);
 assert.deepEqual(samples,copy);
 console.log('PASS compact question types, multiple causes, selected weaknesses, preserved legacy data');
 
-// Score rates include full marks and unmarked losses. Different question
+// Only explicitly selected losses reduce topic scores. Different question
 // weights, aliases and overlapping tags must not distort a type's denominator.
 const typeCatalog={'P1-2025-1-base':[[3,'旧分类'],[7,'积分'],[6,'图像']]};
 const testPaper=Object.keys(typeCatalog)[0];
@@ -212,12 +212,12 @@ const lastTry={paper:testPaper,date:'2026-01-02',questions:[
 const scoreRuns=[firstTry,lastTry,{...firstTry,draft:true}];
 const byType=rows=>new Map(losses(rows,typeCatalog,testTypes).topicScores.map(t=>[t.tag,t]));
 const stats=byType(scoreRuns);
-assert.deepEqual(stats.get('积分'),{tag:'积分',earned:12,possible:17,rate:12/17,lost:0,questions:3,marked:0});
+assert.deepEqual(stats.get('积分'),{tag:'积分',earned:17,possible:17,rate:1,lost:0,questions:3,marked:0});
 assert.deepEqual(stats.get('导数'),{tag:'导数',earned:3,possible:6,rate:0.5,lost:3,questions:2,marked:1});
 assert.equal(stats.get('图像').rate,1);
-assert.equal(stats.get('自定义').rate,0.5);
+assert.equal(stats.get('自定义').rate,1);
 assert.equal(byType(selectAttempts(scoreRuns,{scope:'first'})).get('导数').rate,0);
-assert.equal(byType(selectAttempts(scoreRuns,{scope:'last'})).get('积分').rate,5/7);
+assert.equal(byType(selectAttempts(scoreRuns,{scope:'last'})).get('积分').rate,1);
 assert.equal(byType([{...firstTry,draft:true}]).size,0);
 console.log('PASS weighted scores by type, aliases, overlapping tags, full marks, retakes and drafts');
 
@@ -227,8 +227,16 @@ for (const [weak,expected] of [[undefined,[0,0]],[[],[0,0]],[[trig[0]],[4,0]],[t
   const attempt={paper:testPaper,questions:[{score:5,tags:trig,weak}]};
   const report=losses([attempt],{[testPaper]:[[9,...trig]]});
   assert.deepEqual(report.topicScores.map(t=>t.lost),expected);
-  assert(report.topicScores.every(t=>t.rate===5/9 && t.earned===5 && t.possible===9));
+  assert(report.topicScores.every((t,i)=>t.rate===(9-expected[i])/9 && t.earned===9-expected[i] && t.possible===9));
   assert.equal(report.missed,1);
   assert.equal(total(attempt),5);
 }
-console.log('PASS full loss per checked topic, unchanged actual scores and paper total');
+console.log('PASS full loss per checked topic, consistent topic rates and unchanged paper total');
+
+// Unmarked losses on other questions must not reduce a partially marked topic.
+const mixedRows = losses([{paper:testPaper, questions:[
+  {score:48,weak:['P3导数']}, {score:48,weak:[]}, {score:81,weak:[]}
+]}],{[testPaper]:[[50,'P3导数'],[52,'P3导数','解三角方程'],[85,'解三角方程']]}).topicScores;
+assert.deepEqual(mixedRows.map(t=>[t.earned,t.possible,t.lost,t.rate]),[
+  [100,102,2,100/102],[137,137,0,1]
+]);

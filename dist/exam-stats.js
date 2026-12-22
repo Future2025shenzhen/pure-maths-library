@@ -70,9 +70,8 @@ export function losses(attempts, catalog, types={}) {
       const lost = max - q.score;
       const tags = types[a.paper]?.[i] || defaults;
       for (const tag of questionTopics(q,tags)) {
-        const row = scores.get(tag) || {tag, earned:0, possible:0, questions:0};
+        const row = scores.get(tag) || {tag, possible:0, questions:0};
         row.possible += max;
-        row.earned += q.score;
         row.questions++;
         scores.set(tag,row);
       }
@@ -96,12 +95,12 @@ export function losses(attempts, catalog, types={}) {
   }
   const sorted=group=>[...group.values()].sort((a,b) => b.count-a.count || b.lost-a.lost);
   return {
-    topicScores: [...scores.values()].map(row => ({
-      // Actual scores cover all related questions. Only explicit checks assign losses.
-      ...row, rate: row.earned/row.possible,
-      lost: selectedTopics.get(row.tag)?.lost || 0,
-      marked: selectedTopics.get(row.tag)?.count || 0
-    })),
+    topicScores: [...scores.values()].map(row => {
+      // Every related question contributes its maximum. Only checked losses reduce it.
+      const {lost=0, count=0} = selectedTopics.get(row.tag) || {};
+      const earned = row.possible - lost;
+      return {...row, earned, lost, marked:count, rate:earned/row.possible};
+    }),
     missed, legacy, topics:sorted(topics), selectedTopics:sorted(selectedTopics), oldTopics:sorted(oldTopics),
     reasons: [...reasons].sort((a,b) => b[1]-a[1])
   };

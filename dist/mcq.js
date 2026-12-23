@@ -3,11 +3,18 @@ import {Session} from './mcq-session.js?v=1';
 const preferences = 'pure-mcq-options-v1';
 const options = ['A','B','C','D'];
 
-export function openQuiz({pool, initialPaper = '', tiers = false, renderQuestion, save, refresh}) {
+export function openQuiz({pool, chapters=[], initialChapters=null, cross=true, initialPaper = '', tiers = false, renderQuestion, save, refresh}) {
   const codes = [...new Set(pool.map(q => q.paper))].sort();
   const groups = [...new Set(codes.map(code => code[0]))];
   const selected = new Set(codes.filter(code => code.startsWith(initialPaper)));
-  const counts = new Map(codes.map(code => [code, pool.filter(q => q.paper === code).length]));
+  let chosen = initialChapters===null ? null : new Set(initialChapters);
+  function matches(q) {
+    if (!selected.has(q.paper)) return false;
+    if (chosen===null) return true;
+    const topics=q.topics || [];
+    return topics.length>0 && (cross ? topics.some(id=>chosen.has(id)) :
+      q.complete && topics.every(id=>chosen.has(id)));
+  }
   const dialog = document.createElement('dialog');
   dialog.className = 'mcq';
   dialog.setAttribute('aria-labelledby','mcq-title');
@@ -56,6 +63,13 @@ export function openQuiz({pool, initialPaper = '', tiers = false, renderQuestion
             </div>`).join('')}
           <small class="mcq-total" role="status"></small>
         </fieldset>
+        <fieldset class="quiz-chapters" ${chapters.length?'':'hidden'}>
+          <legend>章节 · 可多选</legend>
+          <div class="mcq-row"><button type="button" class="all-topics">全部章节</button>
+            <button type="button" class="clear-topics">清空</button></div>
+          <div class="chapter-list" style="display:grid;gap:6px;max-height:26dvh;overflow:auto"></div>
+          <label><input type="checkbox" name="cross">允许跨章节<small>关闭后仅抽取考点已确认且全部在所选范围内的题目。</small></label>
+        </fieldset>
         <fieldset><legend>批改方式</legend>
           <label><input type="radio" name="mode" value="instant" checked>逐题批改<small>选完立即显示对错，答案锁定</small></label>
           <label><input type="radio" name="mode" value="batch">统一批改<small>全部答完再交卷，提交前可改选</small></label>
@@ -88,6 +102,22 @@ export function openQuiz({pool, initialPaper = '', tiers = false, renderQuestion
     }
     const variants = [...form.querySelectorAll('[name=variant]')];
     const parents = [...form.querySelectorAll('[name=group]')];
+    const chapterBoxes=chapters.map(({name,ids})=>{
+      const label=document.createElement('label'), box=document.createElement('input');
+      box.type='checkbox';
+      label.append(box,name);
+      find('.chapter-list').append(label);
+      box.onchange=()=>{
+        if(chosen===null)chosen=new Set();
+        for(const id of ids)if(box.checked)chosen.add(id);else chosen.delete(id);
+        syncPapers();
+      };
+      return box;
+    });
+    find('.all-topics').onclick=()=>{chosen=null;syncPapers();};
+    find('.clear-topics').onclick=()=>{chosen=new Set();syncPapers();};
+    fields.cross.checked=cross;
+    fields.cross.onchange=()=>{cross=fields.cross.checked;syncPapers();};
     function syncPapers(input) {
       if (input) {
         for (const code of codes) {
@@ -102,8 +132,15 @@ export function openQuiz({pool, initialPaper = '', tiers = false, renderQuestion
         box.checked = subset.every(v => v.checked);
         box.indeterminate = !box.checked && subset.some(v => v.checked);
       }
-      const total = [...selected].reduce((n, code) => n + counts.get(code), 0);
-      find('.mcq-total').textContent = total ? `已选 ${total} 道 · 勾选整组或单独选择卷号` : '请至少选择一个卷号';
+      find('.all-topics').setAttribute('aria-pressed',String(chosen===null));
+      fields.cross.disabled=chosen===null;
+      chapterBoxes.forEach((box,i)=>{
+        const ids=chapters[i].ids;
+        box.checked=!!chosen && ids.every(id=>chosen.has(id));
+        box.indeterminate=!!chosen && !box.checked && ids.some(id=>chosen.has(id));
+      });
+      const total=pool.filter(matches).length;
+      find('.mcq-total').textContent = total ? `已选 ${total} 道 · 勾选整组或单独选择卷号` : !selected.size ? '请至少选择一个卷号' : chosen?.size===0 ? '请至少选择一个章节' : '当前范围没有符合条件的题目，请调整章节或卷号';
       find('.main-action').disabled = !total;
       fields.amount.max = total;
       if (total && fields.amount.valueAsNumber > total) fields.amount.value = total;
@@ -135,7 +172,8 @@ export function openQuiz({pool, initialPaper = '', tiers = false, renderQuestion
       if (save) {
         try { localStorage.setItem(preferences,JSON.stringify(settings)); } catch {}
       }
-      const questions = pool.filter(q => selected.has(q.paper));
+      const questions = pool.filter(matches);
+      if (!questions.length) return;
       round = new Session(questions, fields.amount.disabled ? null : fields.amount.valueAsNumber,
         fields.mode.value === 'instant');
       show(0);

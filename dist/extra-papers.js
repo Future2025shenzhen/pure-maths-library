@@ -1,4 +1,4 @@
-import {openQuiz} from './mcq.js?v=2';
+import {openQuiz} from './mcq.js?v=3';
 import {validAnswer} from './mcq-session.js?v=1';
 import {yearPicker} from './year-picker.js?v=2';
 let picker;
@@ -378,9 +378,12 @@ function offerQuiz(rows, key) {
   start.hidden = !eligible.some(({entry}) => !paper.value || entry.paper[0] === paper.value);
   start.onclick = () => openQuiz({
     initialPaper: paper.value,
+    chapters: Object.entries(chapterTitles).map(([id,t])=>({name:id+' · '+t.zh, ids:[id]})),
+    initialChapters: scopeMode()==='all' ? null : [...selections].map(String),
+    cross: scopeMode()!=='targeted',
     tiers: key !== 'economics',
     pool: eligible.map(({entry,content,id}) => ({
-      id, answer: content.answer, pages: content.q, paper: entry.paper,
+      topics:(content.topics||[]).map(String), complete:content.scopeComplete===true, id, answer: content.answer, pages: content.q, paper: entry.paper,
       label: `${entry.year} 年 · ${labels[entry.month]} · Paper ${entry.paper} · Question ${content.n}`
     })),
     renderQuestion(target, question) {
@@ -400,9 +403,9 @@ function offerQuiz(rows, key) {
 function showQuestions(filtered, key) {
   const term = query.trim().toLowerCase(), scope = scopeMode(), selected = [...selections];
   const eligiblePapers = new Set(filtered);
-  const matches = orderedQuestions.filter(item => {
+  const candidates = orderedQuestions.filter(item => {
     const {entry, content, id} = item;
-    if (!eligiblePapers.has(entry) || !matchesChapters(content, scope, selected)) return false;
+    if (!eligiblePapers.has(entry)) return false;
     if (record === 'saved' && !saved.has(id) || record === 'done' && !done.has(id) || record === 'undone' && done.has(id)) return false;
     if (!term) return true;
     item.search ??= [entry.year, labels[entry.month], paperName(entry.paper, key), 'Question ' + content.n,
@@ -412,7 +415,8 @@ function showQuestions(filtered, key) {
   });
   // The sidebar supplies the initial paper. Keep other matching papers
   // available in the quiz without changing the list underneath it.
-  offerQuiz(matches, key);
+  offerQuiz(candidates, key);
+  const matches=candidates.filter(({content})=>matchesChapters(content, scope, selected));
   const rows = paper.value ? matches.filter(({entry}) => paperGroup(entry, key) === paper.value) : matches;
   $('paper-count').textContent = `${rows.length} 道题`;
   sentinel?.disconnect();

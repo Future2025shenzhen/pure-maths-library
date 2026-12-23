@@ -34,31 +34,33 @@ jobs:
         run: node scripts/prepare-public-physics.mjs
       - name: Audit every IGCSE PDF page count and sampled document text
         run: /tmp/igcse-audit/bin/python scripts/audit-igcse-content.py
-      # One release only. Reuse the complete, verified site for the analysis-only
+      # One release only. Reuse the complete, verified site for the analysis and quiz
       # update while the source archive is unavailable. Never mix in a later push.
       - name: Fetch the previous verified Pages package for the analysis update
-        if: github.event.before == '7cdbce4b8feb2da315f3b820aadb928ab8fd91f1'
+        if: github.event.before == '0b225d05ef5cfe80f616d10a346aa08f2f5a8b07'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17513303647/zip > "$RUNNER_TEMP/site.zip"
-          echo "78212151760cbe994dde54c27450fb33b0fb2caa1cc9f016efecc8278f98303c  $RUNNER_TEMP/site.zip" | sha256sum -c -
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17514733042/zip > "$RUNNER_TEMP/site.zip"
+          echo "c4e0649bc33bafd11ab2bcc9aca397620298bb92d0bf953a51070350ae64eb08  $RUNNER_TEMP/site.zip" | sha256sum -c -
       - name: Rebuild analysis with the previous paper assets and catalogues
-        if: github.event.before == '7cdbce4b8feb2da315f3b820aadb928ab8fd91f1'
+        if: github.event.before == '0b225d05ef5cfe80f616d10a346aa08f2f5a8b07'
         run: |
           mkdir "$RUNNER_TEMP/verified"
           unzip -p "$RUNNER_TEMP/site.zip" artifact.tar | tar -xf - -C "$RUNNER_TEMP/verified"
           cp -r "$RUNNER_TEMP/verified/data/." dist/data/
           node scripts/build-practice-packs.mjs
-          cp dist/{analysis.html,analysis.css,analysis.js,exam-stats.js} "$RUNNER_TEMP/verified/"
+          cp dist/{analysis.html,analysis.css,analysis.js,extra-papers.html,extra-papers.js,physics-bank.html,physics-bank.js,mcq.js} "$RUNNER_TEMP/verified/"
           mv dist "$RUNNER_TEMP/current"
           mv "$RUNNER_TEMP/verified" dist
-          grep -Fq 'analysis.js?v=18' dist/analysis.html
+          grep -Fq 'analysis.js?v=19' dist/analysis.html
+          grep -Fq 'physics-bank.js?v=25' dist/physics-bank.html
+          grep -Fq 'extra-papers.js?v=24' dist/extra-papers.html
           grep -Fq 'exam-stats.js?v=8' dist/analysis.html
           grep -Fq 'id="math-archive"' dist/analysis.html
           test -s dist/data/extra-practice-chemistry.json
       - name: Prepare individual questions for the added subjects
-        if: github.event.before != '7cdbce4b8feb2da315f3b820aadb928ab8fd91f1'
+        if: github.event.before != '0b225d05ef5cfe80f616d10a346aa08f2f5a8b07'
         run: |
           /tmp/igcse-audit/bin/pip -q install PyMuPDF==1.26.6 Pillow==11.3.0
           /tmp/igcse-audit/bin/python scripts/build-extra-practice.py

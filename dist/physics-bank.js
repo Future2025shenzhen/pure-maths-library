@@ -1,4 +1,4 @@
-import {openQuiz} from './mcq.js?v=2';
+import {openQuiz} from './mcq.js?v=3';
 import {validAnswer} from './mcq-session.js?v=1';
 import {yearPicker} from './year-picker.js?v=2';
 let picker;
@@ -31,8 +31,8 @@ function selectedMatch(question){
   question.scopeComplete===true&&required.every(id=>selectedSections.includes(id));
 }
 function questionContext(){const term=query.trim().toLowerCase();return bank.questions.filter(question=>question.group===group&&picker.includes(question.year)&&(!session||question.session===session)&&(!term||[question.id,question.year,question.number,practiceData.text(question),...indexedSections(question),...taxonomy.chapters.flatMap(c=>c.sections.filter(s=>indexedSections(question).includes(s.id)).flatMap(s=>[s.title,s.zh]))].join(' ').toLowerCase().includes(term)));}
-function pool(context=questionContext()){
- return context.filter(question=>selectedMatch(question)&&(record==='all'||record==='saved'&&state.saved.includes(question.id)||record==='done'&&state.done.includes(question.id)||record==='undone'&&!state.done.includes(question.id))).sort((a,b)=>order.get(a.id)-order.get(b.id));
+function pool(context=questionContext(),allChapters=false){
+ return context.filter(question=>(allChapters||selectedMatch(question))&&(record==='all'||record==='saved'&&state.saved.includes(question.id)||record==='done'&&state.done.includes(question.id)||record==='undone'&&!state.done.includes(question.id))).sort((a,b)=>order.get(a.id)-order.get(b.id));
 }
 
 function refreshSectionCounts(context){
@@ -53,8 +53,11 @@ function offerQuiz(list) {
   start.hidden = !eligible.length;
   start.onclick = () => openQuiz({
     tiers: true,
+    chapters: taxonomy.chapters.map(c=>({name:c.id+' · '+c.zh,ids:c.sections.map(s=>String(s.id))})),
+    initialChapters: showAllScopes ? null : selectedSections.map(String),
+    cross: showAllScopes || allowCross,
     pool: eligible.map(q => ({
-      id: q.id, answer: q.answer, pages: q.pages, paper: `2${q.variant}`,
+      topics:indexedSections(q).map(String), complete:q.scopeComplete===true, id: q.id, answer: q.answer, pages: q.pages, paper: `2${q.variant}`,
       label: `${q.year} 年 · ${seasons[q.session]} · Paper 2${q.variant} · Question ${q.number}`
     })),
     renderQuestion(target, question) {
@@ -89,7 +92,7 @@ function render(){
  $('#physics-scope-help').textContent=showAllScopes?'显示所有题目，包括尚未确认章节的题目。':allowCross?'至少涉及一个勾选小节，也可能用到其他知识。':'整道题的必需考点都须在勾选范围内。';
  const context=questionContext();refreshSectionCounts(context);
  const list=pool(context),visible=list.slice(0,limit);
- offerQuiz(list);
+ offerQuiz(pool(context,true));
  $('#physics-count').textContent=`2019—2026 · ${list.length} 道题`;$('#physics-heading').textContent=`${groups[group]} · 逐题练习`;$('#physics-all-nav').classList.toggle('active',record!=='saved');$('#physics-saved-nav').classList.toggle('active',record==='saved');for(const [id,active] of [['physics-all-nav',record!=='saved'],['physics-saved-nav',record==='saved']]){if(active)$('#'+id).setAttribute('aria-current','page');else $('#'+id).removeAttribute('aria-current');}$('#physics-results').innerHTML=`<div class="result-row"><span>当前筛选 <strong>${list.length}</strong> 道题</span><span id="physics-shown">已显示 ${visible.length} 道</span></div>${visible.length?visible.map(card).join(''):'<div class="empty"><h2>没有符合条件的真题</h2><p>请调整章节、年份或记录筛选。</p></div>'}${visible.length<list.length?'<div id="physics-more" class="physics-load-sentinel">继续向下滑动加载…</div>':''}`;const first=document.querySelector('.past-images img');if(first){first.fetchPriority='high';first.loading='eager';}mountCrops();const more=$('#physics-more');if(more)moreObserver.observe(more);}
 const moreObserver=new IntersectionObserver(entries=>{
  const sentinel=$('#physics-more');

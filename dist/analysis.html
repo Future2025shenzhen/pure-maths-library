@@ -9,11 +9,11 @@
 <link rel="stylesheet" href="account.css?v=5">
 <link rel="stylesheet" href="site-theme.css?v=4">
 <link rel="stylesheet" href="study-header.css?v=1">
-<link rel="stylesheet" href="analysis.css?v=12">
+<link rel="stylesheet" href="analysis.css?v=13">
 <link rel="preload" as="fetch" href="data/exam-analysis.json?v=3" crossorigin>
 <script defer src="practice-start.js?v=2"></script>
 <script type="module" src="ial-grades.js?v=1"></script>
-<script type="module" src="analysis.js?v=18"></script>
+<script type="module" src="analysis.js?v=19"></script>
 <style>
 #login-tip{box-sizing:border-box;width:min(410px,92vw);margin:auto;padding:24px;border:1px solid #dce6e5;border-radius:16px;color:#193436;background:white}
 #login-tip::backdrop{background:#152d325c}
@@ -53,11 +53,15 @@
  <p id="status" role="status">正在载入试卷…</p>
  <section id="workspace" hidden>
   <div class="filters">
-   <label>单元<select id="unit"><option value="">全部单元</option></select></label>
+   <div id="unit-filter" role="group" aria-label="单元多选"></div>
    <label>作答时间<select id="range"><option value="0">全部时间</option><option value="7">近 7 天</option><option value="30">近 30 天</option><option value="90">近 90 天</option><option value="custom">自定义</option></select></label>
    <div id="dates" hidden><label>从<input type="date" id="from"></label><label>到<input type="date" id="to"></label></div>
    <label>统计范围<select id="scope"><option value="all">全部作答</option><option value="first">每卷首次</option><option value="last">每卷最近一次</option></select></label>
   </div>
+  <details id="paper-filter"><summary>选择已做试卷</summary>
+    <button type="button" id="papers-all">全部已做试卷</button>
+    <div id="paper-options"></div>
+  </details>
   <div id="dashboard"></div>
   <section class="panel history">
    <div class="panel-heading"><h2>作答记录 <span id="row-count"></span></h2><div class="history-controls">

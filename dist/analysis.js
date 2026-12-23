@@ -107,8 +107,25 @@ function notify(text) {
   $('status').hidden = !text;
   $('status').textContent = text;
 }
+const chosenUnits = new Set(), chosenPapers = new Set();
+const unitMatches = key => !chosenUnits.size || chosenUnits.has(key.split('-')[0]);
+function updateFilters() {
+  for(const b of $('unit-filter').children)
+    b.setAttribute('aria-pressed',String(b.value ? chosenUnits.has(b.value) : !chosenUnits.size));
+  const completed=new Set(attempts.filter(a=>!a.draft && unitMatches(a.paper)).map(a=>a.paper));
+  for(const key of chosenPapers)if(!completed.has(key))chosenPapers.delete(key);
+  $('paper-filter').querySelector('summary').textContent='已做试卷 · '+(chosenPapers.size?'已选 '+chosenPapers.size:'全部')+' / '+completed.size+' 套';
+  const options=$('paper-options');
+  const keys=orderedKeys.filter(key=>completed.has(key));
+  if(options.dataset.keys!==keys.join(',')){
+    options.dataset.keys=keys.join(',');
+    options.innerHTML=keys.map(k=>`<label><input type="checkbox" value="${esc(k)}">${esc(paperName(k))}</label>`).join('') || '该范围尚未完成试卷';
+  }
+  for(const input of options.querySelectorAll('input'))input.checked=chosenPapers.has(input.value);
+  $('papers-all').setAttribute('aria-pressed',String(!chosenPapers.size));
+}
 function nav() {
-  const unit = $('unit').value || 'P1';
+  const unit = [...chosenUnits][0] || 'P1';
   $('practice').href = 'past.html?stage=' + unit;
   $('saved').href = 'past.html?stage=' + unit + '&record=saved';
   $('archive').href = 'extra-papers.html?unit=' + unit + '&view=archive';
@@ -203,11 +220,11 @@ function dashboard(list) {
   const metrics = [['平均分',average(scores),'/ 75'],['最高分',Math.max(...scores),'/ 75'],['平均总用时',average(times),'分钟'],['已完成',list.length,'次']];
   return `<div class="metrics">${metrics.map(([label,n,unit])=>`<div><span>${label}</span><strong>${n}</strong> <small>${unit}</small></div>`).join('')}</div>
     <div class="charts"><section class="panel"><div class="panel-heading"><h2>成绩走势</h2><small>按作答日期 · 满分 75</small></div>${trend(list)}${times.length?`<small>已填写用时的 ${times.length} 次中，${timed} 次在 90 分钟内完成。</small>${breakdown}`:''}</section>
-    <section class="panel"><h2>失分原因</h2>${missed ? `<small>共 ${missed} 道失分题 · 同一题可有多个原因</small>
-    ${errors.map(([name,n])=>`<div class="reason"><span>${esc(name)}</span><div class="track"><div style="width:${100*n/missed}%"></div></div><b>${n} 题</b></div>`).join('')}` : '<p>全部满分，没有失分记录。</p>'}</section></div>
+    <section class="panel"><h2>失分原因</h2>${missed ? `<small>共 ${missed} 道失分题 · 点击错因查看对应题目 · 同一题可有多个原因</small>
+    ${errors.map(([name,n])=>`<button type="button" class="reason" data-cause="${esc(name)}"><span>${esc(name)}</span><div class="track"><div style="width:${100*n/missed}%"></div></div><b>${n} 题</b></button>`).join('')}` : '<p>全部满分，没有失分记录。</p>'}</section></div>
     ${topicPanel(topicScores,scores.reduce((sum,n)=>sum+n,0),list.length*75)}`;
 }
-let reviewFilter='';
+let causeFilter='', reviewFilter='';
 function syncExpand() {
   const rows=[...$('history').querySelectorAll('details')];
   $('expand-all').disabled=!rows.length;
@@ -218,14 +235,20 @@ function historyRows() {
   const term = $('search').value.trim().toLowerCase();
   const related = new Map();
   const scope = $('topic-scope').value;
-  $('topic-history').hidden = !reviewFilter;
-  $('topic-history').querySelector('strong').textContent = reviewFilter;
+  $('topic-history').hidden = !reviewFilter && !causeFilter;
+  $('topic-scope').hidden=!!causeFilter;
+  $('topic-history').querySelector('strong').textContent = causeFilter || reviewFilter;
   const matches=visible.filter(a=>{
-    if(reviewFilter){
+    if(reviewFilter||causeFilter){
       if(a.draft)return false;
       const indices = new Set();
       a.questions.forEach((q,i)=>{
         const max=catalog[a.paper][i][0];
+        if(causeFilter){
+          const names=causes(q);
+          if(q.score<max && (names.length?names:['未分类']).includes(causeFilter))indices.add(i);
+          return;
+        }
         if(scope!=='all' && q.score===max)return;
         if(scope==='marked' && !q.weak?.map(topicName).includes(reviewFilter))return;
         if(questionTopics(q,defaultTypes(a.paper,i)).includes(reviewFilter))indices.add(i);
@@ -301,13 +324,15 @@ function displayAttempt(a) {
 }
 function render() {
   nav();
-  const {from,to}=limits(), unit=$('unit').value;
+  updateFilters();
+  const {from,to}=limits();
+  const filtered=attempts.filter(a=>unitMatches(a.paper)&&(!chosenPapers.size||chosenPapers.has(a.paper)));
   if (from && to && from>to) {
     $('dashboard').innerHTML='<p role="alert">开始日期应早于或等于结束日期。</p>';
     visible=[];
   } else {
-    const list=selectAttempts(attempts,{unit,from,to,scope:$('scope').value}).map(displayAttempt);
-    const drafts=attempts.filter(a=>a.draft && (!unit||a.paper.startsWith(unit+'-')) && (!from||a.date>=from) && (!to||a.date<=to));
+    const list=selectAttempts(filtered,{from,to,scope:$('scope').value}).map(displayAttempt);
+    const drafts=filtered.filter(a=>a.draft && (!from||a.date>=from) && (!to||a.date<=to));
     visible=[...drafts.map(displayAttempt),...list].sort(compare).reverse();
     $('dashboard').innerHTML=dashboard(list);
   }
@@ -558,7 +583,7 @@ function updateTime() {
 function openEditor(key, attempt) {
   editing=attempt;
   dirty=false;
-  const unit=key?.split('-')[0] || $('unit').value || 'P1';
+  const unit=key?.split('-')[0] || [...chosenUnits][0] || 'P1';
   $('module').value=unit;
   fillPapers(unit);
   if(key) $('paper').value=key;
@@ -631,7 +656,7 @@ function save(draft) {
     syncNative(entry).catch(()=>notify('成绩已保存在本机，题库账号标记暂未确认同步。'));
     dirty=false;
     $('editor').close();
-    reviewFilter='';$('search').value='';
+    causeFilter=reviewFilter='';$('search').value='';
     render();
     if (!visible.some(a=>a.id===entry.id)) reset();
     window.scrollTo(0,0);
@@ -639,14 +664,29 @@ function save(draft) {
   } catch(e) { problem(e); }
 }
 function reset() {
-  $('unit').value=''; $('range').value='0'; $('scope').value='all'; reviewFilter='';$('search').value='';
+  chosenUnits.clear();chosenPapers.clear(); $('range').value='0'; $('scope').value='all'; causeFilter=reviewFilter='';$('search').value='';
   render();
 }
 function wire() {
-  for(const id of ['unit','range','from','to','scope']) $(id).onchange=render;
-  $('search').oninput=()=>{reviewFilter='';historyRows();};
+  $('unit-filter').innerHTML=['',...units].map(u=>`<button type="button" value="${u}">${u||'全部单元'}</button>`).join('');
+  $('unit-filter').onclick=e=>{
+    if(!e.target.matches('button'))return;
+    const key=e.target.value;
+    if(!key)chosenUnits.clear();
+    else if(chosenUnits.has(key))chosenUnits.delete(key);
+    else chosenUnits.add(key);
+    chosenPapers.clear();render();
+  };
+  $('paper-options').onchange=({target})=>{
+    if(target.checked)chosenPapers.add(target.value);
+    else chosenPapers.delete(target.value);
+    render();
+  };
+  $('papers-all').onclick=()=>{chosenPapers.clear();render();};
+  for(const id of ['range','from','to','scope']) $(id).onchange=render;
+  $('search').oninput=()=>{causeFilter=reviewFilter='';historyRows();};
   $('topic-scope').onchange=historyRows;
-  $('topic-clear').onclick=()=>{reviewFilter='';$('search').value='';historyRows();$('search').focus();};
+  $('topic-clear').onclick=()=>{causeFilter=reviewFilter='';$('search').value='';historyRows();$('search').focus();};
   $('dashboard').onchange=e=>{
     if(e.target.id!=='topic-order')return;
     topicOrder=e.target.value;
@@ -777,7 +817,12 @@ function wire() {
       target.querySelector('span').textContent=topicExpanded?'收起 ▴':'展开 ▾';
       $('topic-content').hidden=$('topic-order').hidden=!topicExpanded;
     }
+    if(data.cause){
+      reviewFilter='';causeFilter=data.cause;$('search').value=data.cause;historyRows();
+      $('topic-history').scrollIntoView({block:'center'});
+    }
     if(data.topic){
+      causeFilter='';
       $('topic-scope').value=['lost','marked'].includes(topicOrder) && topicStats.some(t=>t.tag===data.topic && t.marked) ? 'marked' : 'all';
       reviewFilter=data.topic;$('search').value=data.topic;historyRows();
       $('search').scrollIntoView({block:'center'});
@@ -908,7 +953,7 @@ async function init(){
   for(const r of original.papers)sourceMap.set([r.stage,r.year,r.month,r.variant||'base'].join('-'),{qp:r.pdf,ms:r.markScheme});
   for(const u of units){
     for(const r of [...extra[u]||[],...recent[u]||[]])sourceMap.set([u,r.year,r.month,r.paper||'base'].join('-'),r);
-    for(const id of ['unit','module'])$(id).add(new Option(u,u));
+    $('module').add(new Option(u,u));
   }
   for(const [key,files] of Object.entries(local)){
     if(sourceMap.has(key))Object.assign(sourceMap.get(key),files);
@@ -916,7 +961,7 @@ async function init(){
   orderedKeys=Object.keys(catalog).sort((a,b)=>b.split('-')[1]-a.split('-')[1]||b.split('-')[2]-a.split('-')[2]||b.endsWith('base')-a.endsWith('base'));
   const key=params.get('paper');
   const unit=Object.hasOwn(catalog,key)?key.split('-')[0]:params.get('unit');
-  if(units.includes(unit))$('unit').value=unit;
+  if(units.includes(unit))chosenUnits.add(unit);
   storageKey='pure-exams-v1:'+(account.user?.id||'guest');
   $('storage-note').textContent=account.user?'同步状态见页首。可随时导出或粘贴备份。':'访客记录仅保存在此浏览器。';
   if(!account.user && account.readSession()?.user_id)return showAccountNotice();

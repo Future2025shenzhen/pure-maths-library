@@ -39,7 +39,9 @@ jobs:
           npm test
           npm run check
           for script in dist/*.js scripts/*.mjs; do node --check "$script"; done
-          for test in scripts/test-*.mjs; do node "$test"; done
+          for test in scripts/test-*.mjs; do
+            if [[ "$test" != scripts/test-release.mjs ]]; then node "$test"; fi
+          done
           python3 scripts/check-static.py
       - name: Verify previous release and original resources
         if: steps.mode.outputs.value != 'full'

@@ -1,0 +1,38 @@
+name: Preserve verified Pure Practice release
+on:
+  push:
+    branches: [feature/pure-practice-mobile-20261224]
+    paths: [.github/workflows/preserve-pages.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preserve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Verify the exact published archive and exercise restoration
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17749235303/zip > site.zip
+          echo 'd2f68fc48797f628056ff1a95c8d9e13d7324af6f9420ddab99b2637e8ca1f98  site.zip' | sha256sum -c -
+          unzip -q site.zip artifact.tar
+          mkdir site
+          tar -xf artifact.tar -C site
+          cd site
+          for name in index.html past.html answer.html analysis.html data/{bank,past-bank,review-pages,physics-answer-forms,cs-answer-forms}.json assets/p3.pdf; do test -s "$name"; done
+          find . -type f -print0 | sort -z | xargs -0 sha256sum > ../inventory.sha256
+          wc -l ../inventory.sha256
+          sha256sum -c --quiet ../inventory.sha256
+          sha256sum ../artifact.tar ../inventory.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pure-practice-rollback-e0d0e2d5
+          path: |
+            artifact.tar
+            inventory.sha256
+          retention-days: 30
+          compression-level: 0
+          if-no-files-found: error

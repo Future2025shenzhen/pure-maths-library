@@ -3,6 +3,10 @@
 <script>try{if(localStorage.getItem("pp.appearance")==="dark")document.documentElement.dataset.ppTheme="dark"}catch{}</script>
 <link rel="stylesheet" href="pp-shell.css?v=3">
 <script defer src="pp-shell.js?v=1"></script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="pure-180.png">
+<meta name="apple-mobile-web-app-title" content="Pure Practice">
+<script defer src="pwa.js?v=1"></script>
 </head><body>
 <header class="topbar study-topbar"><a class="brand" href="index.html"><span>Pure Practice</span></a><nav aria-label="数学主导航"><a class="nav-link" id="book-practice-nav" href="past.html">真题</a><a class="nav-link" id="book-saved-nav" href="past.html?record=saved">真题收藏</a><a class="nav-link" id="book-archive-nav" href="extra-papers.html?unit=P1&amp;view=archive">整卷</a><a class="nav-link" href="analysis.html" id="book-analysis-nav">试卷分析</a><a class="nav-link active" id="book-books-nav" href="books.html" aria-current="page">教材</a></nav><a id="cloud-account-link" class="account-link" href="account.html">登录 / 注册</a></header>
 <script>
@@ -20,7 +24,7 @@
   for (const [id, href] of Object.entries(links)) document.getElementById(id).href = href;
 })();
 </script>
-<main class="books-main"><div class="compact-heading"><h1>教材</h1><span>Pure Mathematics P1 · P2 · P3</span></div><p class="books-intro">选择教材后可上下连续滑动阅读，页面交界处可同时看到相邻两页。</p><div class="book-grid">
+<main class="books-main"><div class="compact-heading"><h1>教材</h1><span>Pure Mathematics P1 · P2 · P3</span></div><p class="books-intro"><a href="offline.html" style="color:var(--pp-blue);display:inline-block;padding-block:12px">下载到离线书架 →</a><br>选择教材后可上下连续滑动阅读，页面交界处可同时看到相邻两页。</p><div class="book-grid">
 <article class="book-card"><div class="book-cover blue"><span class="book-label">PEARSON EDEXCEL IAL</span><b>P1</b><span>Pure Mathematics 1</span></div><div class="book-content"><h2>P1 · Pure Mathematics 1</h2><p>235 页 · 直读扫描版教材</p><button class="primary" data-book="P1">打开教材</button></div></article>
 <article class="book-card"><div class="book-cover tan"><span class="book-label">PEARSON EDEXCEL IAL</span><b>P2</b><span>Pure Mathematics 2</span></div><div class="book-content"><h2>P2 · Pure Mathematics 2</h2><p>217 页 · 直读扫描版教材</p><button class="primary" data-book="P2">打开教材</button></div></article>
 <article class="book-card"><div class="book-cover"><span class="book-label">PEARSON EDEXCEL IAL</span><b>P3</b><span>Pure Mathematics 3</span></div><div class="book-content"><h2>P3 · Pure Mathematics 3</h2><p>233 页 · 直读扫描版教材</p><button class="primary" data-book="P3">打开教材</button></div></article>

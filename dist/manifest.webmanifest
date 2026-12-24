@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "Pure Practice",
+  "short_name": "Pure Practice",
+  "lang": "zh-CN",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#ffffff",
+  "background_color": "#ffffff",
+  "icons": [
+    {"src":"pure-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"pure-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}
+  ],
+  "shortcuts": [
+    {"name":"复习中心","url":"./review.html"},
+    {"name":"离线书架","url":"./offline.html"}
+  ]
+}

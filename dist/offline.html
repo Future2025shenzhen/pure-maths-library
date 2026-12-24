@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>离线书架 · Pure Practice</title>
+<script>try{if(localStorage.getItem('pp.appearance')==='dark')document.documentElement.dataset.ppTheme='dark'}catch{}</script>
+<link rel="stylesheet" href="pp-shell.css?v=3">
+<link rel="stylesheet" href="review.css?v=1">
+<script type="module" src="offline.js?v=1"></script>
+<style>
+#reader{width:100vw;height:100dvh;max-width:none;max-height:none;background:var(--pp-soft);color:var(--pp-ink);border:none;padding:0}
+#reader[open]{display:flex;flex-direction:column}
+#reader header{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:calc(env(safe-area-inset-top) + 8px) 8px 8px;background:var(--pp-paper)}
+#reader header button{min-width:44px;padding:8px}
+#book-area{overflow:auto;flex:1;overscroll-behavior:contain;position:relative;padding-bottom:env(safe-area-inset-bottom)}
+.continuous-pdf-page{position:relative;margin:10px auto;background:white}
+.continuous-page-number{position:absolute;right:5px;bottom:5px;font-size:13px;color:#65656a;background:white}
+.continuous-pdf-page canvas{width:100%;height:100%;display:block}
+#status{min-height:26px}#shelf article{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#shelf article p{margin:0;font-variant-numeric:tabular-nums}
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="pure-180.png">
+<meta name="apple-mobile-web-app-title" content="Pure Practice">
+<script defer src="pwa.js?v=1"></script>
+</head>
+<body class="hub">
+<header class="topbar"><a class="brand" href="index.html">Pure Practice</a><span id="network"></span></header>
+<main><nav><a href="index.html">‹ 首页</a><a href="books.html">在线教材</a></nav>
+<h1>离线书架</h1>
+<p>选择要下载的教材。断网时，从这个浏览器打开首页即可阅读已保存的书。首次下载会同时保存阅读器。</p>
+<p id="status" role="status">正在检查离线功能…</p>
+<section id="shelf" aria-label="可下载的教材"></section>
+<p id="space"></p>
+<details open><summary>添加到主屏幕</summary>
+<p>iPhone 和 iPad 请在 Safari 的分享菜单中选择「添加到主屏幕」，如有「作为网页 App 打开」请开启。Android 请在浏览器菜单中选择「安装应用」或「添加到主屏幕」。</p>
+<button id="install" hidden>安装 Pure Practice</button>
+<p>浏览器与主屏幕应用可能使用不同存储，请在实际阅读的入口下载并确认。系统清理空间后可能需要重新下载。下载的教材不是学习记录备份。</p>
+</details>
+<details><summary>网络恢复后</summary><p>本页只供阅读。联网后返回首页，在原账户中检查同步状态，整卷成绩可在试卷分析页选择「立即同步」。本机作答和复习标记不会自动上传。</p></details>
+</main>
+<dialog id="reader" aria-label="离线教材">
+<header><button id="close">关闭</button><button id="prev" aria-label="上一页">↑</button><span id="page"></span><button id="next" aria-label="下一页">↓</button><button id="minus" aria-label="缩小">−</button><button id="plus" aria-label="放大">+</button></header>
+<div id="book-area"><div id="pages"></div></div>
+</dialog>
+</body></html>

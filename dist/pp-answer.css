@@ -262,3 +262,7 @@ dialog.mcq .quiz-drafts .continue-round{background:var(--pp-tint);color:var(--pp
 }
 .pp-archive .practice-resume:not([hidden]):not(:has(span)){padding:0;background:none}
 .pp-archive .practice-resume:not(:has(span)) a{background:var(--pp-tint)}
+
+.full-setup .paper-finder{display:flex;align-items:center;gap:12px;margin:14px 0;color:var(--pp-muted);font-size:14px}
+.full-setup #paper-find{flex:1;min-width:0;min-height:44px;border:1px solid var(--pp-line);border-radius:13px;font-size:16px;padding:9px 12px;color:var(--pp-ink);background:var(--pp-soft)}
+.full-setup #series{min-width:0;max-width:100%}

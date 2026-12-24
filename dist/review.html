@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>复习中心 · Pure Practice</title>
+<script>try{if(localStorage.getItem('pp.appearance')==='dark')document.documentElement.dataset.ppTheme='dark'}catch{}</script>
+<link rel="stylesheet" href="pp-shell.css?v=3">
+<link rel="stylesheet" href="review.css?v=1">
+<script type="module" src="review.js?v=1"></script>
+</head>
+<body class="hub">
+<header class="topbar"><a class="brand" href="index.html">Pure Practice</a></header>
+<main>
+<nav><a href="index.html">‹ 首页</a><a href="analysis.html">试卷分析</a></nav>
+<h1>复习中心</h1>
+<p id="identity">正在读取当前学习记录…</p>
+<div class="filter">
+<input id="query" type="search" aria-label="搜索复习内容" placeholder="搜索单元、年份、题号、考点或备注">
+<select id="subject" aria-label="筛选学科"><option value="">全部学科</option></select>
+</div>
+<div class="modes" role="group" aria-label="复习分类">
+<button data-mode="all" aria-pressed="true">全部</button><button data-mode="saved">收藏</button><button data-mode="miss">错题</button><button data-mode="check">待核</button><button data-mode="todo">待复习</button><button data-mode="done">已复习</button>
+</div>
+<p id="warning" role="alert"></p>
+<p id="summary" role="status"></p>
+<section id="rows" aria-label="复习题目"></section>
+<button id="more" hidden>再显示 20 题</button>
+<details><summary>分类依据与数据范围</summary>
+<p>数学按已完成整卷的逐题得分整理，保留曾失分但后来答对的题。物理与计算机读取本机已交的在线答题记录。跳过的小问不计错题，估分待核。待核题可从「原作答」返回批改。</p>
+<p>复习标记只保存在当前浏览器。标记和撤回都不会修改成绩、收藏或云端记录。再次失分会重新进入待复习。</p></details>
+<details><summary>更多学科与本机收藏</summary>
+<p>旧版本的部分收藏按浏览器保存，在共用设备上可能属于其他使用者。请在对应题库核对，这里不会将它们导入账户。</p>
+<nav id="old"></nav></details>
+</main>
+</body></html>

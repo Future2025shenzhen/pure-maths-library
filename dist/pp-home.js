@@ -126,12 +126,17 @@
     list.replaceChildren();
     if(mode==='search'){
       const options=[];
+      const target=filter.match(/^(p[1-4]|m1|s1)\s*(20\d{2})(?:[年\s.\/-]+(1|6|10)月?)?$/i);
+      if(target){
+        const [,code,year,month]=target,u=code.toUpperCase();
+        options.push([u+' · '+year+' 年'+(month?' '+month+' 月':''),'按时间找真题',link('math','practice',u)+'&year='+year+(month?'&month='+month:'')]);
+      }
       for(const u of units){
         for(const [label,url] of [['真题',link('math','practice',u)],['整卷',link('math','archive',u)],['试卷分析','analysis.html?unit='+u]]){
           if(match('爱德思 数学 Edexcel IAL '+u+' '+label))options.push([u+' · '+label,'数学',url]);
         }
       }
-      for(const entry of [['数学教材','P1 · P2 · P3','books.html'],['数学模拟题','原创题库',link('math','mock')],['个人账户','登录与备份','account.html']]){
+      for(const entry of [['数学教材','P1 · P2 · P3','books.html'],['数学模拟题','原创题库',link('math','mock')],['复习中心','收藏 · 错题 · 待核','review.html'],['个人账户','登录与备份','account.html']]){
         if(match(entry[0]+' '+entry[1]))options.push(entry);
       }
       const group=[];
@@ -153,6 +158,10 @@
       row('物理','0625',link('physics','write'));
       row('计算机科学','0478',link('cs','write'));
     }else{
+      if(mode==='saved'){
+        row('复习中心','错题 · 收藏 · 待复习','review.html');
+        row('数学模拟题','收藏夹','index.html?course=maths#saved');
+      }
       addLabel('爱德思数学');
       const shortcuts=document.createElement('div');shortcuts.className='pp-shortcuts';
       for(const u of units){
@@ -174,11 +183,11 @@
   function open(mode){
     if(panel.open)return;
     closing=false;
-    $('pp-title').textContent=mode==='search'?'搜索':mode==='saved'?'真题收藏':'选择练习';
+    $('pp-title').textContent=mode==='search'?'搜索':mode==='saved'?'收藏与复习':'选择练习';
     panel.classList.remove('pp-out');panel.style.transform='';
     tools.replaceChildren();
     if(mode==='search'){
-      tools.innerHTML='<input type="search" id="pp-query" autocomplete="off" aria-label="搜索学科或功能" placeholder="搜索学科、单元、考试代码或功能">';
+      tools.innerHTML='<input type="search" id="pp-query" autocomplete="off" aria-label="搜索学科或功能" placeholder="试试 P3 2025 6、物理、错题或 0455">';
       const q=$('pp-query');
       q.oninput=()=>links('search',q.value.normalize('NFKC').trim().toLowerCase());
       q.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)list.querySelector('a')?.click()};

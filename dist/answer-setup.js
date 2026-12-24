@@ -94,6 +94,7 @@ export function mountSetup(el,{subject,params,questions,forms,taxonomy,series,se
     </div>
     <section class="scope-card full-setup" data-view="paper" hidden>
       <h2>整卷作答</h2><p>按原卷顺序作答，可跳题。交卷按整卷计分。</p>
+      <label class="paper-finder"><input type="search" aria-label="搜索试卷" id="paper-find" placeholder="年份、考季或卷号，如 2025 42"><span id="paper-total" role="status"></span></label>
       <div class="setup"><select id="series" aria-label="选择试卷"></select><button id="full" class="primary">开始整卷</button></div>
       <h2 class="whole-title">整卷记录</h2><div id="whole-rows"></div>
     </section>
@@ -112,7 +113,21 @@ export function mountSetup(el,{subject,params,questions,forms,taxonomy,series,se
   for(const b of el.querySelectorAll('[data-mode]'))b.onclick=()=>mode(b.dataset.mode);
   mode(params.has('history')?'records':params.has('paper')||params.get('mode')==='paper'?'paper':'mix');
   const suggested=params.get('suggest');
-  for (const paper of series)$('#series').add(new Option(title(paper),paperKey(paper),false,suggested===paperKey(paper)));
+  function filterPapers(){
+    const terms=$('#paper-find').value.normalize('NFKC').trim().toLowerCase().split(/\s+/);
+    const list=$('#series'),keep=list.value||suggested;
+    const found=series.filter(p=>{
+      const hay=(title(p)+' '+paperKey(p)).toLowerCase();
+      return terms.every(term=>hay.includes(term));
+    });
+    list.replaceChildren(...found.map(p=>new Option(title(p),paperKey(p),false,keep===paperKey(p))));
+    if(!found.length)list.add(new Option('没有匹配的试卷',''));
+    if(found.length&&list.selectedIndex<0)list.selectedIndex=0;
+    $('#paper-total').textContent=found.length+' 套';
+    list.disabled=$('#full').disabled=!found.length;
+  }
+  $('#paper-find').oninput=filterPapers;
+  filterPapers();
   $('#full').onclick=()=>openPaper($('#series').value);
   const groupName=g=>'Paper '+g.slice(5);
   const paperButtons=choices($('.groups'),groups,f.groups,groupName,update);

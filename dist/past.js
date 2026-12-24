@@ -88,13 +88,14 @@ function searchTerms(q){
 }
 function questionContext(){
  const term=query.trim().normalize('NFKC').toLowerCase();
- return data.questions.filter(q=>q.stage===stage&&(!picker||picker.includes(q.year))&&inYearRange(q.year,yearFrom,yearTo)&&(!month||q.month===+month)&&(!term||searchTerms(q).includes(term)));
+ const exact=term&&data.questions.find(q=>q.stage===stage&&q.id.toLowerCase()===term);
+ return data.questions.filter(q=>(!exact||exact===q)&&q.stage===stage&&(!picker||picker.includes(q.year))&&inYearRange(q.year,yearFrom,yearTo)&&(!month||q.month===+month)&&(!term||searchTerms(q).includes(term)));
 }
 function chapterCounts(questions){
  return new Map(chapters[stage].map(c=>[c.id,questions.filter(q=>chapterMatches(q,[c.id],true)).length]));
 }
 function pool(questions=questionContext()){
- return questions.filter(q=>matchesRecord(q)&&(typeMode?chosenTypes.length>0&&matchesTypes(q):((q.extra&&showAllScopes)||((!q.extra||allowCrossChapter||q.scopeComplete)&&chapterMatches(q,chapter,allowCrossChapter))))).sort((a,b)=>order.get(a.id)-order.get(b.id));
+ return questions.filter(q=>matchesRecord(q)&&(typeMode?chosenTypes.length>0&&matchesTypes(q):((q.id===query&&q.extra&&allowCrossChapter)||(q.extra&&showAllScopes)||((!q.extra||allowCrossChapter||q.scopeComplete)&&chapterMatches(q,chapter,allowCrossChapter))))).sort((a,b)=>order.get(a.id)-order.get(b.id));
 }
 function solutionSections(q){if(!q.solutionSections?.length)return `<p>${esc(improveMath(q.solutionZh)).replace(/\n/g,'</p><p>')}</p>`;return q.solutionSections.map(s=>`<section class="past-answer-section"><h4>${esc(s.label)}</h4>${s.approach?`<p class="answer-approach"><b>思路：</b>${esc(improveMath(s.approach))}</p>`:''}<ol class="solution-steps">${s.steps.map(t=>`<li>${esc(improveMath(t))}</li>`).join('')}</ol></section>`).join('');}
 // Render the question crop from the original PDF and keep older images as a fallback.
@@ -499,7 +500,8 @@ async function init(){try{
  const requestedYear=params.get('year');
  yearFrom=years.includes(Number(requestedYear??previous.yearFrom))?String(requestedYear??previous.yearFrom):'';
  yearTo=years.includes(Number(requestedYear??previous.yearTo))?String(requestedYear??previous.yearTo):'';
- month=['1','6','10'].includes(previous.month)?previous.month:'';
+ const selectedMonth=params.get('month')||previous.month;
+ month=['1','6','10'].includes(selectedMonth)?selectedMonth:'';
  query=directId??(typeof previous.query==='string'?previous.query:'');
  allowCrossChapter=params.get('mode')==='cross'||previous.allowCrossChapter===true;
  showAllScopes=Object.hasOwn(extraUnits,stage)&&!allowCrossChapter&&!requestedChapters&&

@@ -56,3 +56,20 @@ for(const page of ['past','index','extra-papers','analysis','books','physics-ban
   put(path,html);
 }
 console.log('Prepared mobile pages and verified all '+known.length+' original question identities');
+
+// Cross-reference actual question identities, including regional variants and
+// supplements. Keep scans, question text and solutions out of the review index.
+const {gunzipSync}=await import('node:zlib');
+const links={};
+for(const unit of ['P1','P2','P3','P4','S1','M1']){
+  const pack=JSON.parse(gunzipSync(read(join(root,'data/start-'+unit+'.json.gz'))));
+  for(const q of pack.questions){
+    const paper=[unit,q.year,q.month,q.variant||'base'].join('-');
+    links[paper+'#'+q.number]=q.id;
+  }
+  for(const [paper,rows] of Object.entries(pack.extra[1])){
+    for(const q of rows)links[paper+'#'+q.n]??=paper+'-'+q.n;
+  }
+}
+assert(Object.keys(links).length>500 && links['P3-2020-1-base#1']==='P3-2020-01-Q01');
+put('data/review-index.json',JSON.stringify(links));

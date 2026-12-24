@@ -1,5 +1,5 @@
 import {practiceStore,recordId,recordDate,isWholePaper,confirmRemoval,exitPractice} from './practice-records.js?v=1';
-import {mountSetup} from './answer-setup.js?v=2';
+import {mountSetup} from './answer-setup.js?v=3';
 import {sessionItems,shuffledDeck} from './practice-range.js?v=1';
 import {loadPracticeData} from './practice-data.js?v=5';
 import {cropMarkup,createCropLoader} from './pdf-crops.js?v=6';
@@ -26,10 +26,11 @@ const scoreText=t=>t.unknown?'部分分值待核对':t.pending?'已估 '+t.score
 const questionName=q=>'Q'+q.number;
 const crops=createCropLoader();
 const store=practiceStore(subject);
-const origin=['archive','saved'].includes(params.get('from'))?params.get('from'):'bank';
+const origin=['archive','saved','review'].includes(params.get('from'))?params.get('from'):'bank';
 const from='&from='+origin;
 const subjectName=physics?'物理':'计算机';
-const bankTarget=origin==='archive'?{label:'整卷列表',href:archive}:
+const bankTarget=origin==='review'?{label:'复习中心',href:'review.html'}:
+  origin==='archive'?{label:'整卷列表',href:archive}:
   origin==='saved'?{label:'真题收藏',href:subject+'-bank.html?record=saved'}:
   {label:subjectName+'题库',href:subject+'-bank.html'};
 const setupTarget={label:'选题页',href:home+from};

@@ -363,3 +363,5 @@ html:has(#exam-review[open]){overflow:hidden}
 }
 @media(prefers-reduced-motion:no-preference){#exam-review[open]{animation:pa-in .24s var(--pp-flow)}}
 .analysis #history{scroll-margin-top:calc(var(--study-header-height,65px) + 74px)}
+
+.analysis .review-link{display:inline-flex;align-items:center;min-height:44px;font-size:15px;color:var(--pp-blue);text-decoration:none}

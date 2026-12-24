@@ -34,23 +34,23 @@ jobs:
         run: node scripts/prepare-public-physics.mjs
       - name: Audit every IGCSE PDF page count and sampled document text
         run: /tmp/igcse-audit/bin/python scripts/audit-igcse-content.py
-      # One release only. Reuse the complete, verified site for the analysis and quiz
+      # One release only. Reuse the complete, verified site for the reading mode
       # update while the source archive is unavailable. Never mix in a later push.
-      - name: Fetch the previous verified Pages package for the analysis update
-        if: github.event.before == '0b225d05ef5cfe80f616d10a346aa08f2f5a8b07'
+      - name: Fetch the previous verified Pages package for the reading mode update
+        if: github.event.before == '1b59ec6179715506aaaeec8cfc5b58db4175e872'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17514733042/zip > "$RUNNER_TEMP/site.zip"
-          echo "c4e0649bc33bafd11ab2bcc9aca397620298bb92d0bf953a51070350ae64eb08  $RUNNER_TEMP/site.zip" | sha256sum -c -
-      - name: Rebuild analysis with the previous paper assets and catalogues
-        if: github.event.before == '0b225d05ef5cfe80f616d10a346aa08f2f5a8b07'
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17627530982/zip > "$RUNNER_TEMP/site.zip"
+          echo "7733c7160d685ec5c4c5a69ea7ef2255bdbb499eec49234d84fa3d856af36c3e  $RUNNER_TEMP/site.zip" | sha256sum -c -
+      - name: Rebuild reading pages with the previous paper assets and catalogues
+        if: github.event.before == '1b59ec6179715506aaaeec8cfc5b58db4175e872'
         run: |
           mkdir "$RUNNER_TEMP/verified"
           unzip -p "$RUNNER_TEMP/site.zip" artifact.tar | tar -xf - -C "$RUNNER_TEMP/verified"
           cp -r "$RUNNER_TEMP/verified/data/." dist/data/
           node scripts/build-practice-packs.mjs
-          cp dist/{analysis.html,analysis.css,analysis.js,extra-papers.html,extra-papers.js,physics-bank.html,physics-bank.js,mcq.js} "$RUNNER_TEMP/verified/"
+          cp dist/{past.html,extra-papers.html,physics-bank.html,analysis.html,cs-bank.html,reading-mode.js} "$RUNNER_TEMP/verified/"
           mv dist "$RUNNER_TEMP/current"
           mv "$RUNNER_TEMP/verified" dist
           grep -Fq 'analysis.js?v=19' dist/analysis.html
@@ -58,9 +58,13 @@ jobs:
           grep -Fq 'extra-papers.js?v=24' dist/extra-papers.html
           grep -Fq 'exam-stats.js?v=8' dist/analysis.html
           grep -Fq 'id="math-archive"' dist/analysis.html
+          for page in past extra-papers physics-bank analysis cs-bank; do
+            grep -Fq 'reading-mode.js?v=1' "dist/$page.html"
+          done
+          node --check dist/reading-mode.js
           test -s dist/data/extra-practice-chemistry.json
       - name: Prepare individual questions for the added subjects
-        if: github.event.before != '0b225d05ef5cfe80f616d10a346aa08f2f5a8b07'
+        if: github.event.before != '1b59ec6179715506aaaeec8cfc5b58db4175e872'
         run: |
           /tmp/igcse-audit/bin/pip -q install PyMuPDF==1.26.6 Pillow==11.3.0
           /tmp/igcse-audit/bin/python scripts/build-extra-practice.py

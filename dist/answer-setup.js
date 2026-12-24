@@ -43,7 +43,7 @@ function choices(el,values,selected,describe,change){
   return paint;
 }
 
-export function mountSetup(el,{subject,params,questions,forms,taxonomy,series,season,title,paperKey,openPaper,start,historyHTML,message,direct}){
+export function mountSetup(el,{subject,params,questions,forms,taxonomy,series,season,title,paperKey,openPaper,start,message,direct}){
   const physics=subject==='physics', $=sel=>el.querySelector(sel);
   const chapters=taxonomy.chapters.map(c=>({name:c.id+' · '+c.zh,ids:c.sections.map(s=>s.id)}));
   const years=[...new Set(series.map(p=>p.year))].sort((a,b)=>b-a);
@@ -95,15 +95,22 @@ export function mountSetup(el,{subject,params,questions,forms,taxonomy,series,se
     <section class="scope-card full-setup" data-view="paper" hidden>
       <h2>整卷作答</h2><p>按原卷顺序作答，可跳题。交卷按整卷计分。</p>
       <div class="setup"><select id="series" aria-label="选择试卷"></select><button id="full" class="primary">开始整卷</button></div>
+      <h2 class="whole-title">整卷记录</h2><div id="whole-rows"></div>
     </section>
-    <section class="scope-card" data-view="records" hidden><h2>作答记录</h2>${historyHTML}</section>`;
+    <section class="scope-card" data-view="records" hidden>
+      <header><h2>作答记录</h2><div class="record-filter" role="group" aria-label="记录类型">
+        <button data-history-filter="all">全部</button><button data-history-filter="whole">仅整卷</button>
+      </div></header>
+      <p>记录保存在当前浏览器。未交卷的练习可以继续作答。</p>
+      <div id="session-rows"></div>
+    </section>`;
   if(message){$('.warn').hidden=false;$('.warn').textContent=message}
   function mode(value){
     for(const b of el.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(value===b.dataset.mode));
     for(const section of el.querySelectorAll('[data-view]'))section.hidden=value!==section.dataset.view;
   }
   for(const b of el.querySelectorAll('[data-mode]'))b.onclick=()=>mode(b.dataset.mode);
-  mode(params.has('history')?'records':params.has('paper')?'paper':'mix');
+  mode(params.has('history')?'records':params.has('paper')||params.get('mode')==='paper'?'paper':'mix');
   const suggested=params.get('suggest');
   for (const paper of series)$('#series').add(new Option(title(paper),paperKey(paper),false,suggested===paperKey(paper)));
   $('#full').onclick=()=>openPaper($('#series').value);

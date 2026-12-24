@@ -1,7 +1,8 @@
-import {practiceLinks,mountBankRange} from './answer-launch.js?v=2';
+import {mountResume} from './practice-records.js?v=1';
+import {practiceLinks,mountBankRange} from './answer-launch.js?v=3';
 let quickRange;
-import {openQuiz} from './mcq.js?v=4';
-import {validAnswer} from './mcq-session.js?v=2';
+import {offerSpeedQuiz} from './mcq.js?v=5';
+import {validAnswer} from './mcq-session.js?v=3';
 import {yearPicker} from './year-picker.js?v=2';
 let picker;
 import {loadPracticeData} from './practice-data.js?v=5';
@@ -47,22 +48,25 @@ function chapterControls(){const counts=new Map(allSectionIds().map(id=>[id,bank
 let pdfjs=null;const cropObserver=createCropLoader();
 function cropImages(pages,title){return pages.map(page=>{const label=`${title}，原文件第${page.page}页`;return `<figure><button class="past-image-link" data-doc="${page.pdf}" data-page="${page.page}" data-title="${esc(title)}" aria-label="${esc(label)}">${cropMarkup(page,esc(label))}</button></figure>`;}).join('');}
 function note(question){if(guest())return '<section class="physics-note"><p><a href="account.html">登录后可保存收藏、已做记录和个人备注</a></p></section>';return `<section class="physics-note" data-note-id="${question.id}"><details ${notes[question.id]?'open':''}><summary>我的备注${notes[question.id]?' · 编辑':' · 添加'}</summary><textarea maxlength="10000" rows="4" placeholder="记录错因、思路或需要复习的内容">${esc(notes[question.id]||'')}</textarea><small>${(notes[question.id]||'').length}/10000 · 自动保存在本机</small></details></section>`;}
-function card(question){const paper=bank.papers.find(item=>item.id===question.paper),saved=state.saved.includes(question.id),done=state.done.includes(question.id),type=`Paper ${question.paperType}`,visitor=guest();return `<article class="question-card past-card" data-id="${question.id}" id="question-${question.id}"><div class="card-head"><div class="card-meta"><span class="q-number">Question ${question.number}</span><span class="tag">${type} · 真题</span><span class="q-id">${question.id}</span></div><div class="card-actions"><a class="write-answer" href="answer.html?subject=physics&amp;q=${encodeURIComponent(question.id)}">在线作答</a><button class="small-action ${saved?'on':''}" data-save="${question.id}" aria-pressed="${saved}" ${visitor?'disabled title="登录后可收藏"':''}>${saved?'已收藏':'收藏'}</button><button class="small-action ${done?'on':''}" data-done="${question.id}" aria-pressed="${done}" ${visitor?'disabled title="登录后可保存"':''}>${done?'已做':'未做'}</button></div></div><div class="past-images">${cropImages(question.pages,`Physics 0625 · Question ${question.number}`)}</div><div class="card-footer"><button class="answer-toggle" data-answer="${question.id}" aria-controls="solution-${question.id}" aria-expanded="${opened.has(question.id)}">${opened.has(question.id)?'收起答案':'查看官方答案'}</button><button class="text-button" data-doc="${paper.qp}" data-page="${question.pages[0].page}" data-title="${esc(paper.title)} · Question ${question.number}">查看原题</button><button class="text-button" data-doc="${paper.ms}" data-page="${question.markSchemePages[0].page}" data-title="${esc(paper.title)} · 官方评分标准">完整评分标准</button>${question.marks?`<span class="total-marks">Total <strong>${question.marks}</strong> marks</span>`:''}</div><section class="past-solution" id="solution-${question.id}" ${opened.has(question.id)?'':'hidden'}><h3>官方答案与评分标准</h3><p class="question-coverage"><b>${question.scopeComplete?'考查范围：':'已识别的考点：'}</b>${indexedSections(question).map(sectionName).join('、')||'尚未确认'}</p><p class="physics-question-source">来源：${esc(paper.title)} · 0625/${paper.paper} · Question ${question.number}</p>${question.answer?`<p class="physics-answer-key">答案：${esc(question.answer==='Question Discounted'?'本题取消计分（Question Discounted）':question.answer)}</p>`:''}<div class="official-scheme-images">${cropImages(question.markSchemePages,`${paper.title} · Question ${question.number} · 官方评分标准`)}</div><p class="physics-question-source">${esc(question.verification)}</p></section>${note(question)}</article>`;}
+function card(question){const paper=bank.papers.find(item=>item.id===question.paper),saved=state.saved.includes(question.id),done=state.done.includes(question.id),type=`Paper ${question.paperType}`,visitor=guest();return `<article class="question-card past-card" data-id="${question.id}" id="question-${question.id}"><div class="card-head"><div class="card-meta"><span class="q-number">Question ${question.number}</span><span class="tag">${type} · 真题</span><span class="q-id">${question.id}</span></div><div class="card-actions"><a class="write-answer" href="answer.html?subject=physics&amp;from=${record==='saved'?'saved':'bank'}&amp;q=${encodeURIComponent(question.id)}">在线作答</a><button class="small-action ${saved?'on':''}" data-save="${question.id}" aria-pressed="${saved}" ${visitor?'disabled title="登录后可收藏"':''}>${saved?'已收藏':'收藏'}</button><button class="small-action ${done?'on':''}" data-done="${question.id}" aria-pressed="${done}" ${visitor?'disabled title="登录后可保存"':''}>${done?'已做':'未做'}</button></div></div><div class="past-images">${cropImages(question.pages,`Physics 0625 · Question ${question.number}`)}</div><div class="card-footer"><button class="answer-toggle" data-answer="${question.id}" aria-controls="solution-${question.id}" aria-expanded="${opened.has(question.id)}">${opened.has(question.id)?'收起答案':'查看官方答案'}</button><button class="text-button" data-doc="${paper.qp}" data-page="${question.pages[0].page}" data-title="${esc(paper.title)} · Question ${question.number}">查看原题</button><button class="text-button" data-doc="${paper.ms}" data-page="${question.markSchemePages[0].page}" data-title="${esc(paper.title)} · 官方评分标准">完整评分标准</button>${question.marks?`<span class="total-marks">Total <strong>${question.marks}</strong> marks</span>`:''}</div><section class="past-solution" id="solution-${question.id}" ${opened.has(question.id)?'':'hidden'}><h3>官方答案与评分标准</h3><p class="question-coverage"><b>${question.scopeComplete?'考查范围：':'已识别的考点：'}</b>${indexedSections(question).map(sectionName).join('、')||'尚未确认'}</p><p class="physics-question-source">来源：${esc(paper.title)} · 0625/${paper.paper} · Question ${question.number}</p>${question.answer?`<p class="physics-answer-key">答案：${esc(question.answer==='Question Discounted'?'本题取消计分（Question Discounted）':question.answer)}</p>`:''}<div class="official-scheme-images">${cropImages(question.markSchemePages,`${paper.title} · Question ${question.number} · 官方评分标准`)}</div><p class="physics-question-source">${esc(question.verification)}</p></section>${note(question)}</article>`;}
 function mountCrops(root=document){for(const canvas of root.querySelectorAll('[data-pdf-crop]:not([data-ready])'))cropObserver.observe(canvas);}
 function offerQuiz(list) {
-  const eligible = list.filter(q => q.group === 'paper2' && validAnswer(q.answer) && q.pages.length);
+  const isEligible = q => q.group === 'paper2' && validAnswer(q.answer) && q.pages.length;
   const start = $('#mcq-start');
-  start.hidden = !eligible.length;
-  start.onclick = () => openQuiz({
+  const project=q => ({
+      scheme:q.markSchemePages,qp:q.pages[0]?.pdf,ms:q.markSchemePages?.[0]?.pdf,qPage:q.pages[0]?.page,aPage:q.markSchemePages?.[0]?.page,
+      topics:indexedSections(q).map(String), complete:q.scopeComplete===true, id: q.id, answer: q.answer, pages: q.pages, paper: `2${q.variant}`,
+      label: `${q.year} 年 · ${seasons[q.session]} · Paper 2${q.variant} · Question ${q.number}`
+    });
+  const eligible=list.filter(isEligible);
+  offerSpeedQuiz(start,'physics',eligible.length,()=>({
+    destination:record==='saved'?'真题收藏':'物理题库',
+    catalogue:()=>bank.questions.filter(isEligible).map(project),
     tiers: true,
     chapters: taxonomy.chapters.map(c=>({name:c.id+' · '+c.zh,ids:c.sections.map(s=>String(s.id))})),
     initialChapters: showAllScopes ? null : selectedSections.map(String),
     cross: !showAllScopes && allowCross,
-    pool: eligible.map(q => ({
-      scheme:q.markSchemePages,qp:q.pages[0]?.pdf,ms:q.markSchemePages?.[0]?.pdf,qPage:q.pages[0]?.page,aPage:q.markSchemePages?.[0]?.page,
-      topics:indexedSections(q).map(String), complete:q.scopeComplete===true, id: q.id, answer: q.answer, pages: q.pages, paper: `2${q.variant}`,
-      label: `${q.year} 年 · ${seasons[q.session]} · Paper 2${q.variant} · Question ${q.number}`
-    })),
+    pool:eligible.map(project),
     renderQuestion(target, question) {
       target.innerHTML = question.pages.map(page => cropMarkup(page,esc(question.label))).join('');
       mountCrops(target);
@@ -78,7 +82,7 @@ function offerQuiz(list) {
       saveState();
     },
     refresh: render
-  });
+  }));
 }
 function render(){
  quickRange?.sync(showAllScopes?null:new Set(selectedSections));
@@ -164,10 +168,11 @@ mountAccountLink().catch(console.error).then(()=>{
  if(account.enabled&&!account.user){state={saved:[],done:[]};notes={};document.body.classList.add('guest-mode');}
  render();
 });
+const syncResume=mountResume('physics');
 function switchRecord(value){
  const url=new URL(location.href);
  if(value==='saved')url.searchParams.set('record','saved');else url.searchParams.delete('record');
- history.replaceState(history.state,'',url);
+ history.replaceState(history.state,'',url);syncResume();
  record=value;if(value!=='saved')practiceRecord=value;$('#physics-record').value=value;limit=8;render();}
 $('#physics-all-nav').onclick=event=>{
  if(event.button||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;

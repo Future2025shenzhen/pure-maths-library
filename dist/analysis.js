@@ -1,3 +1,4 @@
+import {openReview} from './exam-review.js?v=1';
 import {previousTypes} from './previous-types.js?v=1';
 import {startSync, retention, recoverChecks} from './exam-sync.js?v=5';
 import {mountPreviews,clearPreviews} from './exam-preview.js?v=1';
@@ -282,13 +283,14 @@ function historyRows() {
       <span class="run-score"><b>${a.draft?a.questions.filter(q=>q.score!==null).length+' 题已填':total(a)+' / 75'}</b>${delta}</span></summary>
       ${a.review!==undefined?`<small>做题 ${a.duration-a.review} 分钟 · 检查 ${a.review} 分钟</small>`:''}
       <ial-grade paper="${a.paper}" score="${a.draft?'':total(a)}"></ial-grade>
-      <div class="row-tools"><button data-edit="${a.id}">${a.draft?'继续录入':'查看与编辑'}</button>${a.draft?'':`<button data-again="${a.paper}">再做一次</button>`}<button data-delete="${a.id}">删除</button></div>
+      <div class="row-tools"><button type="button" data-review="${a.id}">复盘原卷</button><button data-edit="${a.id}">${a.draft?'继续录入':'查看与编辑'}</button>${a.draft?'':`<button data-again="${a.paper}">再做一次</button>`}<button data-delete="${a.id}">删除</button></div>
       <small>点击题号查看原题和答案</small><div class="score-strip" aria-label="逐题得分，点击查看该题">${a.questions.map((q,i)=>{
         const max=catalog[a.paper][i][0];
         return `<button type="button" data-preview="${i+1}" ${indices?.has(i)?'class="topic-match"':''} aria-expanded="false" aria-label="查看第 ${i+1} 题原题，得 ${q.score??"—"} 分，满分 ${max}" style="--rate:${100*q.score/max}%"><span>Q${i+1}</span>${q.score??"—"}/${max}</button>`;
       }).join('')}</div><div class="exam-preview" hidden></div>
       ${review?`<ul class="review-list">${review}</ul>`:""}
-      ${a.reflection?`<p>${esc(a.reflection)}</p>`:''}</details>`;
+      ${a.reflection?`<p>${esc(a.reflection)}</p>`:''}
+      <div class="row-bottom"><button type="button" data-collapse>收起</button></div></details>`;
   }).join('') || '<p class="no-history">暂无符合条件的作答记录</p>';
   syncExpand();
 }
@@ -802,6 +804,31 @@ function wire() {
     const target=e.target.closest('button,[data-edit]');
     if(!target)return;
     const data=target.dataset;
+    if('collapse' in data){
+      const card=target.closest('.history-item');
+      card.open=false;
+      syncExpand();
+      const summary=card.querySelector('summary');
+      summary.focus({preventScroll:true});
+      summary.scrollIntoView({block:'nearest',behavior:'instant'});
+      return;
+    }
+    if(data.review){
+      const row=visible.find(r=>r.id===data.review);
+      if(!row)return;
+      const index=attempts.filter(a=>!a.draft&&a.paper===row.paper).sort(compare).findIndex(a=>a.id===row.id);
+      openReview({
+        row, marks:catalog[row.paper], defaults:row.questions.map((_,i)=>defaultTypes(row.paper,i)),
+        name:paperName(row.paper),attempt:row.draft?'草稿':'第 '+(index+1)+' 次作答',
+        source:sourceMap.get(row.paper),
+        edit(){
+          const latest=attempts.find(a=>a.id===row.id);
+          if(latest)openEditor(latest.paper,latest);
+          else notify('该记录已被删除。');
+        }
+      });
+      return;
+    }
     if(data.edit){
       const a=attempts.find(r=>r.id===data.edit);
       openEditor(a.paper,a);
@@ -950,7 +977,7 @@ async function init(){
   ]);
   catalog=data;types=labels;
   for(const r of original.papers)nativePapers.add([r.stage,r.year,r.month,r.variant||'base'].join('-'));
-  for(const r of original.papers)sourceMap.set([r.stage,r.year,r.month,r.variant||'base'].join('-'),{qp:r.pdf,ms:r.markScheme});
+  for(const r of original.papers)sourceMap.set([r.stage,r.year,r.month,r.variant||'base'].join('-'),{qp:r.pdf,ms:r.markScheme,printPdf:r.printPdf});
   for(const u of units){
     for(const r of [...extra[u]||[],...recent[u]||[]])sourceMap.set([u,r.year,r.month,r.paper||'base'].join('-'),r);
     $('module').add(new Option(u,u));
@@ -993,6 +1020,7 @@ async function init(){
     $('sync-now').onclick=requestSync;
   }
   $('create').disabled=false;$('workspace').hidden=false;
+  if(location.hash==='#history')$('history').scrollIntoView({block:'start'});
   if(Object.hasOwn(catalog,key)){
     openEditor(key);
     history.replaceState(null,'','analysis.html?unit='+unit);

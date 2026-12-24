@@ -1,7 +1,8 @@
+import {mountResume} from './practice-records.js?v=1';
 import {rangeBar} from './practice-range.js?v=1';
 let quickRange;
-import {openQuiz} from './mcq.js?v=4';
-import {validAnswer} from './mcq-session.js?v=2';
+import {offerSpeedQuiz} from './mcq.js?v=5';
+import {validAnswer} from './mcq-session.js?v=3';
 import {yearPicker} from './year-picker.js?v=2';
 let picker;
 import {igcseArchive} from './igcse-archive.js?v=1';
@@ -412,22 +413,26 @@ function questionCard({entry, content, id}, key) {
 
 function offerQuiz(rows, key) {
   if (!['biology','chemistry','economics'].includes(key)) return;
-  const eligible = rows.filter(({entry,content}) =>
+  const isEligible = ({entry,content}) =>
     (key === 'economics' ? entry.paper.startsWith('1') : /^[12]/.test(entry.paper)) &&
-    validAnswer(content.answer) && content.q?.length);
+    validAnswer(content.answer) && content.q?.length;
   const start = $('mcq-start');
-  start.hidden = !eligible.some(({entry}) => !paper.value || entry.paper[0] === paper.value);
-  start.onclick = () => openQuiz({
+  const project=({entry,content,id}) => ({
+      qp:entry.downloadQp||entry.qp,ms:entry.downloadMs||entry.ms,qPage:content.qPage,aPage:content.aPage,scheme:content.a,
+      topics:(content.topics||[]).map(String), complete:content.scopeComplete===true, id, answer: content.answer, pages: content.q, paper: entry.paper,
+      label: `${entry.year} 年 · ${labels[entry.month]} · Paper ${entry.paper} · Question ${content.n}`
+    });
+  const eligible=rows.filter(isEligible);
+  const available=eligible.some(({entry})=>!paper.value||entry.paper[0]===paper.value);
+  offerSpeedQuiz(start,key,available,()=>({
+    destination:record==='saved'?'真题收藏':subjects[key][0]+'题库',
+    catalogue:()=>orderedQuestions.filter(isEligible).map(project),
     initialPaper: paper.value,
     chapters: Object.entries(chapterTitles).map(([id,t])=>({name:id+' · '+t.zh, ids:[id]})),
     initialChapters: scopeMode()==='all' ? null : [...selections].map(String),
     cross: scopeMode()==='cross',
     tiers: key !== 'economics',
-    pool: eligible.map(({entry,content,id}) => ({
-      qp:entry.downloadQp||entry.qp,ms:entry.downloadMs||entry.ms,qPage:content.qPage,aPage:content.aPage,scheme:content.a,
-      topics:(content.topics||[]).map(String), complete:content.scopeComplete===true, id, answer: content.answer, pages: content.q, paper: entry.paper,
-      label: `${entry.year} 年 · ${labels[entry.month]} · Paper ${entry.paper} · Question ${content.n}`
-    })),
+    pool:eligible.map(project),
     renderQuestion(target, question) {
       addCrops(target, question.pages, question.label);
     },
@@ -442,7 +447,7 @@ function offerQuiz(rows, key) {
       }
     },
     refresh: () => form.dispatchEvent(new Event('change'))
-  });
+  }));
 }
 
 function showQuestions(filtered, key) {
@@ -852,7 +857,14 @@ async function load() {
   const years=entries.map(p=>p.year);
   let prior;
   try{prior=JSON.parse(sessionStorage.getItem(storageKey))?.[8];}catch{}
-  if (archive) setupArchive(requestedUnit);
+  if (archive) {
+    setupArchive(requestedUnit);
+    if(school)mountResume(subject,true);
+    if(requestedUnit){
+      const records=addLink(form,'analysis.html?unit='+requestedUnit+'#history','整卷记录');
+      records.className='math-records';
+    }
+  }
   picker=yearPicker(from.parentElement,years,prior||years.filter(y=>y>=+from.value&&y<=+to.value),render);
   from.parentElement.hidden=to.parentElement.hidden=true;
   if (!archive) {

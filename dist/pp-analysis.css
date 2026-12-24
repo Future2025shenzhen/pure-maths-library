@@ -278,3 +278,88 @@
   @keyframes pa-draw {from{clip-path:inset(-20% 100% -20% -20%)}to{clip-path:inset(-20% -20% -20% -20%)}}
  }
 }
+
+/* The full paper and the selected attempt each retain their own scroll position. */
+.analysis .analysis-main .row-tools [data-review],
+.analysis .analysis-main .row-bottom button {
+  border-radius:24px;padding:9px 17px;color:var(--pp-blue);background:var(--pp-tint);border:0
+}
+.analysis .analysis-main .row-tools [data-review]{background:#06c;color:white}
+.analysis .analysis-main .row-tools [data-delete]{color:var(--pa-negative)}
+.analysis .row-bottom{display:flex;justify-content:flex-end;margin:10px 0 15px}
+.analysis .history-item>summary{scroll-margin-block:88px 14px}
+html:has(#exam-review[open]){overflow:hidden}
+#exam-review {
+  position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;
+  margin:0;border:0;border-radius:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background:var(--pp-paper);color:var(--pp-ink);overflow:hidden;overscroll-behavior:contain;box-sizing:border-box
+}
+#exam-review[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
+#exam-review::backdrop{background:var(--pp-bg)}
+#exam-review :is(.review-head,.review-toolbar,.review-marks,.review-pager,.review-zoom,.review-tabs){
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap
+}
+#exam-review .review-head{padding:10px clamp(14px,2vw,32px);border-bottom:1px solid var(--pp-line)}
+#exam-review .review-head>div{margin-right:auto}
+#exam-review :is(small,p){font-size:.91rem;line-height:1.65;color:var(--pp-muted)}
+#exam-review :is(button,a){color:var(--pp-blue);font-size:.9rem;min-height:40px;padding:6px 11px;border-radius:22px;border:0;background:var(--pp-soft);cursor:pointer;white-space:nowrap}
+#exam-review button:disabled{opacity:.4;cursor:default}
+#exam-review a{display:inline-flex;align-items:center;text-decoration:none;background:transparent;padding-inline:3px}
+#exam-review .review-back{color:white;background:#06c;padding-inline:17px}
+#exam-review .review-split{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(306px,1fr);min-height:0}
+#exam-review .review-document{display:flex;min-height:0;min-width:0;flex-direction:column;border-right:1px solid var(--pp-line)}
+#exam-review .review-toolbar{padding:7px 12px;justify-content:space-between;gap:4px;border-bottom:1px solid var(--pp-line)}
+#exam-review .review-toolbar button{font-weight:550;padding-inline:10px}
+#exam-review .review-pager span{font-size:.875rem;min-width:50px;text-align:center}
+#exam-review .review-zoom{gap:2px}
+#exam-review [data-zoom]:not([data-zoom="0"]){font-size:1.17rem;min-width:37px}
+#exam-review .review-tip{padding:8px 16px}
+#exam-review :is(.review-pages,.review-notes){overflow:auto;min-width:0;min-height:0;overscroll-behavior:contain}
+#exam-review .review-pages{flex:1;background:var(--pp-soft);padding-block:14px;scroll-padding-block:14px;scrollbar-gutter:stable}
+#exam-review .continuous-pdf-page{position:relative;margin:0 auto 14px;background:#fff;box-shadow:var(--pp-shadow);color-scheme:light}
+#exam-review .continuous-pdf-page canvas{display:block;width:100%!important;height:auto!important;max-width:none}
+#exam-review .continuous-page-number{position:absolute;right:4px;bottom:4px;background:#fff;color:#626262;font-size:.8rem;border-radius:8px;padding:2px 7px}
+#exam-review .review-notes{--space:clamp(15px,2vw,34px);padding:0 var(--space) 35px}
+#exam-review .review-overview{padding:var(--space) 0 10px}
+#exam-review h3{margin:0;font-size:1.04rem;font-weight:620;line-height:1.6}
+#exam-review .review-marks strong{color:var(--pp-blue);font-size:1.32rem;margin-left:auto}
+#exam-review .review-overview>h3{margin:20px 0 9px}
+#exam-review .review-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:1rem;line-height:1.72;letter-spacing:.005em;color:var(--pp-ink)}
+#exam-review .review-overview .review-text{padding:14px 16px;border-radius:14px;background:var(--pp-soft)}
+#exam-review .review-tabs{position:sticky;top:0;z-index:1;background:var(--pp-paper);padding:10px 0;gap:4px;border-bottom:1px solid var(--pp-line)}
+#exam-review .review-tabs button{font-size:.875rem;padding-inline:4px;flex:1;min-width:0;color:var(--pp-muted)}
+#exam-review .review-tabs [aria-pressed=true]{background:#06c;color:white}
+#exam-review .review-question{padding:14px 0 18px;border-bottom:1px solid var(--pp-line);overflow-wrap:anywhere}
+#exam-review .review-question p{margin-top:6px}
+#exam-review .review-question small{margin-top:8px}
+#exam-review .review-question .review-marks{font-size:.92rem;min-height:40px}
+#exam-review .review-question.lost .review-marks span{color:var(--pa-negative)}
+#exam-review .review-question .jump-question{margin-left:auto}
+#exam-review .review-question:is(.on-page) .jump-question{background:var(--pp-tint);box-shadow:inset 0 0 0 1px var(--pp-blue)}
+#exam-review .review-question .review-cause{color:var(--pp-blue)}
+#exam-review .review-listing>[role=status]{padding:20px 0}
+#exam-review ial-grade{margin-top:4px}
+@media(max-width:910px){
+  #exam-review .review-toolbar{padding-inline:7px}
+  #exam-review .review-toolbar :is(button,a){padding-inline:5px;font-size:.875rem}
+  #exam-review .review-pager{gap:4px}
+  #exam-review [data-zoom]:not([data-zoom="0"]){min-width:30px}
+}
+@media(max-width:690px){
+  #exam-review .review-split{grid-template-columns:minmax(0,1fr);grid-template-rows:49% 51%}
+  #exam-review .review-document{border:0;border-bottom:1px solid var(--pp-line)}
+  #exam-review .review-head{gap:5px;padding:7px 10px}
+  #exam-review .review-head h2{font-size:.94rem}
+  #exam-review .review-head button{padding-inline:9px}
+  #exam-review .review-toolbar{padding:3px 7px}
+  #exam-review .review-toolbar .review-file{font-size:.815rem}
+  #exam-review .review-pager span{min-width:40px}
+}
+@media(max-width:390px){
+  #exam-review .review-head .review-edit{display:none}
+  #exam-review .review-toolbar{gap:2px}
+  #exam-review .review-toolbar :is(button,a){padding-inline:3px}
+  #exam-review [data-zoom]:not([data-zoom="0"]){min-width:26px}
+}
+@media(prefers-reduced-motion:no-preference){#exam-review[open]{animation:pa-in .24s var(--pp-flow)}}
+.analysis #history{scroll-margin-top:calc(var(--study-header-height,65px) + 74px)}

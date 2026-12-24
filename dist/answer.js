@@ -1,4 +1,5 @@
-import {mountSetup} from './answer-setup.js?v=1';
+import {practiceStore,recordId,recordDate,isWholePaper,confirmRemoval,exitPractice} from './practice-records.js?v=1';
+import {mountSetup} from './answer-setup.js?v=2';
 import {sessionItems,shuffledDeck} from './practice-range.js?v=1';
 import {loadPracticeData} from './practice-data.js?v=5';
 import {cropMarkup,createCropLoader} from './pdf-crops.js?v=6';
@@ -24,10 +25,26 @@ const elapsed=ms=>[...(ms>=3600000?[Math.floor(ms/3600000)]:[]),Math.floor(ms/60
 const scoreText=t=>t.unknown?'部分分值待核对':t.pending?'已估 '+t.score+' 分 · '+t.pending+' 分待核':t.score+' / '+t.max+' 分';
 const questionName=q=>'Q'+q.number;
 const crops=createCropLoader();
-const storageOwner=()=>{
-  try{return JSON.parse(localStorage.getItem('pure-account-session-v1')||'{}')?.user_id||'guest'}catch{return 'guest'}
-};
-const prefix='pure-sheets-v1:'+storageOwner()+':'+subject+':';
+const store=practiceStore(subject);
+const origin=['archive','saved'].includes(params.get('from'))?params.get('from'):'bank';
+const from='&from='+origin;
+const subjectName=physics?'物理':'计算机';
+const bankTarget=origin==='archive'?{label:'整卷列表',href:archive}:
+  origin==='saved'?{label:'真题收藏',href:subject+'-bank.html?record=saved'}:
+  {label:subjectName+'题库',href:subject+'-bank.html'};
+const setupTarget={label:'选题页',href:home+from};
+const historyTarget=whole=>({label:whole?'整卷记录':'作答记录',href:home+from+'&history=1'+(whole?'&whole=1':'')});
+let via=params.get('via')||'', wholeOnly=params.has('whole'), leaving=false, savingError='';
+function destination(){
+  if(via==='history'||via==='whole')return historyTarget(via==='whole');
+  if(via==='paper')return {label:'整卷选题',href:home+from+'&mode=paper&suggest='+encodeURIComponent(run.paper||'')};
+  return bankTarget;
+}
+function updateBack(){
+  const target=run?destination():bankTarget;
+  $('back').textContent=(run&&!run.finished?'退出到':'返回')+target.label;
+  $('back').href=target.href;
+}
 let taxonomy,items=[],bank,forms={},keys={},lookup,series=[],run=null,scrolls=[],zoom=100,reference=false,pen=false,active=0;
 let previous=0,paused=false,saveTimer,noticeTimer,canSave=true,keysReady=false;
 const qs=()=>items;
@@ -57,17 +74,18 @@ function tick(){
 }
 function saveNow(){
   clearTimeout(saveTimer);
-  if(!run)return;
+  if(!run||leaving)return false;
   tick();
   try{
-    if(prefix!=='pure-sheets-v1:'+storageOwner()+':'+subject+':')throw Error('account');
-    run.updated=Date.now();
-    localStorage.setItem(prefix+run.id,JSON.stringify(run));
+    store.save(run);
     canSave=true;
-    $('save').textContent='已保存到本机';
+    $('save').textContent=run.finished?'已交卷 · 已保存':'进度已保存';
     $('save').classList.remove('warn');
-  }catch{
-    canSave=false;$('save').textContent='本机保存失败，请先保留本页';$('save').classList.add('warn');
+    return true;
+  }catch(error){
+    canSave=false;savingError=error.message;
+    $('save').textContent='未能保存，请保留本页';$('save').classList.add('warn');
+    return false;
   }
 }
 function save(){
@@ -76,28 +94,39 @@ function save(){
   saveTimer=setTimeout(saveNow,230);
 }
 function records(){
-  const rows=[];
-  try{
-    for(let i=0;i<localStorage.length;i++){
-      const key=localStorage.key(i);
-      if(!key?.startsWith(prefix))continue;
-      try{
-        const data=JSON.parse(localStorage.getItem(key));
-        if (Array.isArray(data.ids) && data.ids.length && data.ids.every(id=>lookup.has(id)) && prefix+data.id===key) rows.push(data);
-      }catch{}
-    }
-  }catch{}
-  return rows.sort((a,b)=>b.updated-a.updated);
+  return store.list().filter(r=>r.ids.every(id=>lookup.has(id)));
 }
-function histories(){
-  const rows=records();
-  return '<p>作答和批改保存在当前浏览器，清除网站数据后会丢失。</p>'+
-    (rows.length?rows.map(r=>'<div class="history-row"><a href="'+home+'&amp;run='+encodeURIComponent(r.id)+'"><strong>'+esc(r.title)+'</strong><small>'+esc(new Date(r.updated).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}))+' · '+r.ids.length+' 题 · '+elapsed(r.ms)+'</small></a><a class="continue" href="'+home+'&amp;run='+encodeURIComponent(r.id)+'">'+(r.finished?'看批改':'继续')+'</a><button data-remove="'+esc(r.id)+'" class="plain">删除</button></div>').join(''):'<p>还没有作答记录。</p>');
+function histories(whole, fullSetup=false){
+  const rows=records().filter(r=>!whole||isWholePaper(r));
+  const path=home+from+'&via='+(fullSetup?'paper':whole?'whole':'history')+'&run=';
+  return rows.map(r=>{
+    const url=esc(path+encodeURIComponent(r.id));
+    const count=Object.values(r.answers||{}).filter(hasAnswer).length;
+    const status=r.finished?'已交卷':'未交卷 · 第 '+(r.at+1)+' 题';
+    return '<div class="history-row"><a href="'+url+'"><strong>'+esc(r.title)+'</strong>'+
+      '<small>'+status+' · '+r.ids.length+' 题 · '+count+' 小问已答</small>'+
+      '<small>'+esc(recordDate(r))+' · 用时 '+elapsed(r.ms)+'</small></a>'+
+      '<a class="continue" href="'+url+'">'+(r.finished?'查看批改':'继续作答')+'</a>'+
+      '<button data-remove="'+esc(r.id)+'" class="plain" aria-label="删除 '+esc(r.title)+' 的记录">删除</button></div>';
+  }).join('')||'<p class="no-sessions">暂无'+(whole?'整卷':'作答')+'记录。</p>';
+}
+function refreshRecords(){
+  $('session-rows').innerHTML=histories(wholeOnly);
+  $('whole-rows').innerHTML=histories(true,true);
+  for(const b of $('lobby').querySelectorAll('[data-history-filter]')){
+    b.setAttribute('aria-pressed',String((b.dataset.historyFilter==='whole')===wholeOnly));
+  }
+  const draft=records().find(r=>!r.finished&&isWholePaper(r)&&
+    (r.paper||paperKey(bank.papers.find(p=>p.id===lookup.get(r.ids[0]).paper)))===$('series').value);
+  $('full').textContent=draft?'继续整卷 · 第 '+(draft.at+1)+' 题':'开始整卷';
 }
 function lobby(message=''){
   $('lobby').hidden=false;
+  updateBack();
   mountSetup($('lobby'),{subject,params,questions:[...lookup.values()],forms,taxonomy,series,season,title,
-    paperKey,openPaper,start:startDraw,historyHTML:histories(),message,direct:params.has('draw')&&!message});
+    paperKey,openPaper,start:startDraw,message,direct:params.has('draw')&&!message});
+  $('series').onchange=refreshRecords;
+  refreshRecords();
 }
 function startDraw(pool,limit,description){
   const deck=shuffledDeck([...new Set(pool)].filter(id=>lookup.has(id)));
@@ -120,11 +149,12 @@ function openPaper(code){
   const p=series.find(item=>paperKey(item)===code);
   if(!p){lobby('这套试卷还没有完整的逐题资料，请从列表中选择已收录试卷。');return;}
   const rows=bank.questions.filter(q=>q.paper===p.id).sort((a,b)=>a.number-b.number);
-  begin(rows.map(q=>q.id),title(p));
+  if(!params.has('paper'))via='paper';
+  begin(rows.map(q=>q.id),title(p),false,null,code);
 }
-function begin(ids,label,fresh=false,draw=null){
+function begin(ids,label,fresh=false,draw=null,paper=null){
   const existing=!fresh && records().find(r=>!r.finished && !r.draw && r.ids.join(',')===ids.join(','));
-  enter(existing||{id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),
+  enter(existing||{id:recordId(),paper,kind:paper?'paper':draw?'draw':fresh?'retry':'single',
     ids,draw,title:label,answers:{},flags:{},marks:{},at:0,ms:0,finished:false});
 }
 async function loadKeys(){
@@ -139,7 +169,8 @@ async function enter(session){
     run.draw.deck=run.draw.deck.filter(id=>lookup.has(id));run.draw.index=run.draw.deck.length;
     if(!run.draw.deck.length)run.draw=null;
   }
-  const route=home+'&run='+encodeURIComponent(run.id)+(params.get('from')==='archive'?'&from=archive':'');
+  if(isWholePaper(run)&&!run.paper)run.paper=paperKey(bank.papers.find(p=>p.id===lookup.get(run.ids[0]).paper));
+  const route=home+'&run='+encodeURIComponent(run.id)+from+(via?'&via='+encodeURIComponent(via):'');
   history.replaceState(null,'',route);
   $('lobby').hidden=true;
   $('desk').hidden=$('nav').hidden=$('timer').hidden=$('submit').hidden=false;
@@ -203,6 +234,7 @@ function navigation(){
   $('next').textContent=run.finished?(last?'查看总分':'下一题'):
     last?(continuous()?(p.started?'再抽一题':'跳过并再抽'):'检查交卷'):(p.started?'下一题':'跳过 · 下一题');
   $('title').innerHTML='第 '+(run.at+1)+' 题 <span>'+(run.finished?(excluded(q)?'已跳过':scoreText(t)):p.count>1?'已答 '+p.answered+' / '+p.count+' 小问':p.answered?'已作答':p.started?'还未填完':'待作答')+'</span>';
+  updateBack();
   $('submit').textContent=run.finished?'成绩总览':'交卷';
   $('timer').disabled=run.finished;
   $('timer').setAttribute('aria-label',run.finished?'作答用时':'暂停计时');
@@ -599,6 +631,8 @@ function summary(){
       (review?'<small class="response-preview">'+esc(answerPreview(q))+'</small>':'')+
       '</span><strong>'+grade+' ›</strong></button>';
   }).join('')+'</div>';
+  if(review)body='<div class="review-exit">'+action('return','返回'+destination().label)+
+    '<button data-remove="'+esc(run.id)+'" class="plain">删除本次记录</button></div>'+body;
   const retry=counts.miss+counts.check;
   if(review)body+='<div class="retry-actions">'+(blanks?action('redo-skipped','补做未答题'):'')+
     (retry?action('mistakes','重做失分与待核题'):'')+action('again','全部重做')+(run.draw?action('redraw','同范围再抽'):'')+'</div>';
@@ -608,24 +642,58 @@ function summary(){
 }
 async function finish(){
   if(run.finished)return;
-  tick();run.finished=true;
-  saveNow();
+  tick();paused=true;
   $('modal').innerHTML='<h2 id="popup-title">正在对照评分表…</h2>';
   await loadKeys();
   if(!keysReady){
-    run.finished=false;saveNow();
+    paused=false;previous=Date.now();saveNow();
     dialog('暂时无法载入评分数据','<p>答题内容已保留，请检查网络后再交卷。</p>',action('close','返回')+action('finish','重新交卷',true));return;
   }
+  run.finished=true;paused=false;
   showQuestion(Math.max(0,qs().findIndex(q=>!skipped(q))));saveNow();summary();
 }
-function resume(){
-  paused=false;previous=Date.now();$('popup').close();
+function leave(target){
+  clearTimeout(saveTimer);
+  leaving=true;
+  run=null;
+  location.replace(target.href);
 }
-function pause(){
-  if(run.finished)return;
-  tick();paused=true;saveNow();dialog('已暂停计时','<div class="summary-top"><strong>'+elapsed(run.ms)+'</strong><p>'+(canSave?'答案已保存在当前浏览器。':'本机保存失败，请保留本页。')+'</p></div>',action('resume','继续作答',true));
+function requestExit(target, timer=false){
+  if(!run||leaving)return;
+  if(run.finished){
+    if(!saveNow()){alert(savingError);return;}
+    leave(target);return;
+  }
+  tick();paused=true;
+  exitPractice({
+    destination:target.label, paused:timer,
+    detail:run.title+' · 第 '+(run.at+1)+' 题 · 用时 '+elapsed(run.ms),
+    hint:'保存后可在「作答记录」继续，不会交卷。',
+    save(){if(!saveNow())throw Error(savingError);leave(target)},
+    discard(){store.remove(run);leave(target)},
+    resume(){paused=false;previous=Date.now()}
+  });
 }
-$('popup').addEventListener('close',()=>{if(paused){paused=false;previous=Date.now()}});
+function removeRecord(id){
+  const current=run?.id===id;
+  const row=current?run:records().find(r=>r.id===id);
+  if(!row){refreshRecords();return}
+  const target=historyTarget(isWholePaper(row));
+  confirmRemoval(row.title+' · '+recordDate(row)+' · '+(row.finished?'已交卷':'未交卷'),
+    '将删除这一次的答案、笔迹和批改，无法恢复。'+(current?'删除后回到「'+target.label+'」。':'其他记录和原卷会保留。'),
+    ()=>{
+      store.remove(row);
+      if(current){leave(target);return}
+      refreshRecords();
+      notify('已删除这条记录');
+    });
+}
+$('popup').addEventListener('cancel',e=>{if(paused)e.preventDefault()});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&run&&!document.querySelector('dialog[open]')){
+    e.preventDefault();requestExit(destination());
+  }
+});
 document.addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   const actionName=t.dataset.action;
@@ -637,21 +705,20 @@ document.addEventListener('click',e=>{
     switchSource(actionName.endsWith('-ms'));
   }else if(t.dataset.to!==undefined){
     $('popup').close();showQuestion(+t.dataset.to);
+  }else if(t.dataset.historyFilter){
+    wholeOnly=t.dataset.historyFilter==='whole';
+    refreshRecords();
   }else if(t.dataset.remove){
-    const id=t.dataset.remove;
-    if(!confirm('删除本机的这一份作答记录？删除后无法找回。'))return;
-    try{localStorage.removeItem(prefix+id)}catch{notify('删除未成功');return}
-    if(run?.id===id){run=null;location.replace(home+'&history=1');return;}
-    if(run)dialog('作答记录',histories(),action('close','返回答题',true));else lobby();
+    removeRecord(t.dataset.remove);
   }else if(actionName==='close')$('popup').close();
   else if(actionName==='finish')finish();
-  else if(actionName==='resume')resume();
+  else if(actionName==='return')requestExit(destination());
   else if(actionName==='summary')summary();
   else if(actionName==='redraw'&&run.draw){
-    saveNow();startDraw(run.draw.deck,run.draw.limit,run.draw.description);
+    if(!saveNow()){alert(savingError);return}startDraw(run.draw.deck,run.draw.limit,run.draw.description);
   }
   else if(['again','mistakes','redo-skipped'].includes(actionName)){
-    saveNow();
+    if(!saveNow()){alert(savingError);return}
     const all=qs().filter(q=>actionName==='again'||(actionName==='redo-skipped'?skipped(q):!skipped(q)&&['miss','check'].includes(state(q))));
     if(!all.length)return;
     const draw=run.draw?{deck:all.map(q=>q.id),limit:all.length,index:all.length,description:'上次练习中的题目'}:null;
@@ -666,7 +733,7 @@ $('next').onclick=()=>{
 };
 $('submit').onclick=$('overview').onclick=summary;
 $('flag').onclick=()=>{const id=slot(current());run.flags[id]=!run.flags[id];navigation();save()};
-$('history').onclick=()=>{saveNow();dialog('作答记录',histories(),'<a class="link" href="'+home+'">重新选题</a>'+action('close','返回',true))};
+$('history').onclick=()=>requestExit(historyTarget(false));
 $('qp').onclick=()=>switchSource(false);
 $('ms').onclick=()=>switchSource(true);
 $('plus').onclick=()=>resizeSheet(zoom+25);
@@ -681,11 +748,25 @@ $('pen').onclick=()=>{
   pen=!pen;showInk();
   if(pen)notify('正在为 '+questionName(current())+forms[current().id][active].label+' 书写，再点笔图标即可滚动。');
 };
-$('timer').onclick=pause;
+$('timer').onclick=()=>requestExit(destination(),true);
 $('subject').textContent=name;
-$('new-practice').href=home;
-$('back').href=params.get('from')==='archive'?archive:subject+'-bank.html';
-if(params.get('from')==='archive')$('back').textContent='返回整卷';
+$('new-practice').href=setupTarget.href;
+updateBack();
+for(const [link,target] of [[$('back'),destination],[$('new-practice'),()=>setupTarget],
+    [document.querySelector('.desk-head .home'),()=>({label:'首页',href:'index.html'})]]){
+  link.addEventListener('click',event=>{
+    if(!run||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+    event.preventDefault();requestExit(target());
+  });
+}
+window.addEventListener('pageshow',event=>{
+  if(!event.persisted)return;
+  if(run||leaving)location.reload();
+  else if(lookup)refreshRecords();
+});
+window.addEventListener('storage',e=>{
+  if(!run&&lookup&&(!e.key||e.key.startsWith('pure-sheets-v1:')))refreshRecords();
+});
 window.addEventListener('beforeunload',e=>{
   if(run)saveNow();
   if(run&&!canSave&&Object.keys(run.answers).length){e.preventDefault();e.returnValue=true}

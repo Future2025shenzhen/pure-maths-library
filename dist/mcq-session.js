@@ -52,4 +52,33 @@ export class Session {
   get wrong() {
     return this.items.filter(item => item.choice && item.choice !== item.question.answer);
   }
+
+  // Store question IDs only. Rebuild the round against the subject catalogue,
+  // regardless of subsequent changes to the filters or saved/done flags.
+  snapshot(at,settings) {
+    return {
+      ids:this.items.map(item=>item.question.id), choices:this.items.map(item=>item.choice),
+      deck:this.count===null?this.deck.map(q=>q.id):[],
+      pool:this.count===null?this.pool.map(q=>q.id):null,
+      count:this.count,instant:this.instant,at,settings
+    };
+  }
+
+  static restore(data,catalogue) {
+    const index=new Map(catalogue.map(q=>[q.id,q]));
+    const get=id=>{
+      if(!index.has(id))throw Error('部分原题暂不可用，请刷新题库后重试。');
+      return index.get(id);
+    };
+    const {ids,choices,deck,pool,count,instant,at}=data;
+    if(!ids?.length||!Number.isInteger(at)||at<0||at>=ids.length||
+        choices?.length!==ids.length||choices.some(v=>v!==null&&!validAnswer(v))||
+        (count!==null&&ids.length!==count)||typeof instant!=='boolean'||
+        (count===null&&!pool?.length)||!Array.isArray(deck))throw Error('无法读取本次进度。');
+    const round=Object.create(Session.prototype);
+    Object.assign(round,{count,instant,answered:choices.filter(Boolean).length,finished:false,
+      pool:(pool||ids).map(get),deck:deck.map(get),
+      items:ids.map((id,i)=>({question:get(id),choice:choices[i]}))});
+    return round;
+  }
 }

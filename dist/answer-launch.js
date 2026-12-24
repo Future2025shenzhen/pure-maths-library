@@ -14,7 +14,7 @@ export function practiceLinks(subject,pool,bank,getScope){
   const quick=document.getElementById('answer-draw');
   function launch(direct){
     const scope=getScope();
-    const params=new URLSearchParams({subject,from:'bank'});
+    const params=new URLSearchParams({subject,from:scope.record==='saved'?'saved':'bank'});
     if(scope.group && scope.group!=='all')params.set('group',scope.group);
     if(scope.years.length)params.set('years',scope.years.join(','));
     if(scope.session)params.set('session',scope.session);

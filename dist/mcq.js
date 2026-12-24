@@ -1,10 +1,30 @@
-import {Session} from './mcq-session.js?v=2';
+import {practiceStore,recordId,recordDate,confirmRemoval,exitPractice} from './practice-records.js?v=1';
+import {Session} from './mcq-session.js?v=3';
 import {chapterPicker,amountPicker,matchesTopics} from './practice-range.js?v=1';
 
 const preferences = 'pure-mcq-options-v1';
 const options = ['A','B','C','D'];
 
-export function openQuiz({pool, chapters=[], initialChapters=null, cross=true, initialPaper = '', tiers = false, renderQuestion, renderScheme, save, refresh}) {
+// Drafts must stay accessible even after the bank filters change.
+export function offerSpeedQuiz(start,subject,available,build){
+  function update(){
+    const count=practiceStore(subject,true).list().length;
+    start.hidden=!available&&!count;
+    start.textContent=count?'选择题速刷 · 待继续 '+count:'选择题速刷';
+  }
+  update();
+  start.onclick=()=>openQuiz({...build(),subject,update});
+  start.onDraftChange=update;
+  if(!start.dataset.watchDrafts){
+    start.dataset.watchDrafts='1';
+    window.addEventListener('pageshow',e=>{if(e.persisted)start.onDraftChange()});
+    window.addEventListener('storage',e=>{
+      if(!e.key||e.key.startsWith('pure-quiz-v1:')||e.key==='pure-account-session-v1')start.onDraftChange();
+    });
+  }
+}
+
+export function openQuiz({pool,subject,catalogue,update:refreshStart,destination='题库', chapters=[], initialChapters=null, cross=true, initialPaper = '', tiers = false, renderQuestion, renderScheme, save, refresh}) {
   const codes = [...new Set(pool.map(q => q.paper))].sort();
   const groups = [...new Set(codes.map(code => code[0]))];
   const selected = new Set(codes.filter(code => code.startsWith(initialPaper)));
@@ -22,10 +42,29 @@ export function openQuiz({pool, chapters=[], initialChapters=null, cross=true, i
   const find = selector => dialog.querySelector(selector);
   let round, position, settings, zoom = false, changed = false, saveFailed = false;
 
+  const store=practiceStore(subject,true);
+  let draft=null;
+  function persist(){
+    if(!draft||!round||round.finished)return;
+    Object.assign(draft,round.snapshot(position,settings));
+    store.save(draft);
+  }
+  function saveOnHide(){
+    if(!dialog.open||!draft||!round||round.finished||(!draft.updated&&!round.answered&&!position))return;
+    try{persist()}catch{saveFailed=true}
+  }
+  const visibility=()=>{if(document.hidden)saveOnHide()};
+  window.addEventListener('pagehide',saveOnHide);
+  document.addEventListener('visibilitychange',visibility);
   function close() {
-    if (round && !round.finished && round.answered &&
-        !confirm(round.instant ? '退出本轮练习？' : '退出后将丢弃未提交的答案，确定退出？')) return;
-    dialog.close();
+    if(!round||round.finished)return dialog.close();
+    exitPractice({
+      destination, detail:'选择题速刷 · 第 '+(position+1)+' 题 · 已答 '+round.answered+' 题',
+      hint:'保存后可在「选择题速刷」继续。',
+      save(){persist();draft=null;dialog.close()},
+      discard(){if(draft.updated)store.remove(draft);draft=null;dialog.close()},
+      resume(){if(find('.mcq-sheet'))show(position)}
+    });
   }
   dialog.oncancel = event => {
     event.preventDefault();
@@ -34,25 +73,61 @@ export function openQuiz({pool, chapters=[], initialChapters=null, cross=true, i
     else close();
   };
   dialog.onclose = () => {
+    window.removeEventListener('pagehide',saveOnHide);
+    document.removeEventListener('visibilitychange',visibility);
     dialog.remove();
+    refreshStart?.();
     if (changed) refresh();
   };
 
   function screen(title, content) {
     dialog.innerHTML = `
       <div class="mcq-top"><h2 id="mcq-title" tabindex="-1">${title}</h2>
-      <button class="mcq-close" aria-label="关闭刷题">×</button></div>
+      <button class="mcq-close">${round&&!round.finished?'退出到':'返回'}${destination}</button></div>
       ${content}`;
     find('.mcq-close').onclick = close;
     dialog.scrollTop = 0;
     find('h2').focus({preventScroll:true});
   }
 
+  function mountDrafts(){
+    const host=find('.quiz-drafts');
+    const drafts=store.list();
+    host.hidden=!drafts.length;
+    host.innerHTML='<h3>继续上次练习</h3><p role="alert" hidden></p>';
+    for(const d of drafts){
+      const item=document.createElement('div');
+      item.innerHTML='<span><b></b><small></small></span><button class="continue-round">继续答题</button><button class="delete-round">删除</button>';
+      const title=(d.instant?'逐题批改':'统一批改')+' · 第 '+(d.at+1)+' / '+(d.count??'∞')+' 题';
+      const date=recordDate(d);
+      item.querySelector('b').textContent=title;
+      item.querySelector('small').textContent=date+' · 已答 '+(d.choices||[]).filter(Boolean).length+' 题';
+      item.querySelector('.continue-round').onclick=()=>{
+        try{
+          const restored=Session.restore(d,catalogue());
+          draft=d;round=restored;settings=d.settings||{};saveFailed=false;
+          show(d.at);
+        }catch(error){
+          const msg=host.querySelector('p');
+          msg.hidden=false;msg.textContent=error.message;
+        }
+      };
+      item.querySelector('.delete-round').onclick=()=>confirmRemoval(title+' · '+date,
+        '这一次的速刷答案和进度将被删除，无法恢复。',()=>{
+          store.remove(d);mountDrafts();refreshStart?.();
+          if(!pool.length&&!store.list().length)dialog.close();
+        });
+      host.append(item);
+    }
+    find('form').hidden=!pool.length;
+  }
+
   function setup() {
-    round = null;
+    round = null; draft=null; saveFailed=false;
     let prefs;
     try { prefs = JSON.parse(localStorage.getItem(preferences)); } catch {}
     screen('选择题速刷', `
+      <section class="quiz-drafts" hidden></section>
       <form class="mcq-setup">
         <fieldset class="mcq-papers"><legend>题库 · 可多选</legend>
           ${groups.map(group => `
@@ -76,9 +151,10 @@ export function openQuiz({pool, chapters=[], initialChapters=null, cross=true, i
         <details class="mcq-storage"><summary>记录设置</summary>
         <label><input name="saved" type="checkbox">答错自动收藏</label>
         <label><input name="done" type="checkbox">自动标记已做</label>
-        <small>${save ? '只记录已作答的题目' : '物理题库需<a href="account.html">登录</a>后才能保存记录'}</small></details>
+        <small>${save ? '交卷后才更新收藏和已做，作废不影响题库' : '可在本机保存进度，<a href="account.html">登录</a>后可标记收藏和已做'}</small></details>
         <div class="mcq-go"><span class="mcq-total" role="status"></span><button class="main-action">开始刷题</button></div>
       </form>`);
+    mountDrafts();
     const form = find('form'), fields = form.elements;
     form.noValidate=true;
     for (const key of ['saved','done']) {
@@ -126,6 +202,7 @@ export function openQuiz({pool, chapters=[], initialChapters=null, cross=true, i
       }
       const questions = pool.filter(matches);
       if (!questions.length) return;
+      draft={id:recordId()};
       round = new Session(questions, amount.value,
         fields.mode.value === 'instant');
       show(0);
@@ -146,8 +223,14 @@ export function openQuiz({pool, chapters=[], initialChapters=null, cross=true, i
   }
 
   function finish() {
+    if(round.finished)return;
+    try{
+      if(draft?.updated)store.remove(draft);
+    }catch(error){alert(error.message);return}
     if (!round.finish(true)) return;
-    if (!round.instant) record(round.items);
+    draft=null;
+    if(store.active())record(round.items);
+    else saveFailed=true;
     summary();
   }
 
@@ -192,7 +275,7 @@ export function openQuiz({pool, chapters=[], initialChapters=null, cross=true, i
           ${wrong ? `<button class="retry main-action">重练错题 · ${retryPool.length}</button>` : ''}
           ${skipped ? `<button class="todo">补做跳过题 · ${todo.length}</button>` : ''}
         </div>
-        <div class="mcq-row"><button class="again">重新选题</button><button class="back">返回题库</button></div>
+        <div class="mcq-row"><button class="again">重新选题</button><button class="back">返回${destination}</button></div>
         <h3>原题与我的作答</h3><small>点击题号核对原题、你的选项和官方答案</small>
         <div class="mcq-grid"></div>
       </div>`);
@@ -205,7 +288,7 @@ export function openQuiz({pool, chapters=[], initialChapters=null, cross=true, i
       b.onclick=()=>show(i);
       grid.append(b);
     });
-    const again=pool=>{round=new Session(pool,pool.length,round.instant);show(0)};
+    const again=pool=>{draft={id:recordId()};saveFailed=false;round=new Session(pool,pool.length,round.instant);show(0)};
     if(wrong)find('.retry').onclick=()=>again(retryPool);
     if(skipped)find('.todo').onclick=()=>again(todo);
     find('.back').onclick = close;
@@ -214,7 +297,6 @@ export function openQuiz({pool, chapters=[], initialChapters=null, cross=true, i
 
   function choose(choice) {
     if (!round.choose(position,choice)) return;
-    if (round.instant) record([round.items[position]]);
     update();
   }
 

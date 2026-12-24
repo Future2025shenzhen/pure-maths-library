@@ -536,6 +536,11 @@ function show(subject, unit, storageKey) {
           name.append(format);
         }
         const links = document.createElement('div');
+        if (Object.hasOwn(schoolSubjects, subject) && entry.qp && entry.ms) {
+          const id = [entry.year, {3:'m',6:'s',10:'w'}[entry.month], entry.paper].join('-');
+          const link = addLink(links, 'answer.html?subject='+subject+'&paper='+id+'&from=archive', '整卷作答');
+          link.className = 'write-answer';
+        }
         if (entry.qp) addPdf(links, entry.qp, '题卷', entry.downloadQp);
         if (unit && entry.printPdf) {
           const print = addLink(links, entry.printPdf, '下载省纸版 PDF');

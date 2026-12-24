@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f3f5fa">
+<title>在线答题 · Pure Practice</title>
+<link rel="stylesheet" href="site-theme.css?v=4">
+<link rel="stylesheet" href="answer.css?v=1">
+<script defer src="practice-start.js?v=1"></script>
+<script defer src="reading-mode.js?v=1"></script>
+<script type="module" src="answer.js?v=1"></script>
+</head>
+<body>
+<header class="desk-head">
+  <a class="home" href="index.html">Pure Practice</a>
+  <a id="back" href="index.html">返回题库</a>
+  <div class="identity"><strong id="subject">在线答题</strong><span id="session-title"></span></div>
+  <button type="button" id="timer" hidden aria-label="暂停计时"><span id="clock">00:00</span><span id="pause-icon"></span></button>
+  <button type="button" id="submit" class="primary" hidden>交卷</button>
+</header>
+<main id="lobby"><div class="intro"><h1>在线答题</h1><p id="load" role="status">正在读取真题与答题卡…</p></div></main>
+<main id="desk" hidden>
+  <section id="paper" aria-label="试题及评分标准">
+    <div class="tools">
+      <div id="source-tabs" class="switch"><button id="qp" aria-pressed="true">原题</button><button id="ms" aria-pressed="false" hidden>官方答案</button></div>
+      <a id="source" rel="noopener" target="_blank">原卷 PDF</a>
+      <div class="space"></div>
+      <div class="compact-heading"></div>
+      <button id="pen" class="square" aria-label="在原图上书写" title="在原图上书写" aria-pressed="false"></button>
+      <button id="undo" class="square" aria-label="撤销上一笔" title="撤销上一笔" disabled></button>
+      <div class="zoom"><button id="minus" aria-label="缩小">−</button><button id="scale" title="恢复适合宽度">100%</button><button id="plus" aria-label="放大">+</button></div>
+    </div>
+    <div id="paper-scroll" tabindex="0">
+      <div id="paper-meta"></div>
+      <div id="sheets"></div>
+      <p id="paper-hint"></p>
+    </div>
+  </section>
+  <section id="response" aria-label="答题卡">
+    <div class="tools">
+      <h1 id="title"></h1>
+      <div class="space"></div>
+      <button id="flag" aria-pressed="false"></button>
+      <button id="layout" class="square" aria-label="切换上下或左右布局" title="切换上下或左右布局"></button>
+    </div>
+    <div id="fields"></div>
+    <div class="savebar"><span id="save" role="status"></span><button id="history" class="plain">作答记录</button></div>
+  </section>
+</main>
+<footer id="nav" hidden>
+  <button id="overview"><span id="progress"></span></button>
+  <div id="rail" aria-label="题号导航"></div>
+  <div class="move"><button id="prev">上一题</button><button id="next" class="primary">下一题</button></div>
+</footer>
+<dialog id="popup" aria-labelledby="popup-title"><div id="modal"></div></dialog>
+<div id="notice" role="status" hidden></div>
+</body>
+</html>

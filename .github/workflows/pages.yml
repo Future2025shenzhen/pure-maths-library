@@ -20,6 +20,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - run: npm test
+      - name: Test local marking and review logic
+        run: |
+          node scripts/test-answer-sheets.mjs
+          for script in dist/{answer,answer-launch,answer-marking,physics-bank,cs-bank,extra-papers}.js; do
+            node --check "$script"
+          done
       - run: npm run check
       - run: python3 scripts/check-static.py
       - name: Prepare verified same-origin IGCSE papers
@@ -34,28 +40,28 @@ jobs:
         run: node scripts/prepare-public-physics.mjs
       - name: Audit every IGCSE PDF page count and sampled document text
         run: /tmp/igcse-audit/bin/python scripts/audit-igcse-content.py
-      # One release only. Reuse the complete, verified site for the P3 archive
+      # One release only. Reuse the complete, verified site for online practice
       # update while the source archive is unavailable. Never mix in a later push.
-      - name: Fetch the previous verified Pages package for the P3 archive update
-        if: github.event.before == '8276e3c7e5cbca8785fbf1715cfeaa6d1af41807'
+      - name: Fetch the previous verified Pages package for online practice update
+        if: github.event.before == '44afc74c97ce7a432366faf9881f040f4f701dd7'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17729674054/zip > "$RUNNER_TEMP/site.zip"
-          echo "d89a6a4accf63cf2fd704140cadd6454b97e4bb40ec4c0ece0748d69fad1e97e  $RUNNER_TEMP/site.zip" | sha256sum -c -
-      - name: Rebuild the P3 archive with the previous paper assets and catalogues
-        if: github.event.before == '8276e3c7e5cbca8785fbf1715cfeaa6d1af41807'
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17730342348/zip > "$RUNNER_TEMP/site.zip"
+          echo "b87691e16806b48738a90dde905189050e3a3523653527c70a8bd44bfd5f56c7  $RUNNER_TEMP/site.zip" | sha256sum -c -
+      - name: Rebuild the practice pages with the previous paper assets and catalogues
+        if: github.event.before == '44afc74c97ce7a432366faf9881f040f4f701dd7'
         run: |
           mkdir "$RUNNER_TEMP/verified"
           unzip -p "$RUNNER_TEMP/site.zip" artifact.tar | tar -xf - -C "$RUNNER_TEMP/verified"
           cp -r "$RUNNER_TEMP/verified/data/." dist/data/
           node scripts/build-practice-packs.mjs
-          cp dist/{extra-papers.html,extra-papers.js,extra-papers.css} "$RUNNER_TEMP/verified/"
+          cp dist/{answer.html,answer.js,answer.css,answer-marking.js,answer-launch.js,answer-entry.css,cs-bank.html,cs-bank.js,physics-bank.html,physics-bank.js,extra-papers.html,extra-papers.js} "$RUNNER_TEMP/verified/"
           mv dist "$RUNNER_TEMP/current"
           mv "$RUNNER_TEMP/verified" dist
           grep -Fq 'analysis.js?v=19' dist/analysis.html
-          grep -Fq 'physics-bank.js?v=25' dist/physics-bank.html
-          grep -Fq 'extra-papers.js?v=25' dist/extra-papers.html
+          grep -Fq 'physics-bank.js?v=26' dist/physics-bank.html
+          grep -Fq 'extra-papers.js?v=26' dist/extra-papers.html
           grep -Fq 'WMA13_2026_Oct_QP.pdf' dist/extra-papers.js
           grep -Fq 'WMA13_2026_OctA_QP.pdf' dist/extra-papers.js
           grep -Fq '暂无该考季的官方评分标准' dist/extra-papers.js
@@ -67,10 +73,15 @@ jobs:
           node --check dist/reading-mode.js
           test -s dist/data/extra-practice-chemistry.json
       - name: Prepare individual questions for the added subjects
-        if: github.event.before != '8276e3c7e5cbca8785fbf1715cfeaa6d1af41807'
+        if: github.event.before != '44afc74c97ce7a432366faf9881f040f4f701dd7'
         run: |
           /tmp/igcse-audit/bin/pip -q install PyMuPDF==1.26.6 Pillow==11.3.0
           /tmp/igcse-audit/bin/python scripts/build-extra-practice.py
+      - name: Build online answer sheets from matching question and mark-scheme pages
+        run: |
+          /tmp/igcse-audit/bin/pip -q install PyMuPDF==1.26.6
+          /tmp/igcse-audit/bin/python scripts/build-answer-sheets.py --supplement
+          node scripts/test-answer-sheets.mjs --catalogue
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

@@ -1,0 +1,10 @@
+.past-tools:has(#answer-start){flex-wrap:wrap;gap:9px}
+.past-tools:has(#answer-start) .search-box{min-width:min(100%,210px)}
+.past-tools #answer-start,.past-card .write-answer,.exam-row .write-answer{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:7px 14px;background:var(--ink);color:white;border:1px solid var(--ink);border-radius:8px;line-height:1.4;font-size:14px;font-weight:600;text-decoration:none;white-space:nowrap;cursor:pointer}
+.past-card .write-answer,.exam-row .write-answer{min-height:33px;background:var(--soft);border-color:#cbd6f2;color:var(--ink);padding:5px 11px}
+:is(.past-card,.exam-row) .write-answer:hover,#answer-start:hover{background:var(--hover);color:white}
+.past-tools #answer-history{font-size:14px;white-space:nowrap;text-decoration:none;padding:8px 4px}
+.past-tools #answer-history:hover{text-decoration:underline}
+.exam-row:has(.write-answer)>div{align-items:center}
+.past-card:has(.write-answer) .card-head,.past-card:has(.write-answer) .card-actions{flex-wrap:wrap}
+@media(max-width:650px){.past-tools:has(#answer-start) .search-box{flex-basis:100%}.past-tools:has(#answer-start){gap:6px}.past-tools:has(#answer-start) button{padding:7px 9px}.past-tools #answer-start{padding:7px 11px}}

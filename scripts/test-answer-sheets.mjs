@@ -15,6 +15,10 @@ assert.equal(gradePart({kind:'number',marks:2},{numbers:['3 mA']},{text:'3'}).sc
 assert.equal(gradePart({kind:'text',marks:2},{points:['constant speed','stationary']},{text:'constant speed and stationary'}).score,2);
 assert.equal(gradePart({kind:'short',marks:1},{points:['constant speed']},{text:'not constant speed'}).score,null);
 assert.equal(gradePart({kind:'code',marks:15},{points:['input']},{text:'input'}).score,null);
+const query={sql:"SELECT Car, Age FROM Stock WHERE Make = 'Model A';"};
+assert.equal(gradePart({kind:'code',marks:4},query,{text:"select Car,Age\nfrom Stock WHERE Make='Model A'"}).score,4);
+assert.equal(gradePart({kind:'code',marks:4},query,{text:"SELECT Car, Age FROM Stock WHERE Make='model a'"}).score,null);
+assert.equal(gradePart({kind:'short',marks:1},{points:['It is a unique identifier']},{text:'It is not unique to each record.'}).score,null);
 assert.equal(gradePart({kind:'truth',marks:2},{cells:['0','0','1','0'],thresholds:[2,4]},{cells:{'0-0':'0','1-0':'0','2-0':'1'}}).score,1);
 assert.equal(gradePart({kind:'checks',cols:3,marks:2},{checks:[[0,2],[2]],thresholds:[1,2]},{cells:{'0-0':true,'0-2':true,'1-1':true,'1-2':true}}).score,1);
 assert.equal(gradePart({kind:'draw',marks:2},{},{ink:[{}]}).score,null);
@@ -48,8 +52,22 @@ if(process.argv.includes('--catalogue')){
       assert.equal(keys[probe][0].choice,'B');
       assert.equal(keys[probe][2].exact,'01001110');
       assert.deepEqual(keys['CS-2024-M-22-Q07'][1].cells,['0','0','0','0','0','1','0','0']);
+      const db='CS-2024-M-22-Q09';
+      const fields=forms[db],scheme=keys[db];
+      assert.deepEqual(fields[2].labels,['SizeMetres','Position','Hoist','StorageID']);
+      assert.equal(gradePart(fields[2],scheme[2],{cells:{'0-0':'Integer','1-0':'Char','2-0':'Boolean'}}).score,1);
+      assert.equal(gradePart(fields[2],scheme[2],{cells:{'0-0':'Real','1-0':'Text','2-0':'Boolean','3-0':'Text'}}).score,2);
+      assert.equal(gradePart(fields[3],scheme[3],{text:'SELECT StorageID, PriceMonth, SizeMetres FROM StorageUnits WHERE Hoist=TRUE'}).score,4);
     }else{
       assert.equal(gradePart(forms[probe][1],keys[probe][1],{text:'710 kJ'}).score,2);
+      const paper=bank.questions.filter(q=>q.paper==='0625_s25-42');
+      if(paper.length){
+        assert.equal(paper.flatMap(q=>forms[q.id]).reduce((sum,f)=>sum+f.marks,0),80);
+        const last=paper.find(q=>q.number===10);
+        assert.deepEqual(forms[last.id].map(p=>p.marks),[2,1,2,4,1]);
+        console.log('Physics 2025 S42 verified 80/80. Q10(b) on page 20:',
+          last.pages.some(p=>p.page===20)?'inline':'direct PDF');
+      }
     }
     console.log(subject,bank.papers.length,'papers,',bank.questions.length,'questions,',unknown,'unknown marks,',manual,'manual parts,',targets,'printed boxes');
   }

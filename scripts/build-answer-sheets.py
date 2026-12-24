@@ -2,6 +2,7 @@
 Run after practice packs are built. Only publish marking text separately from forms.
 """
 import argparse
+import gzip
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 import json
@@ -158,8 +159,11 @@ def threshold_table(lines,marks,n):
     rule = {}
     for line in lines:
         s = re.sub(r'\b[a-z]+\b',lambda m:str(numbers.get(m[0],m[0])),line.lower())
-        hit = re.match(r'(\d+) marks? for (?:all )?(\d+)(?:[/–-]\d+)? correct',s)
-        if hit:rule[int(hit[1])] = int(hit[2])
+        for hit in re.finditer(r'\b(\d+) marks? (?:for|per) (?:all )?(\d+)(?:(?:[/–-]| or )\d+)? correct',s):
+            rule[int(hit[1])] = int(hit[2])
+        step = re.match(r'1 mark for every (\d+) correct\b',s)
+        if step and int(step[1])*marks==n:
+            return [v*int(step[1]) for v in range(1,marks+1)]
     if sorted(rule)==list(range(1,marks+1)) and rule[marks]==n:
         values=[rule[m] for m in range(1,marks+1)]
         if values==sorted(values): return values
@@ -170,13 +174,37 @@ def threshold_table(lines,marks,n):
 def table_control(lines, body, prompt, marks):
     if re.search(r'truth table',prompt,re.I):
         for i,s in enumerate(lines):
-            if not re.fullmatch(r'[A-Z](?: [A-Z]){2,4}',s):continue
+            s=re.sub(r'(?i)working space |input ', '', s)
+            s=re.sub(r'(?i)\boutput$', 'Output', s)
+            if not re.fullmatch(r'[A-Z](?: [A-Z]){1,3} (?:[A-Z]|Output)',s):continue
             heads=s.split()
             rows=[v.split() for v in lines[i+1:] if re.fullmatch(r'[01](?: [01]){2,4}',v)]
-            if len(rows) not in (4,8,16) or not all(len(row)==len(heads) for row in rows):continue
+            if len(rows)!=2**(len(heads)-1) or not all(len(row)==len(heads) for row in rows):continue
             if len({tuple(row[:-1]) for row in rows})!=len(rows):continue
             return (dict(kind='truth',heads=heads,given=[r[:-1] for r in rows]),
                     dict(cells=[row[-1] for row in rows],thresholds=threshold_table(lines,marks,len(rows))))
+    # Use only the preprinted column for labels. Keep the other column in the
+    # marking file. A slash in the data type Date/Time is not an alternative.
+    field=re.search(r'\bField(?: name)? Data type\s+(.+)$',prompt,re.I)
+    if field:
+        for i,s in enumerate(lines):
+            if not re.fullmatch(r'Field(?: name)? Data type',s,re.I):continue
+            labels=field[1].split()
+            samples=lines[i+1:]
+            if not 2<=len(labels)==len(samples)<=10:continue
+            for reverse in (False,True):
+                values=[]
+                for word,line in zip(labels,samples):
+                    parts=line.rsplit(' ',1) if reverse else line.split(' ',1)
+                    if len(parts)!=2 or word.lower()!=parts[int(reverse)].lower():break
+                    values.append(parts[1-int(reverse)])
+                if len(values)!=len(labels):continue
+                choices=[re.split(r'/{1,2}(?!time\b)',v,flags=re.I) for v in values]
+                choices=[[w.strip() for w in row if w.strip()] for row in choices]
+                if not all(choices):continue
+                return (dict(kind='table',rows=len(labels),cols=1,labels=labels,
+                             axis='Data type' if reverse else 'Field',heads=['Field' if reverse else 'Data type']),
+                        dict(cells=values,alternatives=choices,thresholds=threshold_table(lines,marks,len(labels))))
     if re.search(r'\btick\b|✓|✔',prompt,re.I):
         xs = sorted({x for line in body for x,t in line if t in ('(✓)','(✔)','(√)')})
         ticks = [[x for x,t in line if t in ('✓','√','✔')] for line in body]
@@ -222,6 +250,13 @@ def controls(subject,q,text,rows):
             key.update(cells=pts,thresholds=list(range(1,marks+1)))
         elif re.search(r'(?:write|complete|design|use|using|give|amend|provide|rewrite|develop|construct).{0,100}(?:pseudocode|sql|algorithm|program code)|(?:pseudocode|sql).{0,50}(?:to |that )',low) or (subject=='cs' and q['paperType']==2 and (marks or 0)>=12):
             form['kind']='code'
+            if 'sql' in low:
+                for j,line in enumerate(lines):
+                    if not line.startswith('SELECT '):continue
+                    clauses=[s for s in lines[j:j+5] if not re.match(r'(?i)one mark',s)]
+                    if len(clauses)==3 and re.fullmatch(r'FROM [\w$]+',clauses[1]) and clauses[2].startswith('WHERE ') and all('//' not in s for s in clauses):
+                        key['sql']='\n'.join(clauses)
+                        break
         elif re.search(r'(?:\btick\b|✓|✔).{0,100}(?:row|column|each|table)|(?:row|column|each|table).{0,100}(?:\btick\b|✓|✔)',low):
             form.update(kind='checks',rows=min(marks or 4,8),cols=2)
         elif re.search(r'\b(tick|circle)\b.{0,85}(?:box|correct|following|statement|one|two|three)',low):
@@ -285,6 +320,47 @@ def tick_targets(paper,questions,forms):
                 for i,f in enumerate(choices):f['targets']=[b[2] for b in boxes[i*4:i*4+4]]
 
 
+def download(link,target):
+    return subprocess.run(['curl','-fsSL','--proto','=https','--max-redirs','3',
+        '--retry','2','--max-time','18','--retry-max-time','32',
+        '--max-filesize','5000000',link,'-o',str(target)],capture_output=True).returncode==0
+
+
+def restore_last_page(bank, prompts, folder):
+    # This last page also contains the copyright notice. The legacy previews
+    # discarded it together with the second half of Q10. Use the original PDF.
+    ident='PHY-2025-S-42-Q10'
+    q=next((v for v in bank['questions'] if v['id']==ident),None)
+    if not q or any(item['page']==20 for item in q['pages']):return
+    link=q['pages'][0]['pdf']
+    assert link=='https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/0625_s25_qp_42.pdf'
+    source=folder/'0625_s25_qp_42.pdf'
+    if download(link,source):
+        try:
+            with fitz.open(source) as doc:
+                if len(doc)!=20 or '0625/42' not in doc[0].get_text():return
+                page=doc[19]
+                rect=fitz.Rect(43,59,page.rect.width-43,490)
+                text=' '.join(page.get_text(clip=rect).split())
+                if 'supernova' not in text.lower() or not re.search(r'Total:\s*10',text):return
+                if [m for _,m,_ in split_question(text)]!=[4,1]:return
+                path='physics-2025-6-42-q10-page20.png'
+                image=page.get_pixmap(matrix=fitz.Matrix(2.5,2.5),clip=rect,colorspace=fitz.csGRAY)
+                image.save(ROOT/'assets/extra-practice'/path)
+                q['pages'].append(dict(pdf=link,page=20,image=[path,image.width,image.height]))
+                prompts[ident]+=' '+text
+                for name,obj in [('practice',bank),('practice-search',prompts)]:
+                    (DATA/f'physics-{name}.json').write_text(json.dumps(obj,ensure_ascii=False,separators=(',',':')))
+                packed=DATA/'start-physics.json.gz'
+                if packed.is_file():
+                    content=json.loads(gzip.decompress(packed.read_bytes()))
+                    content['bank']=bank
+                    packed.write_bytes(gzip.compress(json.dumps(content,ensure_ascii=False,separators=(',',':')).encode()))
+                print('Restored original page 20:',ident)
+        except (ValueError,RuntimeError,IndexError):
+            print('Use the original PDF link on the answer sheet for Q10(b)')
+
+
 def supplemental(paper, folder):
     # Same link as the published paper directory. Never replace an existing image
     # or substitute another session if the remote PDF is no longer available.
@@ -295,14 +371,13 @@ def supplemental(paper, folder):
     name=f"{code}_{paper['session']}{paper['year']%100:02d}_ms_{paper['paper']}.pdf"
     if url.path.split('/')[-1]!=name:return
     target=folder/name
-    r=subprocess.run(['curl','-fsS','--max-time','14','--max-filesize','5000000',link,'-o',str(target)],capture_output=True)
-    if r.returncode:return
+    if not download(link,target):return
     try:
         with fitz.open(target) as pdf:
             first=' '.join(pdf[0].get_text().split())
             if f"{code}/{paper['paper']}" not in first or str(paper['year']) not in first or 'MARK SCHEME' not in first.upper():return
             rows=scheme(pdf)
-            if sum(r['marks'] for r in rows)==expected(paper): return rows
+            return rows
     except (ValueError,RuntimeError,IndexError):pass
 
 
@@ -316,6 +391,8 @@ def build(subject,remote):
     papers=[p for p in bank['papers'] if p['id'] in groups and not (subject=='physics' and p['group']=='paper2')]
     schemes={}
     with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=6) as pool:
+        if subject=='physics' and remote:
+            restore_last_page(bank,prompts,Path(tmp))
         futures={}
         for p in sorted(papers,key=lambda p: not p.get('ms','').startswith('https:')):
             path=p.get('ms','')
@@ -324,13 +401,41 @@ def build(subject,remote):
             elif remote: futures[p['id']]=pool.submit(supplemental,p,Path(tmp))
         for key,job in futures.items():
             result=job.result()
-            if result: schemes[key]=result
+            if not result: continue
+            paper=next(p for p in papers if p['id']==key)
+            if sum(r['marks'] for r in result)==expected(paper):
+                schemes[key]=result
+            else:
+                # Keep only questions whose labels and marks can be verified
+                # independently against the printed paper.
+                matched=[]
+                for q in groups[key]:
+                    candidate=[r for r in result if r['n']==q['number']]
+                    printed=[(a,m) for a,m,_ in split_question(prompts[q['id']])]
+                    if printed==[(r['label'],r['marks']) for r in candidate]:
+                        matched.extend(candidate)
+                if matched:schemes[key]=matched
+                print('Individually verified',key,len(matched),'of',len(result),'parts')
     forms,keys={},{}
     for p in bank['papers']:
         qs=groups[p['id']]
         for q in qs:
             items=[r for r in schemes.get(q['paper'],[]) if r['n']==q['number']]
-            entries,answers=controls(subject,q,prompts.get(q['id'],'') or q.get('searchText',''),items)
+            prompt=prompts.get(q['id'],'') or q.get('searchText','')
+            last=q['id']=='PHY-2025-S-42-Q10'
+            if last:
+                q['marks']=10
+                # Printed labels and marks, checked on QP pp.19–20 and MS p.19.
+                if not any(page['page']==20 for page in q['pages']):
+                    prompt+=' (b) (i) [4] (ii) [1] [Total: 10]'
+                labels=['(a)(i)','(a)(ii)','(a)(iii)','(b)(i)','(b)(ii)']
+                items=[r for r in items if r['label'] in labels and r['marks']==[2,1,2,4,1][labels.index(r['label'])]]
+            entries,answers=controls(subject,q,prompt,items)
+            if last:
+                assert [v['marks'] for v in entries]==[2,1,2,4,1]
+                for v,label in zip(entries,labels):v['label']=label
+                entries[3].update(kind='table',rows=4,cols=1,heads=['Fig. 10.1'],fixed=True)
+                entries[4]['kind']='short'
             if q.get('marks') and q.get('answer')!='Question Discounted':
                 assert sum(f['marks'] or 0 for f in entries)==q['marks'],q['id']
             forms[q['id']],keys[q['id']]=entries,answers

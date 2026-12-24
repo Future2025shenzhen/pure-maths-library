@@ -1,6 +1,6 @@
 import {loadPracticeData} from './practice-data.js?v=5';
 import {cropMarkup,createCropLoader} from './pdf-crops.js?v=6';
-import {evaluate,total,hasAnswer} from './answer-marking.js?v=1';
+import {evaluate,total,hasAnswer} from './answer-marking.js?v=2';
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -215,6 +215,12 @@ function renderPaper(){
     const label=esc((reference?'评分标准':'原题')+' '+questionName(q)+' 第 '+page.page+' 页');
     return '<figure>'+cropMarkup(page,label)+(reference?'':'<svg class="ink" data-page="'+i+'" aria-label="原图书写区"></svg>')+'<a class="fallback" target="_blank" rel="noopener" href="'+esc(src)+'#page='+page.page+'" data-crop-fallback hidden>图片未能显示，打开 PDF 第 '+page.page+' 页</a></figure>';
   }).join('')||'<p>本题请打开上方 PDF 查看。</p>';
+  if(!reference && q.id==='PHY-2025-S-42-Q10' && !pages.some(v=>v.page===20)){
+    const link=document.createElement('a');
+    link.href=p.qp+'#page=20';link.rel='noopener';link.target='_blank';
+    link.className='link';link.textContent='第 10(b) 题续页 · 查看原卷第 20 页（5 分）';
+    $('sheets').append(link);
+  }
   for(const el of $('sheets').querySelectorAll('[data-pdf-crop]'))crops.observe(el);
   for(const el of $('sheets').querySelectorAll('img:not([data-pdf-crop])'))el.onerror=()=>{el.hidden=true;el.parentElement.querySelector('.fallback').hidden=false};
   for(const layer of $('sheets').querySelectorAll('.ink'))wireDrawing(layer);
@@ -328,7 +334,8 @@ function table(form,a,kind,i,result,key){
   const cols=truth?1:a.cols || form.cols || 2;
   const letters='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const correct=result?.correct;
-  let html='<div class="grid-scroll"><table class="'+(truth?'truth':checks?'checks':'')+'"><thead><tr><th scope="col">#</th>';
+  const labelled=kind===form.kind && form.labels;
+  let html='<div class="grid-scroll"><table class="'+(truth?'truth':checks?'checks':'')+'"><thead><tr><th scope="col">'+(labelled?esc(form.axis):'#')+'</th>';
   for(let c=0;c<(truth?form.heads.length:cols);c++){
     const heading=kind===form.kind && form.heads?.[c] || letters[c];
     html+='<th scope="col">'+esc(heading)+'</th>';
@@ -336,11 +343,11 @@ function table(form,a,kind,i,result,key){
   html+='</tr></thead><tbody>';
   for(let r=0;r<rows;r++){
     const state=correct?.[r];
-    html+='<tr class="'+(state===true?'right':state===false?'wrong':'')+'"><th scope="row">'+(r+1)+'</th>';
+    html+='<tr class="'+(state===true?'right':state===false?'wrong':'')+'"><th scope="row">'+(labelled?esc(form.labels[r]):r+1)+'</th>';
     if(truth)html+=form.given[r].map(v=>'<td>'+esc(v)+'</td>').join('');
     for(let c=0;c<cols;c++){
       const pos=r+'-'+c,v=a.cells?.[pos];
-      const label='第 '+(r+1)+' 行第 '+(c+1)+' 个空';
+      const label=labelled?esc(form.labels[r]+' · '+form.heads[0]):'第 '+(r+1)+' 行第 '+(c+1)+' 个空';
       const attr=' aria-label="'+label+'" data-cell="'+pos+'" ';
       let input;
       if(checks){
@@ -379,7 +386,7 @@ function widget(form,a,kind,i,result,key){
       (readonly?'':'<div class="grid-actions"><button data-size="count-">− 选项</button><button data-size="count+">+ 选项</button></div>');
   }
   if(['table','checks','truth'].includes(kind)){
-    return '<p class="guide">'+(kind==='truth'?'按原表顺序填入 0 或 1。':kind==='checks'?'按原表顺序勾选。A、B、C 对应从左到右的选项列。':'按题面顺序填入空格，行列数可调整。')+'</p>'+table(form,a,kind,i,result,key);
+    return '<p class="guide">'+(kind==='truth'?'按原表顺序填入 0 或 1。':kind==='checks'?'按原表顺序勾选。A、B、C 对应从左到右的选项列。':form.fixed?'按原表顺序填写，每行填一个答案。':'按题面顺序填入空格，行列数可调整。')+'</p>'+table(form,a,kind,i,result,key);
   }
   let content='';
   if(kind==='draw'&&!readonly)content='<button class="draw-here" data-draw="'+i+'">在原图上书写</button>';
@@ -621,7 +628,7 @@ setInterval(tick,1000);
 setInterval(()=>{if(run&&!run.finished&&!paused&&!document.hidden)saveNow()},15000);
 
 async function readData(kind){
-  const response=await fetch('data/'+subject+'-answer-'+kind+'.json?v=1');
+  const response=await fetch('data/'+subject+'-answer-'+kind+'.json?v=2');
   if(!response.ok)throw Error('答题卡暂时无法载入');
   return response.json();
 }

@@ -198,6 +198,11 @@ def question_ranges(document, starts, key, scheme=False, end=None, include_fallb
                 if key in CAMBRIDGE_MATH_LAYOUTS:
                     if re.search(r'^\s*BLANK PAGE\s*$', content, re.I | re.M):
                         continue
+                elif key=='physics' and not scheme and 'Copyright Acknowledgements' in content and re.search(r'\[Total:\s*\d+',content):
+                    # A last question may continue on the copyright page, e.g.
+                    # 0625/42 May/June 2025 Q10(b). Retain it up to the total.
+                    totals=page.search_for('[Total:',clip=cut)
+                    if totals:cut.y1=min(cut.y1,totals[-1].y1+8)
                 elif re.search(r'BLANK PAGE|Copyright Acknowledgements', content, re.I):
                     if len(re.sub(r'BLANK PAGE|Copyright Acknowledgements', '', content, flags=re.I).strip()) < 20 or 'Copyright Acknowledgements' in content:
                         continue

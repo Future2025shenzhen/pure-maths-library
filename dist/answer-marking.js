@@ -6,6 +6,12 @@ export function hasAnswer(a = {}) {
 
 const tidy = s => String(s ?? '').normalize('NFKC').toLowerCase().trim().replace(/[。.!]+$/, '').replace(/\s+/g, ' ');
 const literal = s => tidy(s).replace(/^([01\s]+)$/, t => t.replace(/\s/g,''));
+// Compare a complete printed SQL solution as text. Preserve string literals
+// and never execute a query from a pupil or a mark scheme.
+function queryText(s) {
+  return s.trim().replace(/;\s*$/,'').split(/("[^"]*"|'[^']*')/g)
+    .map((t,i)=>i%2 ? t : t.toLowerCase().replace(/\s+/g,' ').replace(/\s*([,()=<>])\s*/g,'$1')).join('');
+}
 function quantity(value) {
   const s = String(value).trim().replace(/⁻/g,'-').normalize('NFKC')
     .replace(/[−–]/g, '-').replace(/(?<=\d)[ ,](?=\d{3}(?:\D|$))/g,'')
@@ -28,6 +34,8 @@ function matches(answer, point) {
     const p=tidy(candidate).replace(/\s*\(1\)/g,'');
     if (text===p) return true;
     if (negative(text)!==negative(p) || /[=×÷<>]/.test(p)) return false;
+    if (/\bunique identifier\b/.test(p) &&
+      /\b(?:uniquely identifies|unique (?:for|to) each|each \w+ has a unique)\b/.test(text)) return true;
     const terms=tokens(p);
     if (terms.length===1) return terms[0].length>2 && words.has(terms[0]);
     return terms.length>1 && terms.filter(t=>words.has(t)).length>=Math.ceil(terms.length*0.78);
@@ -50,7 +58,7 @@ export function gradePart(form, key={}, answer={}) {
   }
   if (kind===form.kind && (key.cells || key.checks)) {
     const correct=key.cells
-      ? key.cells.map((v,i)=>literal(v)===literal(cells[i+'-0']))
+      ? key.cells.map((v,i)=>(key.alternatives?.[i]||[v]).some(item=>literal(item)===literal(cells[i+'-0'])))
       : key.checks.map((v,r)=>Array.from({length:form.cols},(_,c)=>Boolean(cells[r+'-'+c])===v.includes(c)).every(Boolean));
     const n=correct.filter(Boolean).length;
     const score=key.thresholds?.filter(t=>n>=t).length ?? (n===correct.length ? max : null);
@@ -72,6 +80,8 @@ export function gradePart(form, key={}, answer={}) {
   }
   if (['truth','checks','table','ticks','choice'].includes(kind))
     return result(null,'请逐行对照评分表',true);
+  if (kind==='code' && key.sql && queryText(answer.text||'')===queryText(key.sql))
+    return result(max,'完整 SQL 与评分表示例匹配，请检查题目给定的内容',true);
   if (kind==='code' && max>=10)
     return result(null,'请对照评分等级检查逻辑、完整性和测试情况',true);
   const points=key.points || [];

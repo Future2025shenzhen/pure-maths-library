@@ -50,6 +50,18 @@ const items = $('papers');
 let entries = [], supplementaryMaterials = [];
 const openedYears = new Set();
 const originals = ['P1','P2','P3'];
+// Whole papers only. Independent solutions never enter the official MS or
+// question practice pipelines. A verified pair supersedes the same sitting.
+const provisionalPapers = {
+  P3: [
+    {year: 2026, month: 10, paper: '', code: 'WMA13/01',
+      qp: 'https://eliteigcse.com/downloads/IAL/WMA13/Papers/WMA13_2026_Oct_QP.pdf',
+      worked: 'https://eliteigcse.com/downloads/IAL/WMA13/Papers/WMA13_2026_Oct_Solutions.pdf?v=books2027'},
+    {year: 2026, month: 10, paper: 'A', code: 'WMA13/01A',
+      qp: 'https://eliteigcse.com/downloads/IAL/WMA13/Papers/WMA13_2026_OctA_QP.pdf',
+      worked: 'https://eliteigcse.com/downloads/IAL/WMA13/Papers/WMA13_2026_OctA_Solutions.pdf?v=20261215edition2'}
+  ]
+};
 const mode = ['saved','archive'].includes(params.get('view')) ? params.get('view') : 'practice';
 const archive = mode === 'archive';
 let practice = {}, saved = new Set(), done = new Set(), selections = new Set(), chapterTitles = [];
@@ -477,7 +489,11 @@ function show(subject, unit, storageKey) {
   });
   if (!archive) { updateChapterControls(); updateScopeHelp(); showQuestions(filtered,unit || subject); return; }
   const complete = filtered.filter(entry => entry.qp && entry.ms).length;
-  $('paper-count').textContent = complete === filtered.length
+  const independent = filtered.filter(entry => entry.worked).length;
+  $('results-title').textContent = independent ? '题卷与解答' : '题卷与评分标准';
+  $('paper-count').textContent = independent
+    ? `${filtered.length} 套 · ${complete} 套附官方评分标准 · ${independent} 套附第三方解答`
+    : complete === filtered.length
     ? `${filtered.length} 套，均附评分标准` : `${filtered.length} 套，${complete} 套附题卷与评分标准`;
   const years = new Map();
   for (const entry of filtered) {
@@ -506,6 +522,13 @@ function show(subject, unit, storageKey) {
         const name = document.createElement('span');
         const monthLabel = (unit || subject === 'edexcel-further' ? mathsLabels : labels)[entry.month];
         name.textContent = unit ? monthLabel + (entry.paper ? ' · ' + entry.paper + ' 卷' : '') : `${monthLabel} · ${paperName(entry.paper, subject)}`;
+        if (entry.worked) {
+          name.append(' · ' + entry.code);
+          const note = document.createElement('small');
+          note.className = 'scheme-note';
+          note.textContent = '本站暂无该考季的官方评分标准。Elite Mathematics 提供的第三方解答仅供参考。';
+          name.append(note);
+        }
         if (!unit) {
           const format = document.createElement('span');
           format.className = 'exam-format';
@@ -522,13 +545,14 @@ function show(subject, unit, storageKey) {
         }
         if (entry.insert) addLink(links, entry.insert, '阅读材料 / 附页', true);
         if (entry.ms) addPdf(links, entry.ms, '评分标准', entry.downloadMs);
+        if (entry.worked) addPdf(links, entry.worked, '第三方解答');
         for (const file of entry.attachments || []) addLink(links, file.path, file.label, true);
-        if (unit) {
+        if (unit && !entry.worked) {
           const recordLink = addLink(links, `analysis.html?paper=${paperKey(unit, entry)}`, '录入成绩');
           recordLink.className = 'record-exam';
         }
         row.append(name, links);
-        if (unit) {
+        if (unit && !entry.worked) {
           const grades=document.createElement('ial-grade');
           grades.setAttribute('calculator','');
           grades.setAttribute('paper',paperKey(unit,entry));
@@ -618,8 +642,15 @@ async function load() {
   {
     const identity = row => `${row.year}-${row.month}-${row.paper}`;
     const known = new Set(entries.map(identity));
-    entries = [...entries, ...(archiveSupplement[key] || []).filter(row => !known.has(identity(row)))]
-      .sort((a,b) => b.year-a.year || b.month-a.month || a.paper.localeCompare(b.paper));
+    const pending = archive ? provisionalPapers[requestedUnit] || [] : [];
+    const additions = [...(archiveSupplement[key] || []), ...pending];
+    entries = [...entries];
+    for (const row of additions) {
+      if (known.has(identity(row))) continue;
+      known.add(identity(row));
+      entries.push(row);
+    }
+    entries.sort((a,b) => b.year-a.year || b.month-a.month || a.paper.localeCompare(b.paper));
   }
   const storageKey = configure(subject, requestedUnit, entries);
   entries = entries.map(entry => ({...entry, ...files[paperKey(key, entry)]}));

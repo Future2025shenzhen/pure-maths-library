@@ -9,14 +9,17 @@
 <script>
 if(new URLSearchParams(location.search).get('course')==='maths'){
   const unit=new URLSearchParams(location.search).get('stage');
+  if(!['#papers','#books'].includes(location.hash))document.documentElement.classList.add('mock-browser');
   for(const [as,href] of [
+    ['font','assets/katex/fonts/KaTeX_Main-Regular.woff2'],
+    ['font','assets/katex/fonts/KaTeX_Math-Italic.woff2'],
     ['fetch','data/mock-'+(['P1','P2','P3'].includes(unit)?unit:'P1')+'.json?v=16-1'],
     ['script','assets/katex/katex.min.js'],['script','assets/katex/contrib/auto-render.min.js'],
     ['module','app.js?v=25'],['module','mock-data.js?v=1']]){
     const hint=document.createElement('link');
     hint.rel=as==='module'?'modulepreload':'preload';
     if(as!=='module')hint.as=as;
-    if(as==='fetch')hint.crossOrigin='anonymous';
+    if(as==='fetch'||as==='font')hint.crossOrigin='anonymous';
     hint.href=href;document.head.append(hint);
   }
 }
@@ -40,6 +43,12 @@ body.books-view #sidebar{display:none}body.books-view .app-shell{grid-template-c
 <link rel="apple-touch-icon" href="pure-180.png">
 <meta name="apple-mobile-web-app-title" content="Pure Practice">
 <script defer src="pwa.js?v=1"></script>
+<style>
+/* The folding toolbar is mounted when the first results arrive. */
+@media screen and (max-width:760px){
+  .mock-browser .app-shell:has(#main-view>.loading)::before{content:"";display:block;height:50px}
+}
+</style>
 </head>
 <body><section id="course-landing" aria-label="选择学习课程">
 <div class="pp-air" aria-hidden="true"><i></i><i></i></div>
@@ -137,8 +146,8 @@ body.books-view #sidebar{display:none}body.books-view .app-shell{grid-template-c
   </dialog>
 </main></section><script>if(document.documentElement.classList.contains('enter-course-home'))document.body.classList.add('course-home');</script>
 <a class="skip" href="#content">跳到题目内容</a>
-<header class="topbar"><a class="brand" href="index.html" aria-label="Pure Practice 首页"><span>Pure Practice</span></a><nav aria-label="模拟题导航"><a class="nav-link" href="past.html">← 返回真题</a><button data-view="library" class="nav active">模拟题</button><button data-view="saved" class="nav">模拟题收藏 <span id="saved-count">0</span></button><button data-view="papers" class="nav">组卷</button></nav><button id="settings" class="text-button" aria-label="个人记录与备份" title="个人记录与备份">记录</button></header>
-<div class="app-shell">
+<header class="topbar"><a class="brand" href="index.html" aria-label="Pure Practice 首页"><span>Pure Practice</span></a><nav aria-label="模拟题导航"><a class="nav-link" href="past.html">← 返回真题</a><button data-view="library" class="nav active">模拟题</button><button data-view="saved" class="nav">模拟题收藏 <span id="saved-count">0</span></button><button data-view="papers" class="nav">组卷</button></nav><button id="settings" class="text-button" aria-label="个人记录与备份" title="个人记录与备份">记录</button><a id="cloud-account-link" class="account-link" href="account.html">登录 / 注册</a></header>
+<div class="app-shell pp-study">
 <aside id="sidebar" aria-label="题目筛选"><div class="aside-head"><span>筛选</span><button id="close-filters" class="icon-button mobile-only" aria-label="关闭筛选">×</button></div><h2>阶段与章节</h2><div id="stage-switch" class="stage-switch" role="group" aria-label="阶段"><button data-stage="P1">P1</button><button data-stage="P2">P2</button><button data-stage="P3" class="selected">P3</button></div><div class="chapter-heading"><h3>章节</h3><div><button id="all-chapters" class="text-button">全选</button><button id="clear-chapters" class="text-button">清空</button></div></div><div id="chapters"></div><label class="scope-toggle"><input type="checkbox" id="allow-cross-chapter" checked>允许跨章节</label><label class="filter-label" for="kind">知识点</label><select id="kind"><option value="">全部题型</option></select><label class="filter-label" for="status">做题状态</label><select id="status"><option value="all">全部题目</option><option value="undone">未做</option><option value="done">已做</option></select><button id="reset" class="reset-button">重置筛选</button><div class="local-note">收藏与已做记录保存在本机</div></aside>
 <main id="content" tabindex="-1"><div id="main-view"><div class="loading">正在载入题库…</div></div></main>
 </div>

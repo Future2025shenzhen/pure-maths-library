@@ -30,7 +30,7 @@ jobs:
           mode=full
           if [[ -n "$MANUAL" ]]; then
             mode=$MANUAL
-          elif [[ "$GITHUB_REF_NAME" == feature/pure-practice-mobile-20261224 || "$BEFORE" == e0d0e2d5ba4edc7b14dc463055c072fbbc513646 ]]; then
+          elif [[ "$GITHUB_REF_NAME" == feature/pure-practice-mobile-20261224 || "$BEFORE" == 7ab51eb13f15e11b5ccb2e18cd2f49d89bddbd57 ]]; then
             mode=upgrade
           fi
           echo "value=$mode" >> "$GITHUB_OUTPUT"

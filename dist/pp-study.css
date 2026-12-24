@@ -1,0 +1,220 @@
+/* Exercise pages. Print layouts and original paper artwork are left intact. */
+@media screen {
+  .pp-study, .pp-reader, #paper-dialog, .year-sheet {
+    --study-tint: color-mix(in srgb, var(--pp-blue) 9%, var(--pp-paper));
+    --study-top: calc(var(--study-header-height, 64px) + 12px);
+    --study-gap: clamp(16px, 2.6vw, 40px);
+    --study-action: #0066cc;
+    color: var(--pp-ink);
+  }
+  .pp-study { max-width: 1400px; background: var(--pp-bg); }
+  .pp-study > :is(main,#past-main) { padding: var(--study-gap) var(--study-gap) 72px; }
+  .pp-study .compact-heading { flex-wrap:wrap; gap:8px 16px; margin:0 0 18px; }
+  .pp-study .compact-heading h1 { font-size:clamp(1.5rem,2.25vw,2rem); letter-spacing:-.035em; font-weight:670; color:var(--pp-ink); }
+  #physics-main .compact-heading h1 { flex-basis:auto; }
+  .pp-study .compact-heading :is(span,p), .pp-study .result-row, .pp-study .past-stats {
+    margin-block:0; color:var(--pp-muted); font-size:.875rem; font-weight:400; line-height:1.55;
+  }
+  .pp-study :is(.result-row, .card-head, .card-footer, .card-actions, .search-row, .past-tools) { flex-wrap:wrap; }
+  .pp-study .result-row { gap:6px 14px; margin:0 0 12px; }
+  .pp-study .result-row > * { min-width:0; white-space:normal; overflow-wrap:anywhere; }
+  .pp-study .past-stats { background:none; padding:0; }
+  .pp-study .pp-width { margin-left:auto; white-space:nowrap; color:var(--pp-blue); font-size:.9rem; padding:6px; min-height:40px; }
+  .pp-study :is(.question-card,.card-footer,#results,#past-results,#physics-results,#cs-results,#paper-strip,#results-title) { scroll-margin-block-start:var(--study-top); }
+  .pp-study :is(.past-tools,.search-row) { gap:8px; margin:12px 0 18px; align-items:center; }
+  .pp-study .past-tools .search-box, .pp-study .search-row .search-box { min-width:0; padding:0; }
+  .pp-study :is(.past-tools,.search-row) .search-box :is(input,#past-search) {
+    color:var(--pp-ink); background:var(--pp-soft); border:1px solid transparent; border-radius:12px;
+    min-height:44px; padding:9px 14px; font-size:1rem; line-height:1.35;
+  }
+  .pp-study .search-box :is(input,#past-search)::placeholder { color:var(--pp-muted); opacity:1; }
+  .pp-study .search-box :is(input,#past-search):focus {
+    background:var(--pp-paper); border-color:var(--pp-blue); outline:3px solid var(--study-tint); outline-offset:0;
+  }
+  .pp-study :is(.practice-heading,#list-title) { font-size:1.125rem; color:var(--pp-ink); letter-spacing:-.02em; }
+  .pp-study :is(.archive-note,.archive-hint,.page-foot,.page-foot a) { color:var(--pp-muted); font-size:.83rem; line-height:1.65; }
+
+  /* Filters */
+  .pp-study > aside {
+    color:var(--pp-ink); background:var(--pp-paper); border-color:var(--pp-line);
+    scrollbar-width:thin; overscroll-behavior:contain; min-width:0;
+  }
+  .pp-study aside h2 { color:var(--pp-ink); font-size:1.05rem; font-weight:650; margin-bottom:20px; }
+  .pp-study .past-filter-fields > label, .pp-study #sidebar .filter-label { min-width:0; font-size:.88rem; font-weight:550; }
+  .pp-study aside select, .pp-study .compact-heading select.paper-display, .pp-reader .pdf-toolbar select.paper-display {
+    background:var(--pp-soft); color:var(--pp-ink); border:1px solid transparent; border-radius:10px;
+    font-size:.94rem; font-weight:450; min-height:42px; max-width:100%; padding:7px 10px;
+  }
+  .pp-study aside select { width:100%; }
+  .pp-study :is(.chapter-heading,.year-picker header) { margin:10px 0 5px; }
+  .pp-study :is(.chapter-heading h3,.year-picker strong,.past-scope-modes legend) { color:var(--pp-ink); font-size:.9rem; font-weight:600; }
+  .pp-study :is(.chapter-heading,.physics-chapter-head,.cs-chapter-head) .text-button {
+    text-decoration:none; color:var(--pp-blue); font-size:.82rem; min-height:40px; min-width:40px; font-weight:500; white-space:nowrap;
+  }
+  .pp-study .past-aside .year-picker button, .pp-study .mobile-years button, body .year-sheet button {
+    background:var(--pp-soft); border:0; border-radius:9px; font-size:.875rem;
+    min-height:40px; color:var(--pp-ink); font-weight:500; font-variant-numeric:tabular-nums;
+  }
+  .pp-study .past-aside .year-picker header button { min-height:34px; }
+  .pp-study .past-aside .year-picker button[aria-pressed=true],
+  .pp-study .mobile-years button[aria-expanded=true], body .year-sheet :is(button[aria-pressed=true],button.confirm) { background:var(--study-action); color:white; }
+  .pp-study .past-aside .year-picker div { grid-template-columns:repeat(auto-fit,minmax(43px,1fr)); }
+  .pp-study .past-aside .year-picker small { font-size:.785rem; color:var(--pp-muted); }
+  .pp-study :is(#pick-mode,.stage-switch) { background:var(--pp-soft); padding:3px; gap:3px; border:none; border-radius:11px; }
+  .pp-study :is(#pick-mode,.stage-switch) button { border:0; border-radius:8px; min-height:38px; color:var(--pp-muted); font-size:.875rem; }
+  .pp-study :is(#pick-mode,.stage-switch) :is(button[aria-pressed=true],button.selected) { color:var(--pp-ink); background:var(--pp-paper); box-shadow:0 1px 4px #0002; }
+  .pp-study .chapter-row { align-items:stretch; margin-block:3px; border-radius:10px; }
+  .pp-study .chapter-pick { color:var(--pp-ink); padding:9px; font-size:.9rem; line-height:1.45; min-height:44px; border-radius:10px; }
+  .pp-study .chapter-pick.selected { background:none; color:var(--pp-ink); }
+  .pp-study .chapter-pick[aria-pressed=true] { color:var(--pp-blue); font-weight:600; }
+  .pp-study .chapter-row:has(.selected) { background:var(--study-tint); }
+  .pp-study .chapter-row .chapter-add { width:42px; margin:0; display:flex; align-items:center; }
+  .pp-study :is(.chapter-pick small,.chapter-english,.physics-section-list small,.cs-section-list small) { line-height:1.4; font-size:.77rem; color:var(--pp-muted); overflow-wrap:anywhere; }
+  .pp-study :is(.chapter-pick,.physics-chapter-head label,.cs-chapter-head label) span { min-width:0; overflow-wrap:anywhere; }
+  .pp-study aside :is(input[type=checkbox],input[type=radio]) { flex:none; width:18px; height:18px; accent-color:var(--pp-blue); }
+  .pp-study :is(.physics-section,.cs-section) { border:0; border-bottom:1px solid var(--pp-line); border-radius:0; background:transparent; margin:0; }
+  .pp-study :is(.physics-chapter-head,.cs-chapter-head) { border:0; padding:12px 0 0; gap:6px; }
+  .pp-study :is(.physics-chapter-head,.cs-chapter-head) label { font-size:.875rem; margin:0; min-width:0; min-height:42px; }
+  .pp-study :is(.physics-section,.cs-section) details summary { padding:8px 0 8px 29px; font-size:.8125rem; min-height:38px; }
+  .pp-study :is(.physics-section-list,.cs-section-list) { padding:0 0 8px; }
+  .pp-study :is(.physics-section-list,.cs-section-list) label, .pp-study #type-list label {
+    min-height:42px; margin:2px 0; padding:8px 6px; border-radius:8px; font-size:.85rem;
+  }
+  .pp-study :is(.physics-section-list,.cs-section-list,#type-list) label:has(:checked) { background:var(--study-tint); color:var(--pp-ink); }
+  .pp-study .past-scope-modes { min-width:0; border-top:1px solid var(--pp-line); padding-top:8px; }
+  .pp-study aside .scope-toggle { min-height:40px; margin:1px 0; font-size:.885rem; }
+  .pp-study .scope-explainer summary { color:var(--pp-blue); font-weight:450; min-height:32px; }
+  .pp-study :is(.past-filter-fields > .secondary,.reset-button) { width:100%; min-height:44px; align-self:end; margin-bottom:12px; }
+
+  /* Question, source and solution */
+  .pp-study .question-card {
+    color:var(--pp-ink); background:var(--pp-paper); border:1px solid var(--pp-line); border-radius:17px;
+    box-shadow:none; margin:0 0 24px; --inset:clamp(14px,1.9vw,26px);
+  }
+  .pp-study .question-card :is(.card-head,.card-footer) { padding:10px var(--inset); gap:6px 12px; background:var(--pp-paper); border-color:var(--pp-line); }
+  .pp-study .question-card .card-meta { flex:1 1 175px; min-width:0; gap:3px 10px; }
+  .pp-study .question-card .q-number { font:650 1rem/1.4 var(--sans); color:var(--pp-ink); }
+  .pp-study .question-card :is(.tag,.q-id,.total-marks) { font-size:.81rem; color:var(--pp-muted); padding:0; background:none; overflow-wrap:anywhere; }
+  .pp-study .question-card .q-id { font-variant-numeric:tabular-nums; display:inline; }
+  .pp-study .card-actions { margin-left:auto; }
+  .pp-study .question-card .card-actions .small-action { font:500 .875rem/1.4 var(--sans); min-height:38px; padding:6px 10px; color:var(--pp-blue); border-radius:9px; }
+  .pp-study .question-card .card-actions .small-action[aria-pressed=true] { background:var(--study-tint); color:var(--pp-blue); }
+  .pp-study .question-card .card-actions .small-action:disabled { color:var(--pp-muted); opacity:.75; }
+  .pp-study .question-card .past-images { background:white; padding:20px var(--inset) 12px; }
+  .pp-study .question-card .past-image-link { background:white; border:0; padding:0; border-radius:0; min-height:0; filter:none; transform:none; }
+  .pp-study .question-card :is(.source-pdf-crop,.past-images img) { border:0; }
+  .pp-study .question-card .card-footer { justify-content:flex-start; }
+  .pp-study .card-footer .total-marks { margin-left:auto; white-space:nowrap; }
+  .pp-study .card-footer :is(.text-button,a) { color:var(--pp-blue); font-weight:450; font-size:.855rem; text-decoration:none; padding:8px 0; }
+  .pp-study :is(.card-footer button[data-pick],.card-footer .answer-toggle,#paper-strip button,.pagination button), #paper-dialog button {
+    font-size:.875rem; font-weight:550; min-height:40px; border:0; border-radius:10px; background:var(--pp-soft); color:var(--pp-blue); padding:8px 14px; box-shadow:none;
+  }
+  .pp-study .card-footer .answer-toggle, .pp-study #paper-strip #paper-open, #paper-dialog #paper-begin,
+  .pp-study .card-footer button[data-pick][aria-pressed=true] { color:white; background:var(--study-action); }
+  .pp-study .answer-toggle[aria-expanded=true] { color:var(--pp-blue); background:var(--study-tint); }
+  .pp-study .question-card :is(.past-solution,.answer-panel) { padding:20px var(--inset); margin-top:0; color:var(--pp-ink); border-top:1px solid var(--pp-line); background:var(--pp-soft); }
+  .pp-study .question-card :is(.answer-panel,.past-solution) h3 { font-size:1.05rem; color:var(--pp-ink); letter-spacing:0; }
+  .pp-study .question-card :is(.question-coverage,.question-source,.past-source,.physics-question-source,.cs-question-source,.note-status,.note-preview) { line-height:1.7; font-size:.85rem; color:var(--pp-muted); }
+  .pp-study :is(.physics-note,.cs-note,.guest-save-note,.question-note) { padding:0 var(--inset); border-color:var(--pp-line); font-size:.84rem; }
+  .pp-study :is(.physics-note,.cs-note,.question-note) summary { margin:0; padding:12px 0; font-size:.875rem; color:var(--pp-blue); }
+  .pp-study :is(.physics-note,.cs-note,.question-note) textarea { font-size:1rem; color:var(--pp-ink); background:var(--pp-paper); border:1px solid var(--pp-line); border-radius:10px; }
+  .pp-study :is(.physics-note,.cs-note,.question-note) details[open] { padding-bottom:12px; }
+  .pp-study .pagination { gap:10px; padding:10px 0; flex-wrap:wrap; font-size:.88rem; font-variant-numeric:tabular-nums; }
+  .pp-study .pp-return { display:flex; justify-content:space-between; gap:10px; margin-top:20px; padding-top:12px; border-top:1px solid var(--pp-line); }
+  .pp-study .pp-return button { color:var(--pp-blue); font-size:.9rem; min-height:44px; padding-inline:6px; }
+  .pp-study #paper-feedback, #paper-dialog #draw-form { background:var(--pp-soft); }
+  body #paper-dialog, #paper-dialog #draw-count { background:var(--pp-paper); color:var(--pp-ink); border-color:var(--pp-line); }
+  .past-page.in-paper .pp-study .paper-strip { top:var(--study-header-height,64px); background:var(--pp-paper); }
+  .past-page.in-paper .pp-study .question-card { scroll-margin-top:calc(var(--study-top) + 72px); }
+  .past-page.in-paper .pp-study .mobile-years { display:none; }
+
+  /* Year index */
+  .pp-study :is(.exam-year,.paper-directory) { background:var(--pp-paper); border:0; border-bottom:1px solid var(--pp-line); border-radius:0; margin:0; padding:0; box-shadow:none; }
+  .pp-study :is(.exam-year,.paper-directory) > summary { padding:16px 4px; font-size:1rem; color:var(--pp-ink); }
+  .pp-study :is(.exam-year,.paper-directory)[open] > summary { color:var(--pp-blue); }
+  .pp-study .exam-row { padding:12px; gap:6px 14px; border-color:var(--pp-line); }
+  .pp-study .exam-row > span { font-size:.95rem; font-weight:560; }
+  .pp-study .exam-row > div { gap:4px 16px; }
+  .pp-study .exam-row a:not(.record-exam,.write-answer), .pp-study .paper-row :is(a,button) { color:var(--pp-blue); font-weight:450; font-size:.875rem; text-decoration:none; }
+  .pp-study .exam-row a.record-exam { background:var(--study-action); color:white; border-radius:9px; }
+  .pp-study .exam-row:hover { background:var(--pp-soft); }
+  .pp-study .exam-row > div a:is(:hover,:focus-visible) { text-decoration:underline; }
+  .pp-study .paper-row { padding:12px; border-radius:12px; background:var(--pp-soft); }
+  .pp-study .paper-row .text-button { overflow-wrap:anywhere; }
+  .pp-study .paper-row small { font-size:.8rem; }
+  .pp-study .paper-row :is(a,button) { display:inline-block; margin-right:10px; padding-block:8px; }
+
+  /* Viewer */
+  body dialog.pp-reader[open] { display:flex; flex-direction:column; max-width:none; background:var(--pp-paper); color:var(--pp-ink); border:0; border-radius:18px; }
+  body dialog.pp-reader.expanded { border-radius:0; height:100dvh; max-height:100dvh; }
+  .pp-reader :is(.pdf-head,.pdf-toolbar,.reader-timer) { height:auto; flex-wrap:wrap; background:var(--pp-paper); border-color:var(--pp-line); font-size:.88rem; gap:6px 12px; padding:7px 14px; }
+  .pp-reader .pdf-head a { color:var(--pp-blue); font-size:.85rem; }
+  .pp-reader :is(.pdf-head,.pdf-toolbar,.reader-timer) button { font-size:.85rem; min-height:40px; color:var(--pp-blue); background:var(--pp-soft); border:0; border-radius:10px; }
+  .pp-reader :is(#reader-scroll,#pdf-scroll) { flex:1 1 auto; min-height:0; height:auto; overflow:auto; overscroll-behavior:contain; touch-action:auto; background:var(--pp-soft); }
+  html[data-pp-theme=dark] .pp-study .exam-row .scheme-note { color:#ffbf72; }
+  html[data-pp-theme=dark] .pp-study .exam-text { background:white; color:#111; }
+  .pp-study .paper { color:var(--pp-ink); background:var(--pp-paper); }
+}
+@media screen and (min-width:651px) {
+  .pp-study.past-shell { display:grid; }
+  .pp-study.past-shell, .pp-study.app-shell { grid-template-columns:clamp(244px,23vw,300px) minmax(0,1fr); }
+  .pp-study > aside.past-aside, .pp-study > #sidebar:not(.open) { padding:var(--study-gap) clamp(14px,1.5vw,24px) 42px; }
+  body .pp-study > aside.past-aside {
+    position:sticky; top:var(--study-header-height,64px); height:calc(100dvh - var(--study-header-height,64px));
+    max-height:none; width:auto; visibility:visible; transform:none; box-shadow:none;
+  }
+  .pp-study .past-aside > details > summary { display:none; }
+  .pp-study.past-shell.pp-wide { display:block; max-width:1100px; }
+  .pp-study.pp-wide aside.past-aside { display:none; }
+}
+@media screen and (max-width:900px) {
+  .pp-study .past-tools .search-box, .pp-study #physics-main .past-tools .search-box { flex:1 1 100%; }
+  .pp-study .card-head .card-actions { margin:0; }
+  .pp-study #past-main .card-footer { gap:5px 12px; }
+}
+@media screen and (max-width:650px) {
+  .pp-study.past-shell { display:block; }
+  .pp-study.past-shell:has(.mobile-years) { --study-top:calc(var(--study-header-height,94px) + 70px); }
+  .pp-study .pp-width { display:none; }
+  .pp-study .mobile-years, body dialog.year-sheet { color:var(--pp-ink); background:var(--pp-paper); border-color:var(--pp-line); }
+  .pp-study .mobile-years { grid-template-columns:44px minmax(0,1fr) 44px auto; }
+  .pp-study .mobile-years button { padding-inline:6px; min-height:44px; }
+  .pp-study .mobile-years button[aria-haspopup] { min-width:0; overflow-wrap:anywhere; }
+  .pp-study .mobile-years button[aria-label] { font-size:1.5rem; }
+  .pp-study .past-filter-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .pp-study .past-filter-fields .past-chapters #past-chapter { grid-template-columns:1fr; }
+  .pp-study > aside.past-aside { position:static; max-height:none; height:auto; }
+  .pp-study .past-filter-fields > p { grid-column:1/-1; }
+  .pp-study .card-head .card-meta { flex:1 1 100%; }
+  .pp-study .question-card .past-images { padding:14px 7px 8px; }
+  .pp-study .exam-row > div { display:grid; width:100%; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .pp-study .exam-row a { min-height:44px; }
+  .pp-study .question-card .card-footer { gap:3px 12px; }
+  .pp-study #paper-directory { grid-template-columns:1fr; }
+  body dialog.pp-reader[open] { width:100vw; height:100dvh; max-height:100dvh; border-radius:0; padding-bottom:env(safe-area-inset-bottom); }
+  .pp-reader :is(.pdf-head,.pdf-toolbar,.reader-timer) { padding:5px 8px; gap:5px; }
+  .pp-reader .pdf-head strong { flex:1 1 100%; max-width:none; font-size:.8rem; }
+  .pp-reader .pdf-head .icon-button { margin-left:auto; }
+  .pp-reader .pdf-toolbar { flex-wrap:nowrap; justify-content:flex-start; overflow-x:auto; }
+  .pp-reader .pdf-toolbar > * { flex-shrink:0; white-space:nowrap; }
+  .pp-reader :is(#reader-scroll,#pdf-scroll) { padding:6px; }
+}
+@media screen and (max-height:490px) {
+  body dialog.pp-reader[open] { overflow:auto; }
+  .pp-reader :is(#reader-scroll,#pdf-scroll) { min-height:62dvh; }
+}
+@media screen and (pointer:coarse) {
+  .pp-study :is(.past-aside .year-picker button,.chapter-pick,.card-actions .small-action,.card-footer button,.pagination button,.scope-toggle,.paper-strip button),
+  .pp-reader :is(.pdf-head,.pdf-toolbar,.reader-timer) button { min-height:44px; }
+  .pp-study aside select { font-size:1rem; }
+}
+@media screen and (prefers-reduced-motion:no-preference) {
+  .pp-study :is(.chapter-row,.chapter-pick,.year-picker button,.small-action,.answer-toggle,.exam-row,.search-box input,.pp-return button) { transition:background-color .16s,color .16s,border-color .16s,transform .16s; }
+  .pp-study :is(.answer-toggle,.small-action,.pp-return button,.year-picker button):enabled:active { transform:scale(.97); }
+  .pp-study :is(.answer-panel,.past-solution):not([hidden]), .pp-study .exam-year[open] > .exam-row, .year-sheet[open], .pp-reader[open] { animation:pp-reveal .2s ease-out; }
+  @keyframes pp-reveal { from { opacity:.55; transform:translateY(4px); } }
+}
+@media (prefers-reduced-motion:reduce) {
+  .pp-study *, .pp-reader *, .year-sheet { transition:none!important; animation:none!important; scroll-behavior:auto!important; }
+}
+@media print { .pp-return,.pp-width { display:none!important; } }

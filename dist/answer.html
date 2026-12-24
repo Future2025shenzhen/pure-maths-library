@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f3f5fa">
+<meta name="theme-color" content="#ffffff">
 <title>在线答题 · Pure Practice</title>
 <link rel="stylesheet" href="site-theme.css?v=4">
 <link rel="stylesheet" href="answer.css?v=2">
@@ -11,6 +11,12 @@
 <script defer src="practice-start.js?v=2"></script>
 <script defer src="reading-mode.js?v=1"></script>
 <script type="module" src="answer.js?v=3"></script>
+
+<script>try{if(localStorage.getItem("pp.appearance")==="dark")document.documentElement.dataset.ppTheme="dark"}catch{}</script>
+<link rel="stylesheet" href="pp-shell.css?v=1">
+<link rel="stylesheet" href="pp-answer.css?v=1">
+<script defer src="pp-shell.js?v=1"></script>
+<script defer src="pp-answer.js?v=1"></script>
 </head>
 <body>
 <header class="desk-head">

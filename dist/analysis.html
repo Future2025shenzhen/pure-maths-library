@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#f6f6f3">
+<meta name="theme-color" content="#ffffff">
 <title>试卷分析 · Pure Practice</title>
 <link rel="stylesheet" href="style.css?v=9">
 <link rel="stylesheet" href="account.css?v=5">
@@ -23,7 +23,13 @@
 #login-tip a{background:#176459;color:white;text-decoration:none;padding:10px 17px;border-radius:8px;font-weight:600}
 #guest-info a{color:#125c54;font-weight:650;white-space:nowrap}
 </style>
-<script defer src="reading-mode.js?v=1"></script></head>
+<script defer src="reading-mode.js?v=1"></script>
+<script>try{if(localStorage.getItem("pp.appearance")==="dark")document.documentElement.dataset.ppTheme="dark"}catch{}</script>
+<link rel="stylesheet" href="pp-shell.css?v=1">
+<link rel="stylesheet" href="pp-analysis.css?v=1">
+<script defer src="pp-shell.js?v=1"></script>
+<script defer src="pp-analysis.js?v=1"></script>
+</head>
 <body class="analysis">
 <header class="topbar study-topbar">
  <a class="brand" href="index.html">Pure Practice</a>

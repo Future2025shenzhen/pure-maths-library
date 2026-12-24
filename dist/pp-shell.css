@@ -1,0 +1,95 @@
+/* Shared display system. Keep formulas, original paper scans and print layouts intact. */
+:root:root {
+  --pp-ink:#1d1d1f;--pp-blue:#06c;--pp-bg:#fff;--pp-paper:#fff;--pp-muted:#65656a;--pp-line:#e4e4e8;--pp-soft:#f5f5f7;
+  --pp-glass:rgba(255,255,255,.85);--pp-edge:#25253a12;--pp-tint:#eaf3ff;--pp-dim:#747479;
+  --pp-shadow:0 0 0 .6px var(--pp-edge),0 3px 8px -4px #11182710,0 9px 27px -7px #11182715;
+  --pp-lift:0 0 0 .75px var(--pp-edge),0 14px 50px -14px #1e23301a;
+  --pp-flow:cubic-bezier(.21,.82,.16,1);--pp-spring:cubic-bezier(.19,1.13,.28,1);
+  --sans:-apple-system,BlinkMacSystemFont,"Helvetica Neue","PingFang SC","Noto Sans CJK SC","Microsoft YaHei",system-ui,sans-serif;
+  --ink:var(--pp-ink);--text:var(--pp-ink);--muted:var(--pp-muted);--line:var(--pp-line);
+  --white:var(--pp-paper);--bg:var(--pp-bg);--soft:var(--pp-soft);--accent:var(--pp-tint);--focus:var(--pp-blue);
+  --hover:#075db4;--green:var(--pp-blue);font-family:var(--sans);
+  color:var(--pp-ink);background:var(--pp-bg);-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;scrollbar-gutter:stable;
+}
+@media screen{
+  html[data-pp-theme=dark]:root {
+    color-scheme:dark;--pp-ink:#f5f5f7;--pp-blue:#73b9ff;--pp-bg:#151518;--pp-paper:#202024;--pp-muted:#b7b7be;--pp-line:#39393f;--pp-soft:#2e2e33;
+    --pp-glass:rgba(38,38,42,.88);--pp-edge:#ffffff19;--pp-tint:#173858;--pp-dim:#aaaab1;
+  }
+  html body {background:var(--pp-bg);color:var(--pp-ink);font-family:var(--sans)}
+  html body :is(button,input,select,textarea) {font-family:var(--sans);accent-color:var(--pp-blue)}
+  html body :is(button,a,summary,select) {-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  html body :is(button,a,summary,input,select,textarea):focus-visible {outline:3px solid color-mix(in srgb,var(--pp-blue),transparent 50%);outline-offset:2px}
+  html body :where(button,.nav-link,.account-link) {transition:background-color .19s,color .19s,box-shadow .22s,scale .36s var(--pp-spring)}
+  html body :where(button:not(:disabled),.nav-link,.account-link):active {scale:.963;transition-duration:75ms}
+  body :is(.primary,.secondary,.small-action) {border-radius:22px}
+  html body .primary:not(:disabled), html body .auth-tabs .active {background:#0672e5;border-color:transparent;color:white}
+  html body .primary:hover:not(:disabled) {background:#0768d1}
+  html body .topbar {background:var(--pp-glass);border:0;box-shadow:0 .5px var(--pp-line);color:var(--pp-ink);backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%)}
+  html body .study-topbar {gap:10px;grid-template-columns:minmax(135px,1fr) minmax(0,auto) minmax(135px,1fr)}
+  html body .topbar .brand,html body .desk-head .home {font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.045em;font-size:20px;font-weight:650;color:var(--pp-ink);white-space:nowrap}
+  html body .topbar .brand {overflow:visible;text-decoration:none}
+  html body .topbar .account-link {
+    border:0;background:var(--pp-soft);color:var(--pp-ink);font-size:.86rem;
+    max-width:100%;font-weight:540;padding:8px 15px;line-height:1.58;border-radius:30px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden
+  }
+  body .topbar.study-topbar nav {
+    background:var(--pp-soft);padding:4px;display:flex;align-items:center;gap:0;justify-self:center;
+    width:fit-content;max-width:100%;min-width:0;height:46px;box-sizing:border-box;border-radius:32px;-webkit-overflow-scrolling:touch
+  }
+  body .study-topbar nav a.nav-link {flex:1 0 auto;display:flex;justify-content:center;align-items:center;
+    font-size:.92rem;line-height:1.3;font-weight:520;letter-spacing:-.012em;border-radius:26px;min-width:69px;
+    padding:0 clamp(10px,1.8vw,26px);height:38px;color:var(--pp-muted);border:0;background:transparent}
+  body .study-topbar nav a.nav-link[hidden]{display:none}
+  body .study-topbar nav a.nav-link.active,body .study-topbar nav a.nav-link[aria-current=page] {
+    font-weight:610;color:var(--pp-blue);background:var(--pp-paper);box-shadow:0 1px 6px #16162716,0 1px 2px #16162707;
+  }
+  body .topbar:not(.study-topbar) nav :is(.nav,.nav-link) {border-radius:25px;font-size:.93rem;letter-spacing:0}
+  body .topbar:not(.study-topbar) nav .active{color:var(--pp-blue);background:var(--pp-soft)}
+  .pp-tabs {position:relative;display:flex;align-items:stretch;background:var(--pp-soft);padding:4px;gap:0;border-radius:40px;isolation:isolate;user-select:none;-webkit-user-select:none}
+  .pp-tabs, .pp-tabs :is(button,a){touch-action:pan-y pinch-zoom}
+  body .pp-tabs :is(button,a) {
+    display:inline-flex;justify-content:center;align-items:center;flex:1;
+    background:transparent;border-radius:28px;min-height:36px;padding:0 17px;
+    margin:0;border:0;color:var(--pp-muted);font:510 .92rem/1.4 var(--sans);white-space:nowrap;cursor:pointer;text-decoration:none;
+  }
+  body .pp-tabs :is(button,a).is-current {font-weight:610;color:var(--pp-ink)}
+  .pp-thumb {position:absolute;inset:4px auto 4px 0;pointer-events:none;border-radius:30px;z-index:-1;
+    background:var(--pp-paper);box-shadow:0 2px 6px #14142813,0 1px 2px #1414280d;
+    transition:transform .42s var(--pp-spring),width .35s var(--pp-spring)}
+  .pp-tracking .pp-thumb {transition:transform .045s,width .16s;box-shadow:0 4px 12px #16162923}
+  #pp-units {max-width:525px;margin:10px 0 19px}
+  body .past-aside .pp-filter-original[hidden] {display:none!important}
+  html body :is(.account-main,.books-main){padding-inline:clamp(14px,4vw,50px);color:var(--pp-ink)}
+  body :is(.account-panel,.account-metrics>div,.auth-panel,.account-notice,.book-card){border-color:var(--pp-line);background:var(--pp-paper);border-radius:22px;color:var(--pp-ink)}
+  body :is(.account-metrics>div,.account-notice){background:var(--pp-soft)}
+  html body :is(.account-small,.account-intro,.book-card p){color:var(--pp-muted)}
+  html body .account-form input{background:var(--pp-soft);border-radius:13px;border-color:transparent;color:var(--pp-ink);font-size:1rem}
+  body :is(.book-card,.account-main) a:not(.primary){color:var(--pp-blue)}
+  body :is(.book-card,.account-main) button {border-radius:22px}
+  body #login-tip {border-radius:24px;background:var(--pp-paper);color:var(--pp-ink);border-color:var(--pp-line)}
+  body #login-tip p {color:var(--pp-muted)}
+  body #login-tip a {background:#0672e5;border-radius:24px}
+  body dialog[open]:not(#pp-panel) {animation:pp-open .28s var(--pp-flow) backwards}
+  body dialog::backdrop {background:#15151b36;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+  @keyframes pp-open{from{opacity:.15;translate:0 11px;scale:.983}to{opacity:1;translate:0;scale:1}}
+  @media(max-width:820px){
+    body .topbar.study-topbar {grid-template-columns:1fr minmax(0,1fr);gap:2px 8px;padding:4px 15px 6px;grid-template-rows:39px 43px}
+    body .topbar.study-topbar nav {height:42px;max-width:100%;width:min(100%,520px)}
+    body .study-topbar nav a.nav-link {min-width:0;padding-inline:10px;font-size:.875rem;height:34px}
+    body .study-topbar .account-link {font-size:.82rem;padding:6px 11px}
+    body #pp-units button{min-width:0;font-size:.9rem;padding:0 5px}
+  }
+  @media(max-width:415px){body .study-topbar nav a.nav-link{font-size:.83rem;padding-inline:6px}}
+  @media(hover:hover){body .study-topbar nav a.nav-link:not(.active):hover,body .topbar a.account-link:hover{background:var(--pp-tint);color:var(--pp-blue)}}
+}
+@media(prefers-reduced-motion:no-preference) {
+  @view-transition {navigation:auto}
+  ::view-transition-old(root){animation:pp-out .14s ease-in both}
+  ::view-transition-new(root){animation:pp-in .29s var(--pp-flow) both}
+  @keyframes pp-in {from{opacity:0;translate:0 7px}}
+  @keyframes pp-out {to{opacity:0}}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}html body :is(dialog,button,a,.pp-thumb){animation:none!important;transition:none!important}}
+@media(prefers-reduced-transparency:reduce){html body .topbar{background:var(--pp-bg);backdrop-filter:none;-webkit-backdrop-filter:none}}
+

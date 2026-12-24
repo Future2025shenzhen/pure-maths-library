@@ -1,0 +1,200 @@
+/* Practice only. Scanned questions, scoring rubrics and ink keep their original colours. */
+@media screen {
+:is(.desk-head,#lobby,#desk,footer#nav,dialog#popup,dialog.mcq,.range-bar,.amount-picker,.chapter-more){
+ --ink:var(--pp-blue); --text:var(--pp-ink); --muted:var(--pp-muted); --line:var(--pp-line);
+ --edge:var(--pp-line); --soft:var(--pp-soft); --faint:var(--pp-soft); --focus:var(--pp-blue);
+ --pa-select:#e9f3ff; --pa-go:#0066cc; --pa-bar:rgba(255,255,255,.88); --pa-tint:#f6f7f9;
+ --good:#117449; --danger:#b1292f; --flag:#925307;
+ --pa-right:#eaf8f0; --pa-wrong:#fff1f0; --pa-warn:#fff5e2;
+ color:var(--pp-ink);font-variant-numeric:tabular-nums
+}
+html[data-pp-theme=dark] :is(.desk-head,#lobby,#desk,footer#nav,dialog#popup,dialog.mcq,.range-bar,.amount-picker,.chapter-more){
+ --pa-select:#12375c; --pa-bar:rgba(30,30,33,.92); --pa-tint:#141416;
+ --good:#76e7ac; --danger:#ff9798; --flag:#ffcd77;
+ --pa-right:#143e31; --pa-wrong:#48262b; --pa-warn:#422f1b
+}
+body:has(>.desk-head):has(#lobby:not([hidden])){background:var(--pp-bg)}
+:where(.desk-head,#lobby,#desk,footer#nav,dialog#popup,dialog.mcq) :is(button:not(.printed-tick),select,textarea,input:not([type=checkbox],[type=radio])){
+ background-color:var(--pp-paper);color:var(--pp-ink);border-color:var(--pp-line)
+}
+:is(.desk-head,#lobby,#desk,footer#nav,dialog#popup,dialog.mcq) :is(button:not(.printed-tick),input,textarea,select){
+ transition:background-color .17s,color .14s,box-shadow .18s,border-color .14s,transform .16s cubic-bezier(.25,.8,.3,1);
+ accent-color:var(--pp-blue)
+}
+:is(.desk-head,#lobby,#desk,footer#nav,dialog#popup,dialog.mcq) button:enabled:not(.printed-tick):active{transform:scale(.965)}
+:is(#lobby,#desk,dialog#popup) button.plain{color:var(--pp-blue);background-color:transparent}
+:is(.desk-head,#lobby,#desk,footer#nav,dialog#popup,dialog.mcq) :is(a.link,button.primary,button.main-action),
+dialog.mcq .mcq-paper>div label:has(input:checked){
+ background:var(--pa-go);border-color:transparent;color:#fff;border-radius:100px
+}
+:is(.desk-head,#lobby,#desk,footer#nav,dialog#popup,dialog.mcq) :is(button.primary,button.main-action):enabled:hover{background:#075db7;color:#fff}
+:is(.desk-head,footer#nav,dialog#popup #modal>header,dialog#popup #modal>footer,dialog.mcq .mcq-top,dialog.mcq .mcq-go){
+ background:var(--pa-bar);-webkit-backdrop-filter:blur(22px) saturate(165%);backdrop-filter:blur(22px) saturate(165%)
+}
+.desk-head #timer{background:var(--pp-soft);padding-inline:12px;border-radius:100px;letter-spacing:.015em}
+.desk-head #pause-icon{color:var(--pp-blue)}
+#lobby .intro h1{font-size:clamp(1.56rem,3.2vw,2.08rem);line-height:1.25;font-weight:650;letter-spacing:-.035em}
+#lobby .intro{margin-bottom:22px}
+#lobby .scope-card{background:var(--pp-paper);border-radius:20px;box-shadow:0 4px 18px #00000005}
+#lobby .scope-card h2{font-size:1.22rem;letter-spacing:-.025em}
+#lobby .practice-tabs{
+ position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+ padding:4px;gap:0;max-width:440px;border:0;border-radius:15px;background:var(--pp-soft)
+}
+#lobby .practice-tabs button{font-size:.94rem;min-height:39px;border:0;border-radius:11px;color:var(--pp-muted);background:transparent}
+#lobby .practice-tabs button[aria-pressed=true]{color:var(--pp-ink);background:var(--pp-paper);font-weight:600}
+@supports selector(:has(*)){
+ #lobby .practice-tabs::before{position:absolute;content:"";inset:4px auto 4px 4px;width:calc((100% - 8px)/3);
+  background:var(--pp-paper);box-shadow:0 1px 5px #1017251b,0 0 0 1px #10172507;border-radius:11px;z-index:-1;
+  transition:transform .32s cubic-bezier(.2,.9,.25,1.08)}
+ #lobby .practice-tabs:has([data-mode=paper][aria-pressed=true])::before{transform:translateX(100%)}
+ #lobby .practice-tabs:has([data-mode=records][aria-pressed=true])::before{transform:translateX(200%)}
+ #lobby .practice-tabs button[aria-pressed=true]{background:transparent}
+}
+#lobby .selects select,#lobby .setup select,#fields .format,#fields .award select,#paper .zoom,#paper .switch{background-color:var(--pp-soft);border-color:transparent;border-radius:11px}
+#lobby .chip-field{align-items:start;margin-block:18px}
+#lobby .chip-field strong{line-height:38px;font-weight:550;color:var(--pp-muted)}
+#lobby .bank-link{padding-block:6px}
+#lobby .scope-filter{border-radius:11px}
+#lobby .cross,dialog.mcq .cross{min-height:42px;flex-wrap:wrap}
+#lobby .cross small{font-size:.84rem}
+#lobby .play-card p{line-height:1.7}
+#lobby .start-row #mix{border-radius:100px}
+#lobby .history-row .continue{border-radius:100px;color:var(--pp-blue)}
+#lobby .history-row button[data-remove]{color:var(--danger)}
+/* Neutral unselected controls, with a blue accent only on active values. */
+:is(#lobby .picks,dialog#popup .report-filters,.past-aside .range-bar,dialog.mcq .range-bar,dialog.mcq .amount-picker,#lobby .amount-picker,#lobby .range-bar) button{
+ background:var(--pp-soft);color:var(--pp-ink);border:1px solid transparent;border-radius:11px;
+ min-height:38px;font-weight:500;transition:color .16s,background-color .16s,transform .13s
+}
+:is(#lobby .picks,dialog#popup .report-filters,.past-aside .range-bar,dialog.mcq .range-bar,dialog.mcq .amount-picker,#lobby .amount-picker,#lobby .range-bar) button[aria-pressed=true]{
+ background:var(--pa-go);color:#fff;border-color:transparent
+}
+:is(#lobby,dialog.mcq,.past-aside) .range-bar .range-entry .apply-range{background:var(--pa-select);color:var(--pp-blue);font-weight:600;min-height:41px}
+:is(#lobby,dialog.mcq,.past-aside) :is(.range-bar,.amount-picker) input:is([type=text],[type=number]){
+ color:var(--pp-ink);background-color:var(--pp-paper);border:1px solid var(--pp-line);border-radius:11px;font-size:1rem;min-height:41px
+}
+:is(#lobby,dialog.mcq,.past-aside) :is(.range-bar,.amount-picker) input[aria-invalid=true]{border-color:var(--danger)}
+:is(#lobby,dialog.mcq,.past-aside) :is(.range-top,.amount-heading) span{color:var(--pp-blue);font-weight:550;font-size:.875rem}
+:is(#lobby,dialog.mcq,.past-aside) :is(.range-bar small[role=alert],.amount-picker small.bad){color:var(--danger)}
+:is(#lobby,dialog.mcq) .chapter-more summary{padding-block:3px;line-height:2.5;font-weight:500}
+:is(#lobby,dialog.mcq) .chapter-picks label,dialog.mcq .mcq-setup fieldset label{
+ border-radius:12px;min-height:43px;background-color:var(--pp-soft);border:1px solid transparent;
+ color:var(--pp-ink);transition:background-color .15s,border-color .15s
+}
+:is(#lobby,dialog.mcq) .chapter-picks label:has(:checked),
+dialog.mcq .mcq-setup fieldset label:has(:checked,:indeterminate){background-color:var(--pa-select);border-color:var(--pp-blue);color:var(--pp-blue)}
+dialog.mcq .mcq-setup fieldset .mcq-paper>div label:has(:checked){background:var(--pa-go);color:white}
+:is(#lobby,dialog.mcq) .chapter-picks{scrollbar-width:thin;gap:5px}
+#desk{background:var(--pa-tint);gap:10px;padding:10px}
+#desk :is(#paper,#response){background:var(--pp-paper);border:1px solid var(--pp-line);border-radius:17px}
+#desk .tools{gap:5px;background:var(--pp-paper)}
+#desk #paper .zoom button,#desk #source-tabs button{background:transparent;border:0}
+#desk .tools #source-tabs{padding:3px}
+#desk #source-tabs button[aria-pressed=true]{background:var(--pp-paper);color:var(--pp-ink);box-shadow:0 1px 4px #0002}
+#desk #paper select.paper-display{color:var(--pp-ink);background-color:var(--pp-soft)}
+#desk .tools button.square,#desk #flag{color:var(--pp-blue);border-color:transparent;background:transparent}
+#desk #pen[aria-pressed=true],#desk #pen[aria-pressed=true]:hover{background:var(--pa-go);color:white}
+#desk #flag[aria-pressed=true]{background:var(--pa-warn);color:var(--flag)}
+#desk #sheets figure,dialog.mcq .mcq-image{background:white;color:#1d1d1f;color-scheme:light}
+#desk #sheets .fallback{background:#f5f5f7;color:#0066cc}
+#desk #sheets .printed-tick[aria-pressed=true]{border-color:#0066cc;background:#1674e625}
+#desk #sheets .printed-tick svg{color:#005aba}
+#desk .part:focus-within{background:var(--pp-paper)}
+#desk .part-heading{flex-wrap:wrap}
+#desk textarea.code,#desk :is(input,textarea)[readonly],#desk .keys button,#desk .grid-actions button,#desk .truth td:last-child{background:var(--pp-soft)}
+#desk textarea,#desk .result-line input{border-radius:12px;caret-color:var(--pp-blue)}
+#desk textarea:focus,#desk .result-line input:focus{border-color:var(--pp-blue);box-shadow:0 0 0 3px var(--pa-select)}
+#desk .options :is(button,label),dialog.mcq .mcq-options button{
+ min-height:48px;border-radius:13px;background:var(--pp-soft);color:var(--pp-ink);border:1px solid transparent;font-weight:600
+}
+#desk .options button[aria-pressed=true],#desk .options label:has(:checked),dialog.mcq .mcq-options button[aria-pressed=true]{
+ background:var(--pa-select);color:var(--pp-blue);border-color:var(--pp-blue)
+}
+#desk .options .box{border-radius:50%;border:1px solid var(--pp-muted);background:var(--pp-paper)}
+#desk .options button[aria-pressed=true] .box{background:var(--pa-go);border-color:transparent;color:white}
+#desk .options button.right:disabled,#desk .feedback.positive,#desk tr.right td,
+dialog.mcq .mcq-options button.correct,dialog.mcq .mcq-status.correct,dialog.mcq .mcq-grid button.correct,footer#nav .index:is(.complete,.correct){
+ color:var(--good);background:var(--pa-right);border-color:var(--good)
+}
+#desk .options button.wrong:disabled,#desk tr.wrong td,dialog.mcq .mcq-options button.wrong,
+dialog.mcq .mcq-status.wrong,dialog.mcq .mcq-grid button.wrong,footer#nav .index.miss{
+ color:var(--danger);background:var(--pa-wrong);border-color:var(--danger)
+}
+#desk .options button.right[aria-pressed=true] .box{background:#117449}
+#desk .options button.wrong[aria-pressed=true] .box{background:#b1292f}
+#desk .assessment,#desk .feedback:not(.positive,.pending){color:var(--pp-ink);background:var(--pp-soft)}
+#desk .feedback.pending,footer#nav .index:is(.partial,.check){color:var(--flag);background:var(--pa-warn)}
+#desk .savebar{flex-wrap:wrap}
+footer#nav{gap:12px;padding-block:6px calc(6px + env(safe-area-inset-bottom))}
+footer#nav .index{border-radius:11px;min-width:39px;min-height:39px}
+footer#nav .index[aria-current]{border-color:var(--pp-blue);box-shadow:inset 0 0 0 1.25px var(--pp-blue)}
+footer#nav #overview{border:0;background:var(--pp-soft);color:var(--pp-blue);border-radius:99px}
+footer#nav .move button{border-radius:99px}
+dialog#popup,dialog.mcq{background:var(--pp-paper);border-radius:22px;box-shadow:0 24px 80px #050a1840}
+dialog#popup::backdrop,dialog.mcq::backdrop{background:rgba(12,16,28,.33);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+dialog#popup .report-row{border-bottom-color:var(--pp-line)}
+dialog#popup .summary-top{border-radius:14px}
+dialog#popup .summary-top strong,dialog.mcq .mcq-summary strong{letter-spacing:-.03em}
+dialog.mcq .mcq-close{border-radius:50%;color:var(--pp-muted);background:var(--pp-soft);width:35px;min-height:35px}
+dialog.mcq h2{color:var(--pp-ink);letter-spacing:-.025em;font-size:1.17rem}
+dialog.mcq progress::-webkit-progress-value{background:var(--pp-blue);transition:width .23s}
+dialog.mcq .mcq-status{border-radius:10px}
+dialog.mcq .mcq-zoom,dialog.mcq .mcq-controls .end:not(.main-action){background:var(--pp-soft);color:var(--pp-blue);border:0;border-radius:99px}
+dialog.mcq .mcq-controls .prev{border-radius:99px}
+dialog.mcq .mcq-sheet .mcq-grid .answered{background:var(--pa-select);color:var(--pp-blue)}
+dialog.mcq .mcq-grid .skipped{color:var(--pp-muted)}
+dialog.mcq .mcq-setup .mcq-paper>div{flex-wrap:wrap;justify-content:flex-end}
+dialog.mcq .mcq-summary .mcq-row{flex-wrap:wrap}
+dialog.mcq .mcq-go{padding-bottom:max(14px,env(safe-area-inset-bottom))}
+}
+@media screen and (max-width:1100px){
+ #desk{padding:7px;gap:7px}
+ #desk #paper .tools{padding-inline:8px;gap:3px}
+ #desk #paper :is(.zoom,.switch) button{padding-inline:6px}
+ #desk #source-tabs button{min-height:31px}
+ #desk #paper .tools :is(#source,#original){padding-inline:3px}
+ #desk .options button{padding-inline:5px;gap:5px}
+}
+@media screen and (max-width:800px){
+ #desk{gap:5px;padding:5px}
+ #desk :is(#paper,#response){border-radius:12px}
+ #lobby .scope-card{border-radius:17px}
+ #lobby .start-row{background:var(--pa-bar);backdrop-filter:blur(24px) saturate(150%);-webkit-backdrop-filter:blur(24px) saturate(150%)}
+ #lobby .selects select{font-size:1rem}
+ #desk .savebar{gap:6px}
+}
+@media screen and (max-width:600px){
+ .desk-head #timer{padding-inline:5px}
+ footer#nav{gap:6px}
+ footer#nav .move button{padding-inline:8px}
+ #desk #paper .tools{gap:2px;padding-inline:5px}
+ #paper .tools .space{flex:1 0 0}
+ #desk #paper :is(.zoom,.switch) button{padding-inline:4px}
+ #lobby .practice-tabs button{font-size:.91rem}
+ dialog.mcq[open]:has(.mcq-content){border-radius:0}
+ dialog.mcq .mcq-controls .mcq-row{flex-wrap:wrap}
+ dialog.mcq .mcq-controls .mcq-row button{padding-inline:5px}
+ dialog.mcq .mcq-summary .mcq-row button{min-width:84px;padding-inline:6px}
+ dialog.mcq .mcq-setup :is(.range-actions,.amount-options) button,#lobby :is(.range-actions,.amount-options) button{padding-inline:8px}
+}
+@media screen and (pointer:coarse){
+ #desk #paper-hint:empty::before{content:'左右轻扫题面切题'}
+ #desk #paper-scroll:has(#sheets.writing) #paper-hint:empty::before{content:none}
+ :is(#lobby,dialog.mcq) :is(.amount-options,.range-actions,.picks) button{min-height:42px}
+ #desk :is(textarea,select,input[type=text]){font-size:16px}
+ #desk #paper .tools select.paper-display{font-size:14px}
+ footer#nav .index{min-width:42px;min-height:42px}
+}
+@media screen and (prefers-reduced-motion:no-preference){
+ @keyframes pp-answer-enter{from{opacity:.55;translate:0 7px}to{opacity:1;translate:0 0}}
+ @keyframes pp-answer-check{0%{scale:.7}58%{scale:1.08}100%{scale:1}}
+ #lobby [data-view]:not([hidden]),dialog.mcq .mcq-summary,dialog#popup .summary-top{animation:pp-answer-enter .23s cubic-bezier(.2,.8,.3,1)}
+ #desk .options button:enabled[aria-pressed=true] .box,#flag[aria-pressed=true] svg,
+ dialog.mcq .mcq-options button[aria-pressed=true]{animation:pp-answer-check .22s ease-out}
+}
+@media screen and (prefers-reduced-motion:reduce){
+ :is(#desk,#lobby,.desk-head,footer#nav,dialog.mcq,dialog#popup,.range-bar,.amount-picker,.chapter-more) *,
+ #lobby .practice-tabs::before{transition:none!important;animation:none!important}
+ :is(#desk,#lobby,.desk-head,footer#nav,dialog.mcq,dialog#popup) button:enabled:active{transform:none!important}
+}

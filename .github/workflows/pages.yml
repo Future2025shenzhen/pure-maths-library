@@ -1,116 +1,103 @@
 name: Publish maths library
 on:
   push:
-    branches: [main]
+    branches: [main, feature/pure-practice-mobile-20261224]
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Full rebuild, checked interface update or restore the previous release'
+        type: choice
+        default: upgrade
+        options: [upgrade, rollback, full]
 permissions:
   contents: read
   actions: read
-  pages: write
-  id-token: write
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
-      - run: npm test
-      - name: Test local marking and review logic
+      - name: Choose release path
+        id: mode
+        env:
+          MANUAL: ${{ inputs.mode }}
+          BEFORE: ${{ github.event.before }}
         run: |
-          node scripts/test-answer-sheets.mjs
-          node scripts/test-practice-range.mjs
-          node scripts/test-practice-records.mjs
-          for script in dist/pp-*.js dist/{ial-grades,analysis,exam-review,practice-records,answer,answer-setup,practice-range,mcq,mcq-session,answer-launch,answer-marking,physics-bank,cs-bank,extra-papers}.js; do
-            node --check "$script"
-          done
-      - run: npm run check
-      - run: python3 scripts/check-static.py
-      - name: Prepare verified same-origin IGCSE papers
-        run: python3 scripts/prepare-igcse-pdfs.py
-      - name: Inspect seven original IGCSE pre-release ZIP packages
-        run: python3 scripts/inspect-igcse-zips.py
-      - name: Install lightweight PDF text parser
-        run: python3 -m venv /tmp/igcse-audit && /tmp/igcse-audit/bin/pip -q install pypdf==6.1.1
-      - name: Merge seven IGCSE pre-release ZIPs into genuine PDF documents
-        run: /tmp/igcse-audit/bin/python scripts/convert-igcse-zips.py
-      - name: Keep only the published Physics papers
-        run: node scripts/prepare-public-physics.mjs
-      - name: Audit every IGCSE PDF page count and sampled document text
-        run: /tmp/igcse-audit/bin/python scripts/audit-igcse-content.py
-      # One release only. Reuse the complete, verified site for the review and practice
-      # interface update while the source archive is unavailable. Never mix in a later push.
-      - name: Fetch the previous verified Pages package for the review update
-        if: github.event.before == 'd6f24296524e6ba8aa76cf0273559d3648b46cb4'
+          mode=full
+          if [[ -n "$MANUAL" ]]; then
+            mode=$MANUAL
+          elif [[ "$GITHUB_REF_NAME" == feature/pure-practice-mobile-20261224 || "$BEFORE" == e0d0e2d5ba4edc7b14dc463055c072fbbc513646 ]]; then
+            mode=upgrade
+          fi
+          echo "value=$mode" >> "$GITHUB_OUTPUT"
+      - name: Check versioned source, historical data and review rules
+        run: |
+          npm test
+          npm run check
+          for script in dist/*.js scripts/*.mjs; do node --check "$script"; done
+          for test in scripts/test-*.mjs; do node "$test"; done
+          python3 scripts/check-static.py
+      - name: Verify previous release and original resources
+        if: steps.mode.outputs.value != 'full'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17748700926/zip > "$RUNNER_TEMP/site.zip"
-          echo "840fdf4775f2616cc145c4732c15238cbc03917f58fc62e5ae298d3b31256942  $RUNNER_TEMP/site.zip" | sha256sum -c -
-      - name: Update UI pages while retaining verified paper assets and catalogues
-        if: github.event.before == 'd6f24296524e6ba8aa76cf0273559d3648b46cb4'
-        run: |
-          mkdir "$RUNNER_TEMP/verified"
-          unzip -p "$RUNNER_TEMP/site.zip" artifact.tar | tar -xf - -C "$RUNNER_TEMP/verified"
-          cp -r "$RUNNER_TEMP/verified/data/." dist/data/
-          node scripts/build-practice-packs.mjs
-          for page in extra-papers physics-bank cs-bank answer analysis; do
-            grep -Fq 'pp-shell.js?v=1' "dist/$page.html"
-            cp "dist/$page.html" "$RUNNER_TEMP/verified/"
-          done
-          cp dist/pp-{analysis,answer}.css "$RUNNER_TEMP/verified/"
-          cp dist/{analysis,exam-review,practice-records,answer,answer-setup,answer-launch,mcq,mcq-session,physics-bank,cs-bank,extra-papers}.js "$RUNNER_TEMP/verified/"
-          grep -Fq 'id="math-archive"' "$RUNNER_TEMP/verified/extra-papers.html"
-          mv dist "$RUNNER_TEMP/current"
-          mv "$RUNNER_TEMP/verified" dist
-          grep -Fq 'analysis.js?v=20' dist/analysis.html
-          grep -Fq 'answer.js?v=5' dist/answer.html
-          grep -Fq 'cs-bank.js?v=21' dist/cs-bank.html
-          grep -Fq 'physics-bank.js?v=28' dist/physics-bank.html
-          grep -Fq 'extra-papers.js?v=30' dist/extra-papers.html
-          for unit in WMA11 WMA12 WMA13; do
-            for variant in Oct OctA; do
-              grep -Fq "${unit}_2026_${variant}_QP.pdf" dist/extra-papers.js
-              grep -Fq "${unit}_2026_${variant}_Solutions.pdf" dist/extra-papers.js
-            done
-          done
-          grep -Fq '暂无该考季的官方评分标准' dist/extra-papers.js
-          grep -Fq 'exam-stats.js?v=8' dist/analysis.html
-          grep -Fq 'id="math-archive"' dist/analysis.html
-          for page in past extra-papers physics-bank analysis cs-bank; do
-            grep -Fq 'reading-mode.js?v=1' "dist/$page.html"
-          done
-          node --check dist/reading-mode.js
-          test -s dist/data/extra-practice-chemistry.json
+          MODE: ${{ steps.mode.outputs.value }}
+        run: bash scripts/restore-interface.sh "$MODE"
+      - name: Prepare verified same-origin IGCSE papers
+        if: steps.mode.outputs.value == 'full'
+        run: python3 scripts/prepare-igcse-pdfs.py
+      - name: Inspect seven original IGCSE pre-release ZIP packages
+        if: steps.mode.outputs.value == 'full'
+        run: python3 scripts/inspect-igcse-zips.py
+      - name: Install lightweight PDF text parser
+        if: steps.mode.outputs.value == 'full'
+        run: python3 -m venv /tmp/igcse-audit && /tmp/igcse-audit/bin/pip -q install pypdf==6.1.1
+      - name: Merge seven IGCSE pre-release ZIPs into genuine PDF documents
+        if: steps.mode.outputs.value == 'full'
+        run: /tmp/igcse-audit/bin/python scripts/convert-igcse-zips.py
+      - name: Keep only the published Physics papers
+        if: steps.mode.outputs.value == 'full'
+        run: node scripts/prepare-public-physics.mjs
+      - name: Audit every IGCSE PDF page count and sampled document text
+        if: steps.mode.outputs.value == 'full'
+        run: /tmp/igcse-audit/bin/python scripts/audit-igcse-content.py
       - name: Prepare individual questions for the added subjects
-        if: github.event.before != 'd6f24296524e6ba8aa76cf0273559d3648b46cb4'
+        if: steps.mode.outputs.value == 'full'
         run: |
           /tmp/igcse-audit/bin/pip -q install PyMuPDF==1.26.6 Pillow==11.3.0
           /tmp/igcse-audit/bin/python scripts/build-extra-practice.py
       - name: Build online answer sheets from matching question and mark-scheme pages
-        if: github.event.before != 'd6f24296524e6ba8aa76cf0273559d3648b46cb4'
+        if: steps.mode.outputs.value == 'full'
         run: |
           /tmp/igcse-audit/bin/pip -q install PyMuPDF==1.26.6
           /tmp/igcse-audit/bin/python scripts/build-answer-sheets.py --supplement
       - name: Link question numbers to retained pages in the paper-saving PDFs
+        if: steps.mode.outputs.value == 'full'
         run: |
           /tmp/igcse-audit/bin/pip -q install PyMuPDF==1.26.6
           /tmp/igcse-audit/bin/python scripts/build-review-pages.py
           test -s dist/data/review-pages.json
+      - name: Generate mobile resources for full rebuilds
+        if: steps.mode.outputs.value == 'full'
+        run: node scripts/prepare-interface.mjs
+      - name: Validate all entry points and the review index
+        if: steps.mode.outputs.value != 'rollback'
+        run: node scripts/test-release.mjs
       - name: Verify all answer forms, chapter ranges and original paper links
         run: |
           node scripts/test-answer-sheets.mjs --catalogue
           node scripts/test-practice-range.mjs --catalogue
-      - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
+        if: github.ref == 'refs/heads/main'
         with:
           path: dist
           name: github-pages-${{ github.run_attempt }}
       - name: Wait for the uploaded artifact to be listed
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -122,6 +109,20 @@ jobs:
             sleep 5
           done
           exit 1
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4

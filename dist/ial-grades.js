@@ -24,6 +24,49 @@ function result(row,score) {
   const next=i<0?bounds.length-1:i-1;
   return {grade,ums,gap:next<0?'':'距 '+letters[next]+' 线还差 '+(bounds[next]-score)+' 分'};
 }
+
+// Shared, unboxed disclosures. Inherit the page palette across the shadow boundary.
+// The host overrides also neutralize the old analysis-page white backdrop in dark mode.
+const gradeStyles=`
+  :host {
+    display:block;box-sizing:border-box;width:100%;min-width:0;
+    background:transparent!important;color-scheme:inherit!important;padding:0!important;
+    --fg:var(--pp-ink,#1d1d1f);--muted:var(--pp-muted,#65656a);--link:var(--pp-blue,#06c);
+    --line:var(--pp-line,#e4e4e8);--soft:var(--pp-soft,#f5f5f7);
+    --paper:var(--pp-paper,#fff);--tint:var(--pp-tint,#eaf3ff);
+    color:var(--fg);text-align:left;font:400 .875rem/1.55 var(--sans,-apple-system,BlinkMacSystemFont,"PingFang SC",system-ui,sans-serif);
+    font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%;
+  }
+  *,*::before,*::after{box-sizing:border-box}
+  details{margin:0;min-width:0}
+  summary{cursor:pointer;display:flex;align-items:center;width:fit-content;max-width:100%;min-height:34px;
+    padding:4px 2px 4px 0;list-style:none;color:var(--muted);font-weight:500;line-height:1.4;
+    -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  summary::-webkit-details-marker{display:none}
+  summary::after{content:"";flex:none;width:7px;height:7px;margin:0 3px 0 10px;
+    border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg)}
+  details[open]>summary::after{transform:rotate(45deg) translate(-1px,-1px)}
+  details[open]>summary,summary:active,summary span,a{color:var(--link)}
+  summary span{font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere}
+  summary b{flex:none;font-weight:inherit}
+  a{text-decoration:none;text-underline-offset:3px;touch-action:manipulation}
+  :is(a,summary,input):focus-visible{outline:2px solid var(--link);outline-offset:3px;border-radius:5px}
+  section{margin:2px 0 12px;min-width:0;overflow-wrap:anywhere}
+  p,small{margin:0}
+  small,.meta{display:block;font-size:.83rem;line-height:1.6;color:var(--muted)}
+  strong{font-weight:600}
+  .sources{display:flex;gap:0 18px;align-items:baseline;flex-wrap:wrap;margin-top:4px}
+  .sources a{display:inline-flex;min-height:32px;align-items:center;white-space:nowrap}
+  .sources small{font-size:.8rem}
+  @media(hover:hover){a:hover{text-decoration:underline}summary:hover{color:var(--link)}}
+  @media(pointer:coarse){summary,.sources a{min-height:42px}}
+  @media(prefers-reduced-motion:no-preference){
+    summary{transition:color .16s}summary::after{transition:transform .21s cubic-bezier(.2,.8,.25,1)}
+    details[open]>section{animation:grade-reveal .19s ease-out}
+    @keyframes grade-reveal{from{opacity:.35;transform:translateY(-4px)}to{opacity:1;transform:none}}
+  }
+`;
+
 class IalGrade extends HTMLElement {
   static observedAttributes=['paper','score'];
   constructor(){super();this.attachShadow({mode:'open'});}
@@ -37,28 +80,51 @@ class IalGrade extends HTMLElement {
     if(!key||this.data===undefined)return;
     const [unit,y,m,v]=key.split('-');
     const row=this.data?.papers[key], root=this.shadowRoot;
-    const open=root.querySelector('details')?.open??this.hasAttribute('editor');
+    const open=root.querySelector('details')?.open ?? false;
     const subject=row?.[3], code=this.data?.codes[unit]+'/01'+(v==='base'?'':v);
     const labels=row?.[0].length===6?['A*参考','A','B','C','D','E']:['A','B','C','D','E'];
     const pdf=this.data?.urls[y+'-'+m];
+    const calculator=this.hasAttribute('calculator');
+    // pp-analysis reads the published UMS label from "summary span".
     root.innerHTML=`<style>
-      :host{display:block;width:100%;min-width:0;font:14px/1.55 system-ui,sans-serif;color:#263e42;text-align:left}
-      details{margin:5px 0} summary{cursor:pointer;color:#14655f;font-weight:600;padding:5px 0}
-      section{background:#f3f8f7;border:1px solid #d5e6e3;border-radius:10px;padding:12px;max-width:620px}
-      table{width:100%;text-align:center;border-collapse:collapse;margin:8px 0;font-size:14px;font-variant-numeric:tabular-nums}
-      td,th{padding:5px 1px;border-bottom:1px solid #d4e4e2}th{font-size:12px} .hit{background:#16655b;color:white}
-      a{color:#12645b;text-underline-offset:3px}small{display:block;color:#52676b;margin:5px 0;font-size:12px}
-      input{font:inherit;width:65px;padding:5px;border:1px solid #8baaa5;border-radius:5px}output{display:block;font-weight:600}
-    </style><details ${open?'open':''}><summary>官方等级线 <span></span></summary>
-    <section>${!row?`<small>${this.data?'未核实该考季及卷别的官方分数线，暂不换算。':'暂时无法载入等级线，请联网刷新。'}</small><a href="${portal}grade-boundaries.html" target="_blank" rel="noopener">Pearson 等级线 ↗</a>`:`
-    <strong>${y} 年 ${m} 月 · ${code}</strong>
-    <table aria-label="原始分等级线"><thead><tr><th>等级</th>${labels.map(l=>'<th>'+l+'</th>').join('')}</tr></thead>
-    <tbody><tr><th>原始分</th>${row[0].map(b=>'<td>'+b+'</td>').join('')}</tr></tbody></table>
-    ${this.hasAttribute('calculator')?'<label>原始分 <input type="number" min="0" max="75" step="1" inputmode="numeric"> / 75</label>':''}
-    <output></output>
-    <small>${subject?'UMS 按 Pearson 换算器计算，满分 100。':'未核实完整 UMS 换算表，仅显示等级。'}${labels.length===6?'A* 为理论参考线。':''}单元等级最高为 A，不计入原始分统计。</small>
-    <a href="${pdf}" target="_blank" rel="noopener">Pearson 官方 PDF ↗</a>
-    ${subject?` · <a href="${portal}understanding-marks-and-grades/converting-marks-points-and-grades.html" target="_blank" rel="noopener">官方换算器 ↗</a><small>International A Level · ${subject} · ${code}</small>`:''}`}</section></details>`;
+      ${gradeStyles}
+      .grade-body{container-type:inline-size;max-width:880px}
+      .breakdown{display:grid;align-items:center;gap:12px 28px;margin:7px 0 10px}
+      .trial{display:flex;align-items:center;flex-wrap:wrap;gap:5px 14px}
+      .trial label{display:inline-flex;align-items:center;gap:8px;font-weight:500;cursor:text}
+      .trial label i{color:var(--muted);font-style:normal;font-weight:400}
+      input{font:600 1rem/1.4 var(--sans,system-ui,sans-serif);font-variant-numeric:tabular-nums;
+        width:76px;min-height:42px;padding:7px 8px;text-align:center;background:var(--paper);
+        color:var(--fg);caret-color:var(--link);border:1px solid var(--line);border-radius:10px}
+      input:focus{border-color:var(--link);box-shadow:0 0 0 3px var(--tint);outline:0}
+      output{font-size:.86rem;color:var(--muted)}
+      output:empty,.trial:empty{display:none}
+      table{width:100%;max-width:590px;table-layout:fixed;border-spacing:0;text-align:center;
+        border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+      th,td{padding:5px 0;line-height:1.4}
+      th{color:var(--muted);font-weight:500;font-size:.82rem}
+      th:first-child{width:3.8em;text-align:left}
+      td{color:var(--fg);font-weight:590;font-size:1rem}
+      td.hit{background:var(--tint);color:var(--link);box-shadow:inset 0 -2px var(--link)}
+      table .star{white-space:nowrap}
+      @container(min-width:680px){
+        .breakdown:has(label){grid-template-columns:minmax(0,1fr) minmax(190px,30%)}
+        .breakdown:has(label) .trial{justify-self:stretch;flex-direction:column;align-items:flex-start}
+      }
+    </style><details ${open?'open':''}><summary><b>${calculator&&row?'官方等级线与试算':'官方等级线'}</b><span aria-live="polite" aria-atomic="true"></span></summary>
+    <section class="grade-body">${!row?`<small>${this.data?'该考季及卷别的等级线暂未核实，暂不换算。':'等级线暂时无法载入，请联网后刷新。'}</small>
+      <div class="sources"><a href="${portal}grade-boundaries.html" target="_blank" rel="noopener">查看 Pearson 等级线</a></div>`:`
+      <p class="meta">${y} 年 ${m} 月 · ${code}</p>
+      <div class="breakdown">
+        <table aria-label="各等级的最低原始分"><thead><tr><th scope="col">等级</th>${labels.map(l=>l==='A*参考'?'<th scope="col" class="star" aria-label="A* 参考线">A*</th>':'<th scope="col">'+l+'</th>').join('')}</tr></thead>
+        <tbody><tr><th scope="row">原始分</th>${row[0].map(b=>'<td>'+b+'</td>').join('')}</tr></tbody></table>
+        <div class="trial">${calculator?'<label>原始分 <input type="number" min="0" max="75" step="1" inputmode="numeric" aria-describedby="trial-note" placeholder="0–75"> <i>/ 75</i></label>':''}<output></output></div>
+      </div>
+      <small id="trial-note">${calculator?'试算结果不会保存。':''}${subject?'UMS 按 Pearson 换算，满分 100。':'完整换算表尚未核实，仅显示等级。'}${labels.length===6?'A* 仅作参考，单元最高等级为 A。':'单元最高等级为 A。'}${calculator?'':'UMS 不计入原始分统计。'}</small>
+      <div class="sources">
+        <a href="${pdf||portal+'grade-boundaries.html'}" target="_blank" rel="noopener">${pdf?'官方等级线 PDF':'Pearson 等级线'}</a>
+        ${subject?`<a href="${portal}understanding-marks-and-grades/converting-marks-points-and-grades.html" target="_blank" rel="noopener">官方换算器</a><small>International A Level · ${subject} · ${code}</small>`:''}
+      </div>`}</section></details>`;
     const input=root.querySelector('input');
     this.refresh=()=>{
       const footer=this.hasAttribute('editor')?document.getElementById('grade-note'):null;
@@ -71,7 +137,7 @@ class IalGrade extends HTMLElement {
       root.querySelector('span').textContent=label?' · '+label:'';
       root.querySelector('output').textContent=r?r.gap:(input?'请输入 0–75 的整数':'填完全部题目后显示结果');
       root.querySelectorAll('td').forEach((td,i)=>td.classList.toggle('hit',labels[i]===r?.grade));
-      if(footer&&root.querySelector('details').open)footer.textContent=label.replace('A（达 A* 参考线）','A');
+      if(footer)footer.textContent=label.replace('A（达 A* 参考线）','A');
     };
     input?.addEventListener('input',this.refresh);
     root.querySelector('details').ontoggle=this.refresh;
@@ -90,49 +156,28 @@ class IalGuide extends HTMLElement {
     const row=data?.papers[unit+'-2025-6-base'];
     if(!row||row.length<2)return;
     const star=row[0].length===6;
-    const labels=star?['A*参考','A','B','C','D','E']:['A','B','C','D','E'];
     const raw=row[0][star?1:0]+2;
     const {grade,ums}=result(row,raw);
-    const step=260/labels.length;
     const title=unit+' · 2025 年 6 月 · '+data.codes[unit]+'/01';
     const root=this.shadowRoot||this.attachShadow({mode:'open'});
     root.innerHTML=`<style>
-    :host{display:block;margin:14px 0 20px;color:#193c3a;font:14px/1.6 system-ui,sans-serif}
-    details{background:#f0f7f5;border:1px solid #cfe2dc;border-radius:14px}
-    summary{cursor:pointer;font-size:16px;font-weight:700;padding:13px 16px}
-    summary::marker{color:#187064}
-    figure{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:center;gap:18px;margin:0;padding:0 16px 14px}
-    svg{display:block;width:100%;max-width:430px;margin:auto}
-    figcaption{display:grid;gap:9px}
-    p{display:flex;align-items:baseline;gap:8px;margin:0}
-    b{flex:none;background:#146459;color:white;border-radius:50%;font-size:12px;text-align:center;width:21px;line-height:21px}
-    footer{border-top:1px solid #d0e2dd;padding:10px 16px;font-size:13px;color:#405e59}
-    a{color:#146459;white-space:nowrap}
-    @media(max-width:850px){figure{grid-template-columns:1fr;gap:12px;padding:0 10px 12px}summary{padding:12px;font-size:15px}}
+      ${gradeStyles}
+      :host{margin:0 0 8px}
+      summary{color:var(--link);min-height:40px}
+      section{max-width:760px;line-height:1.7}
+      p{margin-block:6px}
+      .example{border-inline-start:2px solid var(--link);padding-inline-start:13px;margin:12px 0}
+      .example strong{color:var(--link)}
     </style>
-    <details open><summary>怎么看等级线和 UMS？</summary>
-    <figure>
-    <svg viewBox="0 0 336 184" role="img" aria-label="${title} 示例，原始分 ${raw} 分，对应 ${grade} 等级，${ums} UMS">
-      <rect x="1" y="1" width="334" height="182" rx="12" fill="white" stroke="#cfe2dc"/>
-      <g fill="#213e3c" font-size="13">
-        <text x="15" y="23" font-weight="600">${title}</text>
-        <text x="15" y="50" fill="#146459" font-weight="700">▼ 官方等级线</text>
-        <rect x="135" y="31" width="135" height="27" rx="6" fill="#ffedbd"/>
-        <text x="202" y="49" text-anchor="middle" font-weight="700">${grade} · ${ums} UMS</text>
-        <path d="M15 69 H320 M15 122 H320" stroke="#d4e6e1"/>
-        <text x="15" y="88">等级</text><text x="15" y="111">原始分</text>
-        ${labels.map((l,i)=>`<g transform="translate(${66+step*(i+.5)} 0)" text-anchor="middle">${l==='A'?'<rect x="-19" y="72" width="38" height="47" rx="5" fill="#146459"/>':''}<g fill="${l==='A'?'white':'#213e3c'}"><text y="88" font-size="12">${l}</text><text y="111" font-weight="600">${row[0][i]}</text></g></g>`).join('')}
-        <text x="15" y="157">原始分</text><rect x="65" y="136" width="62" height="31" rx="6" fill="#fff" stroke="#146459"/>
-        <text x="96" y="157" text-anchor="middle" font-size="16" font-weight="700">${raw}</text><text x="137" y="157">/ 75</text>
-      </g>
-      ${[[119,45],[187,152],[291,45]].map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="10" fill="#146459"/><text x="${x}" y="${y+4}" fill="white" font-size="12" text-anchor="middle">${i+1}</text>`).join('')}
-    </svg>
-    <figcaption>
-      <p><b>1</b><span>选好年份和卷别，点试卷下方的「官方等级线」。表中数字是达到各等级的最低原始分。</span></p>
-      <p><b>2</b><span>在「原始分」输入卷面总分，例如 ${raw} 分。这里只试算，不保存成绩。</span></p>
-      <p><b>3</b><span>看「官方等级线」右侧的结果。这张卷的 ${raw} 分对应 <strong>${grade} · ${ums} UMS</strong>。UMS 满分为 100。</span></p>
-    </figcaption></figure>
-    <footer>${star?'P3、P4 的 A* 是理论参考线，单元最高等级仍为 A。':'P1、P2、M1、S1 单元最高等级为 A，没有单独的 A* 等级线。'} 不同考季和卷别的换算可能不同。未核实官方换算表时不显示 UMS。 <a href="${data.urls['2025-6']}" target="_blank" rel="noopener">示例来源 ↗</a></footer>
+    <details><summary>怎么看等级线和 UMS？</summary>
+      <section>
+        <p>选好考季和卷别，展开「官方等级线与试算」。表中数字是各等级所需的最低原始分，输入卷面总分即可试算，结果不会保存。</p>
+        <div class="example"><small>${title}</small>
+          <p>这份试卷的 A 线为 ${row[0][star?1:0]} 分。原始分 ${raw} / 75 对应 <strong>${grade==='A*参考'?'A':grade} 等${ums==null?'':' · '+ums+' UMS'}</strong>。</p>
+        </div>
+        <small>${star?'A* 仅为参考线，单元最高等级为 A。':'单元最高等级为 A，没有单独的 A* 等级线。'}UMS 满分为 100，换算随考季和卷别变化。未核实完整换算表时只显示等级。</small>
+        <div class="sources"><a href="${data.urls['2025-6']||portal+'grade-boundaries.html'}" target="_blank" rel="noopener">查看示例来源</a></div>
+      </section>
     </details>`;
   }
 }

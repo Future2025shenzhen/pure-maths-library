@@ -19,7 +19,6 @@
   .pp-study .result-row { gap:6px 14px; margin:0 0 12px; }
   .pp-study .result-row > * { min-width:0; white-space:normal; overflow-wrap:anywhere; }
   .pp-study .past-stats { background:none; padding:0; }
-  .pp-study .pp-width { margin-left:auto; white-space:nowrap; color:var(--pp-blue); font-size:.9rem; padding:6px; min-height:40px; }
   .pp-study :is(.question-card,.card-footer,#results,#past-results,#physics-results,#cs-results,#paper-strip,#results-title) { scroll-margin-block-start:var(--study-top); }
   .pp-study :is(.past-tools,.search-row) { gap:8px; margin:12px 0 18px; align-items:center; }
   .pp-study .past-tools .search-box, .pp-study .search-row .search-box { min-width:0; padding:0; }
@@ -164,8 +163,6 @@
     max-height:none; width:auto; visibility:visible; transform:none; box-shadow:none;
   }
   .pp-study .past-aside > details > summary { display:none; }
-  .pp-study.past-shell.pp-wide { display:block; max-width:1100px; }
-  .pp-study.pp-wide aside.past-aside { display:none; }
 }
 @media screen and (max-width:900px) {
   .pp-study .past-tools .search-box, .pp-study #physics-main .past-tools .search-box { flex:1 1 100%; }
@@ -175,7 +172,6 @@
 @media screen and (max-width:650px) {
   .pp-study.past-shell { display:block; }
   .pp-study.past-shell:has(.mobile-years) { --study-top:calc(var(--study-header-height,94px) + 70px); }
-  .pp-study .pp-width { display:none; }
   .pp-study .mobile-years, body dialog.year-sheet { color:var(--pp-ink); background:var(--pp-paper); border-color:var(--pp-line); }
   .pp-study .mobile-years { grid-template-columns:44px minmax(0,1fr) 44px auto; }
   .pp-study .mobile-years button { padding-inline:6px; min-height:44px; }
@@ -217,4 +213,107 @@
 @media (prefers-reduced-motion:reduce) {
   .pp-study *, .pp-reader *, .year-sheet { transition:none!important; animation:none!important; scroll-behavior:auto!important; }
 }
-@media print { .pp-return,.pp-width { display:none!important; } }
+
+/* One compact reading bar replaces the navigation and filters. The bar and
+   the menu control occupy their own space, never floating over answer inputs. */
+.pp-readbar, .pp-phone-done, .pp-fold, .pp-phone-fold { display:none; }
+@media screen {
+  .pp-focusable { --pp-bar-h:50px; --pp-menu-h:var(--study-header-height,64px); }
+  .pp-focusable > aside { scroll-padding-top:60px; }
+  .pp-focusable .pp-fold,
+  .pp-focusable .pp-readbar button,
+  .pp-focusable .pp-phone-done {
+    min-height:44px; border:none; padding:6px 10px; display:inline-flex;
+    align-items:center; justify-content:center; gap:9px; background:var(--pp-soft);
+    color:var(--pp-blue); border-radius:12px; white-space:nowrap;
+    font:550 .9rem/1.4 var(--sans);
+  }
+  .pp-focusable .pp-phone-done { display:none; }
+  .pp-focusable .pp-fold::before, .pp-focusable .pp-unfold::before {
+    content:""; box-sizing:border-box; width:19px; height:15px; border:1.6px solid currentColor;
+    border-radius:4px; background:linear-gradient(currentColor,currentColor) 32% center / 1.5px 100% no-repeat;
+  }
+  .pp-focusable .pp-fold {
+    position:sticky; top:0; z-index:3; width:100%; background:var(--pp-paper);
+    margin:0 0 18px; justify-content:flex-start; padding:0 4px; min-height:54px;
+    box-shadow:0 1px var(--pp-line); border-radius:0;
+  }
+  .pp-focusable.pp-study > :is(aside.past-aside,#sidebar:not(.open)) { padding-top:0; }
+  .pp-focusable .pp-readbar:not([hidden]) {
+    display:flex; align-items:center; justify-content:space-between; gap:12px; position:sticky;
+    z-index:16; top:var(--pp-menu-h); min-height:var(--pp-bar-h); padding:3px 12px;
+    background:var(--pp-paper); box-shadow:0 1px var(--pp-line);
+  }
+  .pp-focusable .pp-readbar button { background:transparent; }
+  .pp-focusable .pp-readbar span { color:var(--pp-muted); font-size:.875rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .pp-focusable :is(input,textarea,select,.past-tools,.search-row) { scroll-margin-top:var(--study-top); }
+  body.pp-reading > .topbar { display:none!important; }
+  .pp-study.pp-focusable.pp-wide {
+    --pp-menu-h:0px; --study-top:calc(var(--pp-bar-h) + 10px);
+    display:block; max-width:1200px; min-height:100dvh;
+  }
+  .pp-study.pp-wide > :is(aside,.mobile-years),
+  .pp-study.pp-wide > main > :is(.compact-heading,#pp-units,.past-tools,.paper-directory,.archive-note,
+    .practice-heading,.paper-strip,.archive-hint,ial-guide),
+  .pp-study.pp-wide #main-view > :is(.compact-heading,.search-row,.collection-tabs),
+  .pp-study.pp-wide .result-row { display:none!important; }
+  .pp-study.pp-wide > :is(main,#past-main) { padding:14px clamp(8px,1.4vw,20px) 60px; }
+  .pp-study.pp-wide .question-card .past-images :is(figure,.exam-image-link,.source-pdf-crop,.past-image-link>img,.exam-image-link img),
+  .pp-study.pp-wide .official-scheme-images :is(.exam-image-link,.source-pdf-crop,img) { max-width:100%; }
+  .pp-study.pp-wide .question-card .exam-text { font-size:clamp(1.15rem,1.8vw,1.38rem); }
+  .pp-study.pp-wide .question-card .past-images { padding-inline:clamp(4px,1vw,14px); }
+  .pp-study.pp-focusable .question-card { box-shadow:0 4px 17px -9px var(--pp-edge); }
+  .pp-study.pp-focusable .empty { color:var(--pp-ink); background:var(--pp-soft); border:1px solid var(--pp-line); border-radius:16px; }
+  .pp-study.pp-focusable .empty p { color:var(--pp-muted); font-size:.9rem; }
+  .pp-study.pp-focusable :is(.exam-notes,.answer-approach) { color:var(--pp-ink); border-left-color:var(--pp-blue); background:var(--pp-tint); }
+  .pp-study.pp-focusable :is(.scheme-note,.leaf-marks,.solution-steps,.answer-group h4,.answer-source-details summary,.scheme-details summary,.mark-row,.answer-result,.note-status) {
+    color:var(--pp-ink); border-color:var(--pp-line);
+  }
+  .pp-study.pp-focusable :is(.mark-code,.filter-chip) { background:var(--pp-tint); color:var(--pp-blue); font-size:.85rem; }
+  .pp-study.pp-focusable :is(.answer-part,.solution-steps li,.paper-row,.mark-scheme,.collection-tabs) { border-color:var(--pp-line); }
+  .pp-study.pp-focusable :is(.guest-save-note,.physics-note,.cs-note,.answer-panel,.past-solution,.collection-tabs,.note-editor) a { color:var(--pp-blue); }
+  .pp-study.pp-focusable :is(.past-tools,.card-actions) .write-answer { background:var(--pp-tint); color:var(--pp-blue); border-color:transparent; }
+  .pp-study.pp-focusable .past-tools #answer-start { background:var(--study-action); color:white; border-color:transparent; }
+  .pp-study.pp-focusable .past-tools #answer-history { color:var(--pp-blue); }
+  .pp-study.pp-focusable .secondary { background:var(--pp-soft); color:var(--pp-ink); border-color:transparent; }
+  .pp-study.pp-focusable .pagination .secondary { color:var(--pp-blue); }
+  .pp-study.pp-focusable .question-card .past-image-link:active { scale:1; }
+}
+
+@media screen and (max-width:760px) {
+  .pp-study.app-shell .pp-fold { display:none; }
+  .pp-study.pp-focusable.app-shell:not(.pp-wide) { --study-top:calc(var(--pp-menu-h) + var(--pp-bar-h) + 8px); }
+  .pp-study.app-shell #sidebar.open .aside-head {
+    position:sticky; top:0; z-index:3; color:var(--pp-ink); background:var(--pp-paper); min-height:46px;
+  }
+}
+@media screen and (max-width:650px) {
+  .pp-study.pp-focusable .pp-fold { display:none; }
+  .pp-study.pp-focusable .mobile-years { grid-template-columns:44px minmax(0,1fr) 44px auto auto; gap:4px; padding-inline:7px; }
+  .pp-study.pp-focusable .mobile-years .pp-phone-fold[aria-label] {
+    display:block; font:550 .875rem/1.35 var(--sans); padding:5px 8px;
+    background:var(--pp-tint); color:var(--pp-blue); min-width:44px;
+  }
+  .pp-study.pp-focusable .mobile-years button[aria-controls]:not(.pp-phone-fold) { white-space:nowrap; }
+  .pp-study.pp-focusable .past-aside > .pp-phone-done {
+    display:inline-flex; width:100%; color:white; background:var(--study-action); margin:12px 0 8px;
+  }
+  .pp-study.pp-focusable .past-aside { overscroll-behavior:auto; }
+  .pp-study.pp-focusable.pp-wide { --study-top:calc(var(--pp-bar-h) + 8px); }
+  .pp-study.pp-focusable.pp-wide > :is(main,#past-main) { padding-inline:0; padding-top:1px; }
+  .pp-study.pp-focusable.pp-wide .question-card { border-radius:0; border-inline:0; }
+  .pp-study.pp-focusable.pp-wide .question-card .past-images { padding-inline:2px; }
+  .pp-study.pp-focusable .pp-readbar { gap:4px; padding-inline:4px; }
+  html:has(.pp-study.pp-focusable .mobile-years) { scroll-padding-top:0; }
+}
+@media screen and (hover:hover) {
+  .pp-study.pp-focusable :is(.pp-readbar button,.pp-fold,.secondary,.card-actions .small-action):not(:disabled):hover { background:var(--pp-tint); color:var(--pp-blue); }
+}
+@media screen and (prefers-reduced-motion:no-preference) {
+  .pp-study.pp-focusable :is(.pp-readbar,.pp-fold,.pp-phone-fold,.pp-phone-done) { transition:background-color .16s,color .16s; }
+  .pp-study.pp-focusable:not(.pp-wide) > aside,
+  .pp-study.pp-focusable.pp-wide > .pp-readbar { animation:pp-menu-reveal .21s var(--pp-flow); }
+  @keyframes pp-menu-reveal { from { opacity:.55; translate:-6px 0; } }
+}
+
+@media print { .pp-return, .pp-fold, .pp-phone-fold, .pp-phone-done, .pp-readbar {display:none!important;} }

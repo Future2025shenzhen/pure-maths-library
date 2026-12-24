@@ -67,6 +67,11 @@
     cursor.setAttribute('y1',peak);
     cursor.setAttribute('y2',base);
     chart.insertBefore(cursor,poly);
+    const halo = svgElement('circle');
+    halo.setAttribute('class','pa-halo');
+    halo.setAttribute('r','13');
+    halo.setAttribute('aria-hidden','true');
+    chart.insertBefore(halo,poly);
     chart.classList.add('pa-ready');
     if (points.length>12 || points.length>7 && chart.clientWidth<470) chart.classList.add('pa-many');
     function renderScore() {
@@ -79,6 +84,8 @@
       edit.dataset.edit = point.id;
       cursor.setAttribute('x1',point.x);
       cursor.setAttribute('x2',point.x);
+      halo.setAttribute('cx',point.x);
+      halo.setAttribute('cy',ums ? base-(base-peak)*point.ums/100 : point.y);
       point.group.classList.add('pa-current');
     }
     function select(i) {
@@ -90,6 +97,7 @@
     function chooseMetric(useUMS) {
       if (ums === useUMS || useUMS && points.some(p=>p.ums==null)) return;
       ums = useUMS;
+      tabs.dataset.mode = ums ? 'ums' : 'raw';
       rawBtn.setAttribute('aria-pressed',String(!ums));
       umsBtn.setAttribute('aria-pressed',String(ums));
       chart.classList.add('pa-touched');
@@ -213,12 +221,66 @@
     },true);
     return ()=>gradeWatcher.disconnect();
   }
+  // Keep the native inputs, identifiers and delegated listeners intact.
+  // Closed filters always describe the actual selection, including custom dates.
+  function organize(dashboard){
+    const workspace=dashboard.closest('#workspace');
+    if(!workspace)return ()=>{};
+    const filters=workspace.querySelector('.filters');
+    const papers=workspace.querySelector('#paper-filter');
+    if(!filters || !papers)return ()=>{};
+    const range=filters.querySelector('#range'), scope=filters.querySelector('#scope');
+    const panel=element('details','pa-filters');
+    const summary=element('summary'), selection=element('span');
+    summary.append(selection,element('b','','筛选'));
+    filters.before(panel);
+    panel.append(summary,filters,papers);
+    const display = document.querySelector('.page-title select.paper-display');
+    if(display) {
+      const label=element('label','pa-display','题图显示');
+      label.append(display);
+      panel.append(label);
+    }
+    const manage=workspace.querySelector('footer>div');
+    if(manage){
+      const menu=element('details','pa-manage');
+      manage.before(menu);
+      menu.append(element('summary','','备份、恢复与最近删除'),manage);
+    }
+    return ()=>{
+      const empty=!!dashboard.querySelector('.welcome');
+      workspace.classList.toggle('pa-welcome',empty);
+      const units=[...filters.querySelectorAll('#unit-filter [aria-pressed=true]')].map(b=>b.textContent);
+      const dates=range?.value==='custom'
+        ? [filters.querySelector('#from')?.value || '开始',filters.querySelector('#to')?.value || '至今'].join(' – ')
+        : range?.selectedOptions[0]?.textContent;
+      const count=papers.querySelectorAll('input:checked').length;
+      selection.textContent=[units.join('、'), dates,scope?.selectedOptions[0]?.textContent,
+        count ? '已选 '+count+' 套' : ''].filter(Boolean).join('  ·  ');
+      if(dashboard.querySelector('[role=alert]'))panel.open=true;
+    };
+  }
+  function showProgress(){
+    const progress=document.getElementById('progress');
+    const footer=progress?.closest('.editor-foot');
+    if(!footer)return;
+    function update(){
+      const parts=progress.textContent.match(/(\d+)\s*\/\s*(\d+)/);
+      const ratio=parts && +parts[2] ? Math.min(1,+parts[1]/+parts[2]) : 0;
+      footer.style.setProperty('--pa-complete',String(ratio));
+    }
+    new MutationObserver(update).observe(progress,{childList:true,characterData:true,subtree:true});
+    update();
+  }
   function init(){
     const dashboard=document.querySelector('body.analysis #dashboard');
     if(!dashboard)return;
+    const updateLayout=organize(dashboard);
+    showProgress();
     let cleanup;
     const refresh=()=>{
       cleanup?.();
+      updateLayout();
       const chart=dashboard.querySelector('svg.trend');
       cleanup=chart && !chart.classList.contains('pa-ready') ? enhance(chart) : null;
     };

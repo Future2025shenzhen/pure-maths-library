@@ -271,7 +271,7 @@ function configure(subject, unit, records) {
   const [title, code, official, note] = isMath
     ? [unit + ' · ' + math[unit][0], math[unit][1], '', (unit === 'P4' ? 'P4 档案从 2020 年 10 月开始，考试代码为 WMA14。' : '按 Pearson Edexcel IAL 独立单元考试代码收录。')]
     : school ? [school.title, school.code, '', ''] : subjects[subject];
-  $('subject-title').textContent = title + '真题';
+  $('subject-title').textContent = archive ? unit ? unit + ' 整卷' : title + '整卷' : title + '真题';
   const advanced = advancedSubjects[subject];
   const years = [...new Set(records.map(entry => entry.year))].sort((a, b) => a - b);
   const latest = records.reduce((last, entry) =>
@@ -282,7 +282,8 @@ function configure(subject, unit, records) {
   $('results-title').textContent = archive ? '题卷与评分标准' : mode === 'saved' ? '真题收藏' : '逐题练习';
   $('syllabus-note').hidden = !note;
   $('syllabus-note').textContent = note;
-  document.title = title + '真题 · Pure Practice';
+  if (archive && unit) $('subject-details').textContent = 'Edexcel IAL · ' + math[unit][0] + ' · ' + code;
+  document.title = $('subject-title').textContent + ' · Pure Practice';
   if (isMath) {
     $('archive-unit-control').hidden=false;
     const control=$('archive-unit');
@@ -498,14 +499,199 @@ function showQuestions(filtered, key) {
   }
 }
 
-function addPdf(target, url, label, localPath) {
-  const source = localPath || url;
-  const sameOrigin = new URL(source, location.href).origin === location.origin;
-  addLink(target, source, '打开' + label, true);
-  const download = addLink(target, source, '下载' + label + ' PDF', !sameOrigin);
-  download.className = 'pdf-download';
-  download.download = '';
-  if (!sameOrigin) download.title = '来源 PDF 若在浏览器打开，请点击阅读器里的下载按钮';
+// Shared actions use the original paper URLs and the existing archive filter state.
+function element(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text) node.textContent = text;
+  if (tag === 'button') node.type = 'button';
+  return node;
+}
+
+function archiveSheet(title, done = '完成') {
+  const sheet = element('dialog','pa-sheet');
+  const head = element('header');
+  const label = element('h2', '', title);
+  const close = element('button','',done);
+  close.onclick = () => sheet.close();
+  head.append(label,close);
+  sheet.append(head);
+  sheet.setAttribute('aria-label',title);
+  sheet.addEventListener('click', e => {
+    if (e.target !== sheet) return;
+    const rect = sheet.getBoundingClientRect();
+    if (e.clientX < rect.left || e.clientX > rect.right ||
+        e.clientY < rect.top || e.clientY > rect.bottom) sheet.close();
+  });
+  document.body.append(sheet);
+  return sheet;
+}
+
+function setupArchive(unit) {
+  const main = items.parentElement;
+  const heading = $('subject-title').parentElement;
+  const reset = form.querySelector('[type=reset]');
+  const meta = element('div');
+  meta.append($('subject-title'), $('subject-details'));
+  heading.className = 'pa-title';
+  heading.append(meta);
+  main.className = 'pa-library';
+  heading.after(form);
+  form.className = 'pa-tools';
+  form.querySelector('h2').hidden = true;
+  $('archive-unit-control').hidden = true;
+  $('results-title').hidden = true;
+  if (unit) {
+    const tabs = element('div','pp-tabs');
+    tabs.setAttribute('role','group');
+    tabs.setAttribute('aria-label','切换数学单元');
+    for (const name of units) {
+      const link = addLink(tabs, 'extra-papers.html?unit=' + name + '&view=archive', name);
+      link.dataset.tab = name;
+      if (unit === name) link.setAttribute('aria-current','page');
+    }
+    heading.append(tabs);
+    const start = () => {
+      const fit = window.ppUI?.segmented(tabs, units.indexOf(unit), (i, link) => {
+        if (i !== units.indexOf(unit)) location.assign(link.href);
+      });
+      if (fit) window.addEventListener('pageshow', () => fit(units.indexOf(unit),false));
+    };
+    if (window.ppUI) start();
+    else document.addEventListener('DOMContentLoaded', start, {once:true});
+  }
+  const summary = element('button','pa-choice','全部年份');
+  summary.id = 'pa-years';
+  summary.setAttribute('aria-haspopup','dialog');
+  const sheet = archiveSheet('选择年份');
+  sheet.append(from.parentElement,to.parentElement);
+  form.prepend(summary);
+  summary.onclick = () => sheet.showModal();
+  for (const [select, label] of [[season,'考季'],[paper,'卷别']]) {
+    const wrap = select.parentElement;
+    wrap.className = 'pa-choice';
+    wrap.replaceChildren(element('span'),select);
+    select.setAttribute('aria-label',label);
+  }
+  reset.className = 'pa-clear';
+  reset.textContent = '重置';
+  form.append($('paper-count'));
+  const footer = $('archive-sources');
+  if (unit) items.after(main.querySelector('ial-guide'));
+  footer.before($('syllabus-note'));
+}
+
+function archiveCount(filtered) {
+  const chosen = picker.years;
+  const summary = $('pa-years');
+  summary.textContent = !chosen.length ? '全部年份' : chosen.length === 1 ? chosen[0] + ' 年' : chosen.length + ' 个年份';
+  summary.classList.toggle('pa-on',!!chosen.length);
+  for (const control of [season,paper]) {
+    control.previousElementSibling.textContent = control.selectedOptions[0]?.textContent || '';
+    control.parentElement.classList.toggle('pa-on',!!control.value);
+  }
+  form.querySelector('[type=reset]').hidden = !(chosen.length || season.value || paper.value);
+  $('paper-count').textContent = '共 ' + filtered.length + ' 套';
+}
+
+function archiveActions(entry, unit, subject, description) {
+  const actions = element('div','pa-actions');
+  const files = [];
+  function pdf(url, name) {
+    if (!url) return;
+    addLink(actions, url, name, true);
+    files.push([url, '下载' + name + ' PDF']);
+  }
+  pdf(entry.downloadQp || entry.qp,'试卷');
+  pdf(entry.downloadMs || entry.ms,'评分标准');
+  pdf(entry.worked,'第三方解答');
+  if (unit && entry.printPdf) files.push([entry.printPdf,'下载省纸版 PDF']);
+  if (unit && !entry.worked) addLink(actions, 'analysis.html?paper=' + paperKey(unit,entry), '录入成绩');
+  if (Object.hasOwn(schoolSubjects,subject) && entry.qp && entry.ms) {
+    const id = [entry.year, {3:'m',6:'s',10:'w'}[entry.month], entry.paper].join('-');
+    addLink(actions, 'answer.html?subject=' + subject + '&paper=' + id + '&from=archive', '整卷作答');
+  }
+  if (entry.qp) {
+    actions.firstElementChild.className = 'pa-open';
+    actions.firstElementChild.textContent = '打开试卷';
+  }
+  const download = element('button','pa-download');
+  download.setAttribute('aria-label','下载 ' + description);
+  download.title = '下载';
+  download.setAttribute('aria-haspopup','dialog');
+  download.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" fill="none" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>';
+  download.onclick = () => {
+    const panel = archiveSheet(description,'关闭');
+    panel.onclose = () => panel.remove();
+    let remote = false;
+    for (const [path, label] of files) {
+      const external = new URL(path,location.href).origin !== location.origin;
+      const a = addLink(panel,path,label,external);
+      a.download = '';
+      a.append(download.firstElementChild.cloneNode(true));
+      remote ||= external;
+    }
+    if (entry.worked) panel.append(element('p','','解答由 Elite Mathematics 提供，仅供参考。'));
+    if (entry.printPdf) panel.append(element('p','','省纸版保留画图页和需要较多书写空间的答题页。'));
+    if (remote) panel.append(element('p','','若外站文件在新窗口打开，请用 PDF 工具栏下载。'));
+    panel.showModal();
+  };
+  if (files.length) actions.append(download);
+  return actions;
+}
+
+function archiveRow(entry, unit, subject) {
+  const row = element('article','pa-paper');
+  const month = (unit || subject === 'edexcel-further' ? mathsLabels : labels)[entry.month];
+  const variant = unit ? entry.paper ? entry.paper + ' 卷' : '标准卷' : paperName(entry.paper,subject);
+  const description = [unit,entry.year+' 年',month,variant].filter(Boolean).join(' ');
+  row.setAttribute('aria-label',description);
+  const name = element('h3','',month);
+  name.append(element('span','',variant));
+  if (!unit) name.append(element('small','',paperLabel(subject === 'edexcel-further' ? entry.paper : entry.paper[0],subject,entry.year)));
+  row.append(name, archiveActions(entry,unit,subject,description));
+  if (entry.worked) {
+    const note = element('small','pa-note','暂无该考季的官方评分标准。');
+    note.title = entry.code + ' · Elite Mathematics 提供的第三方解答仅供参考。';
+    name.append(element('span','pa-code',entry.code));
+    row.append(note);
+  }
+  if (unit && !entry.worked) {
+    const grade = element('ial-grade');
+    grade.setAttribute('calculator','');
+    grade.setAttribute('paper',paperKey(unit,entry));
+    row.append(grade);
+  }
+  if (entry.insert || entry.attachments?.length) {
+    const resources = element('div','pa-resources');
+    if (entry.insert) addLink(resources,entry.insert,'阅读材料 / 附页',true);
+    for (const file of entry.attachments || []) addLink(resources,file.path,file.label,true);
+    row.append(resources);
+  }
+  return row;
+}
+
+function archiveGroup(title, count, open, populate, year) {
+  const section = element('details','pa-year');
+  const label = element('summary','',title);
+  label.append(element('span','',count));
+  const body = element('div','pa-list');
+  section.append(label,body);
+  const sync = () => {
+    if (section.open && !body.childElementCount) populate(body);
+    if (year != null) {
+      if (section.open) openedYears.add(year);
+      else openedYears.delete(year);
+    }
+  };
+  section.open = open;
+  sync();
+  section.addEventListener('toggle', () => {
+    if (!section.isConnected) return;
+    sync();
+    if (section.open) window.ppUI?.play(body,[{opacity:.3,transform:'translateY(-5px)'},{opacity:1,transform:'none'}],240);
+  });
+  return section;
 }
 
 function show(subject, unit, storageKey) {
@@ -520,112 +706,30 @@ function show(subject, unit, storageKey) {
     return (!archive || !paper.value || paperGroup(entry, subject) === paper.value) && picker.includes(entry.year) && (!season.value || entry.month === +season.value);
   });
   if (!archive) { updateChapterControls(); updateScopeHelp(); showQuestions(filtered,unit || subject); return; }
-  const complete = filtered.filter(entry => entry.qp && entry.ms).length;
-  const independent = filtered.filter(entry => entry.worked).length;
-  $('results-title').textContent = independent ? '题卷与解答' : '题卷与评分标准';
-  $('paper-count').textContent = independent
-    ? `${filtered.length} 套 · ${complete} 套附官方评分标准 · ${independent} 套附第三方解答`
-    : complete === filtered.length
-    ? `${filtered.length} 套，均附评分标准` : `${filtered.length} 套，${complete} 套附题卷与评分标准`;
+  archiveCount(filtered);
   const years = new Map();
   for (const entry of filtered) {
     if (!years.has(entry.year)) years.set(entry.year, []);
     years.get(entry.year).push(entry);
   }
-  let first = true;
+  const hasOpen = [...years.keys()].some(year => openedYears.has(year));
   const sections = [];
   for (const [year, records] of years) {
-    const section = document.createElement('details');
-    section.className = 'exam-year';
-    section.open = openedYears.size ? openedYears.has(year) : first;
-    first = false;
-    const summary = document.createElement('summary');
-    summary.textContent = `${year} 年`;
-    const count = document.createElement('span');
-    count.textContent = `${records.length} 套`;
-    summary.append(count);
-    section.append(summary);
-    const populate = () => {
-      if (section.children.length > 1) return;
-      const rows = document.createDocumentFragment();
-      for (const entry of records) {
-        const row = document.createElement('article');
-        row.className = 'exam-row';
-        const name = document.createElement('span');
-        const monthLabel = (unit || subject === 'edexcel-further' ? mathsLabels : labels)[entry.month];
-        name.textContent = unit ? monthLabel + (entry.paper ? ' · ' + entry.paper + ' 卷' : '') : `${monthLabel} · ${paperName(entry.paper, subject)}`;
-        if (entry.worked) {
-          name.append(' · ' + entry.code);
-          const note = document.createElement('small');
-          note.className = 'scheme-note';
-          note.textContent = '本站暂无该考季的官方评分标准。Elite Mathematics 提供的第三方解答仅供参考。';
-          name.append(note);
-        }
-        if (!unit) {
-          const format = document.createElement('span');
-          format.className = 'exam-format';
-          format.textContent = paperLabel(subject === 'edexcel-further' ? entry.paper : entry.paper[0], subject, entry.year);
-          name.append(format);
-        }
-        const links = document.createElement('div');
-        if (Object.hasOwn(schoolSubjects, subject) && entry.qp && entry.ms) {
-          const id = [entry.year, {3:'m',6:'s',10:'w'}[entry.month], entry.paper].join('-');
-          const link = addLink(links, 'answer.html?subject='+subject+'&paper='+id+'&from=archive', '整卷作答');
-          link.className = 'write-answer';
-        }
-        if (entry.qp) addPdf(links, entry.qp, '题卷', entry.downloadQp);
-        if (unit && entry.printPdf) {
-          const print = addLink(links, entry.printPdf, '下载省纸版 PDF');
-          print.className = 'pdf-download';
-          print.download = '';
-          print.title = '半页以内直接在题下作答，超过半页保留原卷答题页，保留画图页';
-        }
-        if (entry.insert) addLink(links, entry.insert, '阅读材料 / 附页', true);
-        if (entry.ms) addPdf(links, entry.ms, '评分标准', entry.downloadMs);
-        if (entry.worked) addPdf(links, entry.worked, '第三方解答');
-        for (const file of entry.attachments || []) addLink(links, file.path, file.label, true);
-        if (unit && !entry.worked) {
-          const recordLink = addLink(links, `analysis.html?paper=${paperKey(unit, entry)}`, '录入成绩');
-          recordLink.className = 'record-exam';
-        }
-        row.append(name, links);
-        if (unit && !entry.worked) {
-          const grades=document.createElement('ial-grade');
-          grades.setAttribute('calculator','');
-          grades.setAttribute('paper',paperKey(unit,entry));
-          row.append(grades);
-        }
-        rows.append(row);
-      }
-      section.append(rows);
-    };
-    if (section.open) populate();
-    section.addEventListener('toggle', () => {
-      if (section.open) { openedYears.add(year); populate(); }
-      else openedYears.delete(year);
-    });
-    sections.push(section);
+    const open = hasOpen ? openedYears.has(year) : !sections.length;
+    sections.push(archiveGroup(year + ' 年',records.length + ' 套',open, body => {
+      for (const entry of records) body.append(archiveRow(entry,unit,subject));
+    },year));
   }
   items.replaceChildren(...sections);
-  if (!filtered.length) items.textContent = '这个范围暂无试卷。';
+  if (!filtered.length) items.append(element('p','pa-empty','这个范围暂无试卷。请调整年份或考季。'));
   const materials = supplementaryMaterials.filter(file =>
     picker.includes(file.year) && (!season.value || file.month === +season.value));
   if (materials.length) {
-    const section = document.createElement('details');
-    section.className = 'exam-year';
-    const heading = document.createElement('summary');
-    heading.textContent = '考官报告与分数线';
-    section.append(heading);
-    section.addEventListener('toggle', () => {
-      if (!section.open || section.children.length > 1) return;
+    items.append(archiveGroup('考官报告与分数线',materials.length + ' 份',false, body => {
       for (const file of materials) {
-        const row = document.createElement('div');
-        row.className = 'exam-row';
-        addLink(row, file.path, `${file.year} 年 · ${labels[file.month]} · ${file.label}`, true);
-        section.append(row);
+        addLink(body, file.path, `${file.year} 年 · ${labels[file.month]} · ${file.label}`, true);
       }
-    });
-    items.append(section);
+    }));
   }
 }
 
@@ -748,6 +852,7 @@ async function load() {
   const years=entries.map(p=>p.year);
   let prior;
   try{prior=JSON.parse(sessionStorage.getItem(storageKey))?.[8];}catch{}
+  if (archive) setupArchive(requestedUnit);
   picker=yearPicker(from.parentElement,years,prior||years.filter(y=>y>=+from.value&&y<=+to.value),render);
   from.parentElement.hidden=to.parentElement.hidden=true;
   if (!archive) {

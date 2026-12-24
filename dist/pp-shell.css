@@ -29,7 +29,7 @@
   html body .study-topbar {gap:10px;grid-template-columns:minmax(135px,1fr) minmax(0,auto) minmax(135px,1fr)}
   html body .topbar .brand,html body .desk-head .home {font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.045em;font-size:20px;font-weight:650;color:var(--pp-ink);white-space:nowrap}
   html body .topbar .brand {overflow:visible;text-decoration:none}
-  html body .topbar .account-link {
+  html body header.topbar .account-link {
     border:0;background:var(--pp-soft);color:var(--pp-ink);font-size:.86rem;
     max-width:100%;font-weight:540;padding:8px 15px;line-height:1.58;border-radius:30px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden
   }
@@ -37,11 +37,11 @@
     background:var(--pp-soft);padding:4px;display:flex;align-items:center;gap:0;justify-self:center;
     width:fit-content;max-width:100%;min-width:0;height:46px;box-sizing:border-box;border-radius:32px;-webkit-overflow-scrolling:touch
   }
-  body .study-topbar nav a.nav-link {flex:1 0 auto;display:flex;justify-content:center;align-items:center;
-    font-size:.92rem;line-height:1.3;font-weight:520;letter-spacing:-.012em;border-radius:26px;min-width:69px;
-    padding:0 clamp(10px,1.8vw,26px);height:38px;color:var(--pp-muted);border:0;background:transparent}
-  body .study-topbar nav a.nav-link[hidden]{display:none}
-  body .study-topbar nav a.nav-link.active,body .study-topbar nav a.nav-link[aria-current=page] {
+  body .topbar.study-topbar nav a.nav-link {flex:1 0 auto;display:flex;justify-content:center;align-items:center;
+    font-size:.92rem;line-height:1.3;font-weight:520;letter-spacing:-.012em;border-radius:26px;min-width:72px;
+    padding:0 clamp(10px,1.65vw,24px);height:38px;color:var(--pp-muted);border:0;background:transparent}
+  body .topbar.study-topbar nav a.nav-link[hidden]{display:none}
+  body .topbar.study-topbar nav a.nav-link.active,body .topbar.study-topbar nav a.nav-link[aria-current=page] {
     font-weight:610;color:var(--pp-blue);background:var(--pp-paper);box-shadow:0 1px 6px #16162716,0 1px 2px #16162707;
   }
   body .topbar:not(.study-topbar) nav :is(.nav,.nav-link) {border-radius:25px;font-size:.93rem;letter-spacing:0}
@@ -76,12 +76,12 @@
   @media(max-width:820px){
     body .topbar.study-topbar {grid-template-columns:1fr minmax(0,1fr);gap:2px 8px;padding:4px 15px 6px;grid-template-rows:39px 43px}
     body .topbar.study-topbar nav {height:42px;max-width:100%;width:min(100%,520px)}
-    body .study-topbar nav a.nav-link {min-width:0;padding-inline:10px;font-size:.875rem;height:34px}
-    body .study-topbar .account-link {font-size:.82rem;padding:6px 11px}
+    body .topbar.study-topbar nav a.nav-link {min-width:0;padding-inline:10px;font-size:.875rem;height:34px}
+    body .topbar.study-topbar .account-link {font-size:.82rem;padding:6px 11px}
     body #pp-units button{min-width:0;font-size:.9rem;padding:0 5px}
   }
-  @media(max-width:415px){body .study-topbar nav a.nav-link{font-size:.83rem;padding-inline:6px}}
-  @media(hover:hover){body .study-topbar nav a.nav-link:not(.active):hover,body .topbar a.account-link:hover{background:var(--pp-tint);color:var(--pp-blue)}}
+  @media(max-width:415px){body .topbar.study-topbar nav a.nav-link{font-size:.83rem;padding-inline:4px}}
+  @media(hover:hover){body .topbar.study-topbar nav a.nav-link:not(.active):hover,body .topbar a.account-link:hover{background:var(--pp-tint);color:var(--pp-blue)}}
 }
 @media(prefers-reduced-motion:no-preference) {
   @view-transition {navigation:auto}

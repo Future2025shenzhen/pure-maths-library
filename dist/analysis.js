@@ -153,7 +153,7 @@ function trend(list) {
   }).join('');
   const dots = points.map(({x,y,a,score},i) => {
     const label = a.date + ' ' + paperName(a.paper) + ' ' + score + ' 分';
-    return `<g role="button" tabindex="0" data-edit="${a.id}" aria-label="${label}"><title>${label}</title>
+    return `<g role="button" tabindex="0" data-edit="${a.id}" data-paper="${a.paper}" aria-label="${label}"><title>${label}</title>
       <circle cx="${x}" cy="${y}" r="5"/>${list.length<=12||i===points.length-1?`<text x="${x}" y="${y-11}" text-anchor="middle">${score}</text>`:''}</g>`;
   }).join('');
   const dates = points.map(({x,a},i) => {
@@ -225,6 +225,14 @@ function dashboard(list) {
     ${errors.map(([name,n])=>`<button type="button" class="reason" data-cause="${esc(name)}"><span>${esc(name)}</span><div class="track"><div style="width:${100*n/missed}%"></div></div><b>${n} 题</b></button>`).join('')}` : '<p>全部满分，没有失分记录。</p>'}</section></div>
     ${topicPanel(topicScores,scores.reduce((sum,n)=>sum+n,0),list.length*75)}`;
 }
+const searchText=new WeakMap();
+const detailsById=new Map();
+function revealHistory(card){
+  const renderBody=detailsById.get(card.dataset.id);
+  if(!card.open||!renderBody)return;
+  card.insertAdjacentHTML('beforeend',renderBody());
+  detailsById.delete(card.dataset.id);
+}
 let causeFilter='', reviewFilter='';
 function syncExpand() {
   const rows=[...$('history').querySelectorAll('details')];
@@ -257,14 +265,24 @@ function historyRows() {
       related.set(a.id,indices);
       return indices.size>0;
     }
-    return [a.paper,paperName(a.paper),a.date,a.reflection,...a.questions.flatMap((q,i)=>[q.note,...causes(q),...(q.tags||catalog[a.paper][i].slice(1)),...reviewTags(q,defaultTypes(a.paper,i)).map(topicName)])].join(' ').toLowerCase().includes(term);
+    if(!term)return true;
+    if(!searchText.has(a))searchText.set(a,[a.paper,paperName(a.paper),a.date,a.reflection,...a.questions.flatMap((q,i)=>[q.note,...causes(q),...(q.tags||catalog[a.paper][i].slice(1)),...reviewTags(q,defaultTypes(a.paper,i)).map(topicName)])].join(' ').toLowerCase());
+    return searchText.get(a).includes(term);
   });
   const rows=sortHistory(matches,'newest');
   $('row-count').textContent=rows.length;
   clearPreviews($('history'));
+  detailsById.clear();
+  const byPaper=new Map(),positions=new Map();
+  for(const a of attempts){
+    if(a.draft)continue;
+    if(!byPaper.has(a.paper))byPaper.set(a.paper,[]);
+    byPaper.get(a.paper).push(a);
+  }
+  for(const runs of byPaper.values())runs.sort(compare).forEach((r,i)=>positions.set(r.id,i));
   $('history').innerHTML = rows.map(a=>{
-    const runs = attempts.filter(r=>r.paper===a.paper && !r.draft).sort(compare);
-    const index = runs.findIndex(r=>r.id===a.id);
+    const runs = byPaper.get(a.paper)||[];
+    const index = positions.get(a.id)??-1;
     const diff = index>0 ? total(a)-total(runs[index-1]) : null;
     const timeDiff = index>0 && a.duration && runs[index-1].duration ? a.duration-runs[index-1].duration : null;
     const timing = timeDiff===null ? '' : ' · 用时 '+(timeDiff>0?'+':'')+timeDiff+' 分钟';
@@ -272,6 +290,7 @@ function historyRows() {
     const indices=related.get(a.id);
     const detail=indices ? [...indices].map(i=>
       'Q'+(i+1)+' '+a.questions[i].score+'/'+catalog[a.paper][i][0]+' 分').join(' · ') : '';
+    detailsById.set(a.id,()=>{
     const review=a.questions.map((q,i)=>{
       const [max]=catalog[a.paper][i];
       if(q.score===null || q.score===max || (indices && !indices.has(i)))return '';
@@ -279,8 +298,7 @@ function historyRows() {
       return `<li><b>Q${i+1}</b><span>${causes(q).map(esc).join('、')||'未标错因'}</span>
         ${labels.length?`<span class="review-tags">${q.weak===undefined?'题型':'复习'} · ${labels.map(esc).join('、')}</span>`:''}</li>`;
     }).join('');
-    return `<details class="history-item" data-paper-key="${a.paper}" data-id="${a.id}" ${open.has(a.id)?'open':''}><summary><span><strong>${paperName(a.paper)}</strong><small>${a.date} · ${a.draft?'草稿':'第 '+(index+1)+' 次'}${a.duration?' · 共 '+a.duration+' 分钟':''}</small>${detail?`<small class="topic-detail">${detail}</small>`:''}</span>
-      <span class="run-score"><b>${a.draft?a.questions.filter(q=>q.score!==null).length+' 题已填':total(a)+' / 75'}</b>${delta}</span></summary>
+    return `
       ${a.review!==undefined?`<small>做题 ${a.duration-a.review} 分钟 · 检查 ${a.review} 分钟</small>`:''}
       <ial-grade paper="${a.paper}" score="${a.draft?'':total(a)}"></ial-grade>
       <div class="row-tools"><button type="button" data-review="${a.id}">复盘原卷</button><button data-edit="${a.id}">${a.draft?'继续录入':'查看与编辑'}</button>${a.draft?'':`<button data-again="${a.paper}">再做一次</button>`}<button data-delete="${a.id}">删除</button></div>
@@ -290,8 +308,12 @@ function historyRows() {
       }).join('')}</div><div class="exam-preview" hidden></div>
       ${review?`<ul class="review-list">${review}</ul>`:""}
       ${a.reflection?`<p>${esc(a.reflection)}</p>`:''}
-      <div class="row-bottom"><button type="button" data-collapse>收起</button></div></details>`;
+      <div class="row-bottom"><button type="button" data-collapse>收起</button></div>`;
+    });
+    return `<details class="history-item" data-paper-key="${a.paper}" data-id="${a.id}" ${open.has(a.id)?'open':''}><summary><span><strong>${paperName(a.paper)}</strong><small>${a.date} · ${a.draft?'草稿':'第 '+(index+1)+' 次'}${a.duration?' · 共 '+a.duration+' 分钟':''}</small>${detail?`<small class="topic-detail">${detail}</small>`:''}</span>
+      <span class="run-score"><b>${a.draft?a.questions.filter(q=>q.score!==null).length+' 题已填':total(a)+' / 75'}</b>${delta}</span></summary></details>`;
   }).join('') || '<p class="no-history">暂无符合条件的作答记录</p>';
+  $('history').querySelectorAll('details[open]').forEach(revealHistory);
   syncExpand();
 }
 // Project old labels for display only. The stored record remains the source for edits and backups.
@@ -694,11 +716,11 @@ function wire() {
     topicOrder=e.target.value;
     $('topic-rows').innerHTML=topicRows();
   };
-  $('history').addEventListener('toggle',syncExpand,true);
+  $('history').addEventListener('toggle',e=>{if(e.target.matches('.history-item')){revealHistory(e.target);syncExpand();}},true);
   $('expand-all').onclick=()=>{
     const rows=[...$('history').querySelectorAll('details')];
     const expand=rows.some(r=>!r.open);
-    for(const row of rows)row.open=expand;
+    for(const row of rows){row.open=expand;if(expand)revealHistory(row);}
     syncExpand();
   };
   $('date').onchange=()=>{

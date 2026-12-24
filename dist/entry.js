@@ -22,5 +22,5 @@ if (document.body.classList.contains('course-home')) {
   } catch (error) {
     console.error(error);
   }
-  await import('./app.js?v=24');
+  await import('./app.js?v=25');
 }

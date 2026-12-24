@@ -68,6 +68,13 @@ const gradeStyles=`
 `;
 
 class IalGrade extends HTMLElement {
+  static async converter(){
+    const data=await source;
+    return (paper,score)=>{
+      const row=data?.papers?.[paper];
+      return row && Number.isInteger(score) && score>=0 && score<=75 ? result(row,score).ums : null;
+    };
+  }
   static observedAttributes=['paper','score'];
   constructor(){super();this.attachShadow({mode:'open'});}
   connectedCallback(){source.then(data=>{this.data=data;this.draw();});}
@@ -85,7 +92,7 @@ class IalGrade extends HTMLElement {
     const labels=row?.[0].length===6?['A*参考','A','B','C','D','E']:['A','B','C','D','E'];
     const pdf=this.data?.urls[y+'-'+m];
     const calculator=this.hasAttribute('calculator');
-    // pp-analysis reads the published UMS label from "summary span".
+
     root.innerHTML=`<style>
       ${gradeStyles}
       .grade-body{container-type:inline-size;max-width:880px}

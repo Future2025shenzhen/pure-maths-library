@@ -154,33 +154,15 @@
       });
     });
     renderScore();
-    // Source only UMS already rendered for this exact saved attempt. No estimates
-    // and no series interpolation if any exam has no verified conversion.
-    function readGrades() {
+    // Reuse the exact per-variant converter. History rows may still be collapsed.
+    customElements.whenDefined('ial-grade').then(async Grade=>{
+      if(!Grade?.converter)return;
+      const convert=await Grade.converter();
       if(!chart.isConnected)return;
-      const byID = new Map([...document.querySelectorAll('#history details[data-id]')].map(row=>[row.dataset.id,row.querySelector('ial-grade')]));
-      for(const p of points){
-        const grade = byID.get(p.id);
-        if(!grade || grade.getAttribute('score')!==String(p.raw))continue;
-        const label = grade.shadowRoot?.querySelector('summary span')?.textContent || '';
-        const found = /\b(\d{1,3})\s+UMS\b/.exec(label);
-        if(found && +found[1]<=100)p.ums=+found[1];
-      }
-      tabs.hidden = !points.every(p=>p.ums!=null);
+      for(const point of points)point.ums=convert(point.group.dataset.paper,point.raw);
+      tabs.hidden=!points.every(p=>p.ums!=null);
       renderScore();
-    }
-    readGrades();
-    // A custom element may not have finished loading its local converter yet.
-    const pending = [...document.querySelectorAll('#history ial-grade')]
-      .map(g=>g.shadowRoot).find(root=>root && !root.querySelector('details'));
-    if(!pending && !customElements.get('ial-grade')){
-      customElements.whenDefined('ial-grade').then(()=>{if(chart.isConnected)readGrades()});
-    }
-    const gradeWatcher=new MutationObserver(()=>{
-      gradeWatcher.disconnect();
-      queueMicrotask(readGrades);
     });
-    if(pending) gradeWatcher.observe(pending,{childList:true});
     function track(clientX) {
       const box=chart.getBoundingClientRect();
       if(!box.width || points.length<2)return;

@@ -47,3 +47,24 @@
   .year-sheet :is([aria-pressed=true],.confirm),.mobile-years [aria-expanded=true] {background:var(--ink); color:white}
   .past-shell:has(.mobile-years) .past-aside select {min-height:44px; font-size:16px}
 }
+
+/* Reserve the 44px year controls and their border before the catalogue arrives.
+   Hidden filters cannot receive focus or collapse under the reader's finger. */
+@media screen and (max-width:650px){
+  .past-shell[data-bank]:not(:has(.mobile-years)) > .past-aside {display:none!important}
+  .past-shell[data-bank]:not(:has(.mobile-years))::before {
+    content:'正在准备筛选…';display:flex;align-items:center;padding:0 18px;
+    height:57px;font-size:14px;color:var(--pp-muted,#576474);
+    box-sizing:border-box;border-bottom:1px solid var(--pp-line,#ddd);
+  }
+}
+/* Paint the loading state once. While rows are pending the inactive toolbar
+   should not be focusable, and the copyright footer stays below the fold. */
+.past-shell[data-bank] main:has(.bank-wait) > :not(:has(.bank-wait)) {display:none!important}
+.past-shell[data-bank] main:has(.bank-wait) > :has(.bank-wait) {display:contents}
+.past-shell[data-bank] main:not(:has(.bank-wait)) > [aria-live=polite] {min-height:45vh}
+.past-shell[data-bank] main:has(.bank-wait) {min-height:80vh}
+.bank-wait {display:block;color:var(--pp-muted,#5d6877);padding-block:15px;font-size:.94rem}
+.bank-wait::after {content:"";display:block;height:245px;margin-top:18px;border-radius:18px;
+ background:linear-gradient(90deg,var(--pp-soft,#eef1f6) 50%,transparent 50%) 0 0/100% 22px no-repeat,
+ linear-gradient(var(--pp-soft,#eef1f6) 0 0) 0 45px/100% 200px no-repeat}

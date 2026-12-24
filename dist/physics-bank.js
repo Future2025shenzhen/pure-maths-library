@@ -33,7 +33,12 @@ function selectedMatch(question){
  return allowCross?required.some(id=>selectedSections.includes(id)):
   question.scopeComplete===true&&required.every(id=>selectedSections.includes(id));
 }
-function questionContext(){const term=query.trim().toLowerCase();return bank.questions.filter(question=>question.group===group&&picker.includes(question.year)&&(!session||question.session===session)&&(!term||[question.id,question.year,question.number,practiceData.text(question),...indexedSections(question),...taxonomy.chapters.flatMap(c=>c.sections.filter(s=>indexedSections(question).includes(s.id)).flatMap(s=>[s.title,s.zh]))].join(' ').toLowerCase().includes(term)));}
+const searchCache=new WeakMap();
+function searchable(question){
+ if(!searchCache.has(question))searchCache.set(question,[question.id,question.year,question.number,practiceData.text(question),...indexedSections(question),...taxonomy.chapters.flatMap(c=>c.sections.filter(s=>indexedSections(question).includes(s.id)).flatMap(s=>[s.title,s.zh]))].join(' ').toLowerCase());
+ return searchCache.get(question);
+}
+function questionContext(){const term=query.trim().toLowerCase();return bank.questions.filter(question=>question.group===group&&picker.includes(question.year)&&(!session||question.session===session)&&(!term||searchable(question).includes(term)));}
 function pool(context=questionContext(),allChapters=false){
  return context.filter(question=>(allChapters||selectedMatch(question))&&(record==='all'||record==='saved'&&state.saved.includes(question.id)||record==='done'&&state.done.includes(question.id)||record==='undone'&&!state.done.includes(question.id))).sort((a,b)=>order.get(a.id)-order.get(b.id));
 }

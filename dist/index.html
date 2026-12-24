@@ -6,7 +6,21 @@
 <meta name="description" content="按学科和章节练习历年真题，下载试卷与评分标准，记录并分析考试成绩。">
 <link rel="stylesheet" href="style.css?v=9">
 
-<script type="module" src="entry.js?v=1"></script>
+<script>
+if(new URLSearchParams(location.search).get('course')==='maths'){
+  const unit=new URLSearchParams(location.search).get('stage');
+  for(const [as,href] of [
+    ['fetch','data/mock-'+(['P1','P2','P3'].includes(unit)?unit:'P1')+'.json?v=16-1'],
+    ['script','assets/katex/katex.min.js'],['script','assets/katex/contrib/auto-render.min.js'],
+    ['module','app.js?v=25'],['module','mock-data.js?v=1']]){
+    const hint=document.createElement('link');
+    hint.rel=as==='module'?'modulepreload':'preload';
+    if(as!=='module')hint.as=as;
+    if(as==='fetch')hint.crossOrigin='anonymous';
+    hint.href=href;document.head.append(hint);
+  }
+}
+</script><script type="module" src="entry.js?v=2"></script>
 <link rel="stylesheet" href="account.css?v=5"><link rel="stylesheet" href="theme-minimal.css?v=12"><link rel="stylesheet" href="exam-paper.css?v=13">
 <style>
 body.course-home>.topbar,body.course-home>.app-shell,body.course-home>dialog,body.course-home>#toast,body.course-home>.skip{display:none!important}
@@ -14,10 +28,10 @@ body.course-home>.topbar,body.course-home>.app-shell,body.course-home>dialog,bod
 body.course-home #course-landing { display: block; }
 body.books-view #sidebar{display:none}body.books-view .app-shell{grid-template-columns:minmax(0,1fr)}body.books-view .mock-only{display:none!important}.books-only{display:none}body.books-view .books-only{display:inline-flex}
 </style><script>if(location.hash==='#books')location.replace('books.html');if(new URLSearchParams(location.search).get('course')!=='maths')document.documentElement.classList.add('enter-course-home');</script><link rel="stylesheet" href="site-theme.css?v=4">
-<script async src="practice-start.js?v=2"></script>
+<script async src="practice-start.js?v=3"></script>
 <script>try{if(localStorage.getItem("pp.appearance")==="dark")document.documentElement.dataset.ppTheme="dark"}catch{}</script>
 <link rel="stylesheet" href="pp-shell.css?v=2">
-<link rel="stylesheet" href="pp-home.css?v=1">
+<link rel="stylesheet" href="pp-home.css?v=2">
 <link rel="stylesheet" href="pp-study.css?v=2">
 <script defer src="pp-shell.js?v=1"></script>
 <script defer src="pp-home.js?v=1"></script>

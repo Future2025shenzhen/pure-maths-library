@@ -1,8 +1,9 @@
 import {notePlaceholder,mountNotes} from './question-notes.js?v=9';
-import {applyClassification,linkedChapters} from './classification.js?v=16';
+import {loadStage} from './mock-data.js?v=1';
+import {linkedChapters} from './classification.js?v=16';
 import {improveMath,renderMath} from './math-format.js?v=9';
 import {account,mountAccountLink} from './account-client.js';
-import {STORE_KEY,shuffle,validateBank,cleanState,filterQuestions,composePaper} from './core.js?v=16';
+import {STORE_KEY,shuffle,cleanState,filterQuestions,composePaper} from './core.js?v=16';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],main=$('#main-view');
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Escape TeX angle brackets before HTML parsing; preserve authored tables.
@@ -15,15 +16,28 @@ function math(el=main){renderMath(el);}
 
 function safeRead(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}}
 let recordBusy=false;
+let rank=new Map();
 async function saveState(){
  if(account.enabled){if(!account.user)throw Error('游客可以浏览题库；登录后才能收藏或保存已做记录。');try{await account.commitState('original',state);}catch(e){state=cleanState(account.getState('original'),ids);render();throw e;}}
  else try{localStorage.setItem(STORE_KEY,JSON.stringify(state));}catch{toast('浏览器未允许保存记录，请导出备份。');}
  $('#saved-count').textContent=state.saved.length;
 }
 async function savePaper(){if(account.enabled){if(!account.user)throw Error('游客可以组卷预览；登录后才能保存练习卷。');try{await account.setPaper(paper);}catch(e){paper=account.paper.value;throw e;}}else try{localStorage.setItem('pure-practice-paper-v1',JSON.stringify(paper));}catch{toast('当前试卷无法保存，建议打印留存。');}}
-function resetOrder(){order=shuffle(data.questions.filter(q=>q.stage===stage).map(q=>q.id));page=1;}
+function resetOrder(){rank.clear();order=shuffle(data.questions.filter(q=>q.stage===stage).map(q=>q.id));page=1;}
 function chapterName(id){return data.chapters[stage].find(c=>c.id===id);}
-function setStage(value){if(!data.chapters[value])return;stage=value;chapters=data.chapters[stage].map(c=>c.id);kind='';resetOrder();renderSidebar();render();}
+let stageTicket=0;
+async function ensureStage(value){
+ if(data.questions.some(q=>q.stage===value))return;
+ const part=await loadStage(value);
+ if(part.known.length!==ids.size||!part.known.every(id=>ids.has(id)))throw Error('题库已更新，请刷新页面。');
+ if(!data.questions.some(q=>q.stage===value))data.questions.push(...part.questions.filter(q=>q.stage===value));
+}
+async function setStage(value){
+ if(!data.chapters[value])return;
+ const ticket=++stageTicket;
+ try{await ensureStage(value);}catch(error){toast(error.message);return;}
+ if(ticket!==stageTicket)return;
+ stage=value;chapters=data.chapters[stage].map(c=>c.id);kind='';resetOrder();renderSidebar();render();}
 function renderSidebar(){
  $$('#stage-switch button').forEach(b=>b.classList.toggle('selected',b.dataset.stage===stage));
  $('#chapters').innerHTML=data.chapters[stage].map(c=>`<div class="chapter-row"><button class="chapter-pick ${chapters.includes(c.id)?'selected':''}" data-only-chapter="${c.id}" title="只看本章" aria-pressed="${chapters.length===1&&chapters[0]===c.id}"><span>${c.id} · ${esc(c.zh)}</span><small>${data.questions.filter(q=>!q.withdrawn&&q.stage===stage&&linkedChapters(q).includes(c.id)).length}</small></button><label class="chapter-add"><input type="checkbox" value="${c.id}" ${chapters.includes(c.id)?'checked':''} aria-label="多选第${c.id}章"></label></div>`).join('');
@@ -43,7 +57,7 @@ function makeCard(q,n,{exam=false}={}){
  const done=state.done.includes(q.id),saved=state.saved.includes(q.id),cs=data.chapters[q.stage],guest=account.enabled&&!account.user;
  return `<article class="question-card" id="card-${q.id}" data-qid="${q.id}" aria-label="${q.id} ${esc(q.type)}"><div class="card-head"><div class="card-meta"><span class="q-number">Question ${String(exam?n:(q.originalNumber??n)).padStart(2,'0')}</span><span class="tag">${q.stage} · 第${[...linkedChapters(q)].sort((a,b)=>a-b).join("、")}章${q.difficulty==='challenge'?' · 提高题':''}${q.textbookSource?' · 教材 '+esc(q.textbookSource.marker):''}${q.withdrawn?' · 已撤下':''}</span><span class="q-id">${q.id}</span>${q.editorialRevision===16&&!q.withdrawn?`<span class="tag">${esc(q.type)} · ${q.marks} marks</span>`:''}</div><div class="card-actions"><button class="small-action done-label ${done?'on':''}" data-action="done" data-id="${q.id}" aria-pressed="${done}" ${guest?'disabled title="登录后可保存"':''} title="手动切换已做状态">${done?'已做':'未做'}</button><button class="small-action star ${saved?'on':''}" data-action="save" data-id="${q.id}" aria-pressed="${saved}" ${guest?'disabled title="登录后可收藏"':''} aria-label="${saved?'取消收藏':'收藏'} ${q.id}">${saved?'已收藏':'收藏'}</button><button class="small-action" data-action="refresh" data-id="${q.id}" aria-label="刷新整道题 ${q.id}" title="在当前筛选范围内换一道完整题">换一题</button></div></div>${q.withdrawn?`<p class="revision-note">已从日常练习撤下：${esc(q.withdrawalReason)}</p>`:''}<div class="exam-text" lang="en"><div class="stem">${format(q.stem)}</div>${q.parts.map((p,i)=>questionPart(p,i)).join('')}</div><div class="card-footer"><button class="answer-toggle" data-action="answer" data-id="${q.id}" aria-expanded="${opened.has(q.id)}" aria-controls="answer-${q.id}">${opened.has(q.id)?'收起解析':'查看解析'}</button><span class="total-marks">Total <strong>${q.marks}</strong> marks</span></div>${q.contentUpdatedAt&&done?'<p class="revision-note">本题内容已修订，请自行核对历史“已做”标记。</p>':''}${guest?'<section class="guest-save-note"><p class="note-status"><a href="account.html">登录后可保存收藏、已做记录和个人备注</a></p></section>':notePlaceholder(q.id)}${exam?'':makeAnswer(q)}</article>`;
 }
-function matches(){return filterQuestions(data,{stage,chapters,type:kind,status,search,allowCrossChapter,savedOnly:view==='saved'},state).sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id));}
+function matches(){if(rank.size!==order.length)rank=new Map(order.map((id,i)=>[id,i]));return filterQuestions(data,{stage,chapters,type:kind,status,search,allowCrossChapter,savedOnly:view==='saved'},state).sort((a,b)=>rank.get(a.id)-rank.get(b.id));}
 function renderLibrary(){
  const saved=view==='saved';main.innerHTML=top(saved?'收藏夹':'练习题库',saved?'留给下一次的好问题。':'把时间留给思考。',saved?'把值得回顾的题目放在这里。收藏与已做互相独立，随时回来继续。':'选一个章节，找一道完整的题。在纸上推演，再用清楚的解析核对每一步。')+`${saved?'<div class="collection-tabs"><b>练习题收藏</b><a href="past.html?record=saved">真题收藏 →</a></div>':''}<div class="search-row"><div class="search-box"><input id="search" type="search" value="${esc(search)}" placeholder="搜索知识点、英文题干或题目 ID…" aria-label="搜索当前阶段题目"></div><button class="secondary mobile-only" id="show-filters">筛选</button><button class="primary" data-action="go-paper">生成练习卷</button></div><div id="results"></div>`+foot();
  $('#search').addEventListener('input',e=>{search=e.target.value;page=1;renderResults();});
@@ -64,7 +78,16 @@ function renderPapers(){
 }
 function renderPaper(){
  const questions=paper.ids.map(id=>data.questions.find(q=>q.id===id));
- if(questions.some(q=>!q)){paper=null;savePaper().catch(e=>toast(e.message));renderPapers();return;}
+ if(questions.some(q=>!q)){
+  const selected=paper;
+  main.innerHTML='<p role="status">正在读取已保存的练习卷…</p>';
+  ensureStage(selected.stage).then(()=>{
+    if(selected!==paper||view!=='papers')return;
+    if(!selected.ids.every(id=>data.questions.some(q=>q.id===id)))throw Error();
+    renderPaper();
+  }).catch(()=>{if(selected===paper&&view==='papers')main.innerHTML='<p>暂时无法读取这份练习卷，已保留原记录。</p><button data-action="go-paper">重试</button>';});
+  return;
+ }
  const total=questions.reduce((a,q)=>a+q.marks,0);
  main.innerHTML=`<div class="heading-line"><div class="breadcrumb">学习空间 <span>/ 已生成试卷</span></div><span class="stage-pill">${esc(paper.stage)} · ORIGINAL PRACTICE</span></div><div class="paper-heading"><div class="paper-label">PURE PRACTICE · ORIGINAL QUESTIONS</div><h2>Pure Mathematics ${paper.stage.slice(1)}<br>${paper.full?'Practice Examination':'Chapter Practice'}</h2><p>${paper.full?'Time allowed: 1 hour 30 minutes · ':''}Answer all questions. Show sufficient working.<br>${questions.length} questions · Total ${total} marks · ${esc(paper.date)}</p></div><div class="paper-tools"><div class="button-row"><button class="primary" data-action="paper-answers">${answersOpen?'收起整卷答案':'查看整卷答案与解析'}</button><button class="secondary" data-action="print">打印 / 存为 PDF</button></div><div class="button-row"><button class="secondary" data-action="paper-done">整卷标记已做</button><button class="secondary" data-action="new-paper">重新组卷</button></div></div><div class="paper">${questions.map((q,i)=>makeCard(q,i+1,{exam:true})).join('')}</div>${answersOpen?`<section class="paper-answers"><div class="paper-title">Answers and Suggested Mark Scheme</div>${questions.map((q,i)=>`<section class="question-card"><div class="card-head"><span class="q-number">Question ${i+1} · ${q.id} · ${q.marks} marks</span></div>${makeAnswer(q).replace(' hidden','')}</section>`).join('')}</section>`:''}`+foot();math();mountNotes(main);
 }
@@ -79,16 +102,19 @@ function openFilters(){$('#sidebar').classList.add('open');$('#close-filters').f
 function closeFilters(){$('#sidebar').classList.remove('open');}
 function resetFilters(){allowCrossChapter=true;$('#allow-cross-chapter').checked=true;chapters=data.chapters[stage].map(c=>c.id);kind='';status='all';search='';page=1;renderSidebar();render();}
 function showQuality(){
- const active=data.questions.filter(q=>!q.withdrawn).length;
- $('#quality-content').innerHTML=`<h3>题库修订 · 第15版</h3><p>当前日常练习包含 ${active} 题。P1 第4章 Graphs and transformations 与第9章 Integration 已完成整章重编：60道旧题逐题审查，撤下26道，并撤下4道放错章节且与新题重复的三角图像题；新增12道。两个章节现在各有23道有效题。</p><p>本批依据2019年1月至2025年6月可用的P1真题，允许以主要考查目标归章。三角函数图像与变换的融合题归入第4章；没有真题依据的生硬跨章组合不再保留。每道有效题均写明具体来源、原题大意、至少三项改编维度、难度定位、易错点和命题思路；本批同一来源最多使用3次。</p><p>题干沿用Edexcel英文表达，解析采用中文分步说明和建议评分点。全库现有788道历史题，其中740道进入日常练习；被撤下题仍保留ID，已有收藏仍可查看。</p><p>历年真题区保留至2025年6月的P1—P3试卷与官方答案；2025年10月及2026年试卷未加入，也未用于题目复刻。</p>`;$('#report-dialog').showModal();
+ const active=data.active;
+ $('#quality-content').innerHTML=`<h3>题库修订 · 第15版</h3><p>当前日常练习包含 ${active} 题。P1 第4章 Graphs and transformations 与第9章 Integration 已完成整章重编：60道旧题逐题审查，撤下26道，并撤下4道放错章节且与新题重复的三角图像题；新增12道。两个章节现在各有23道有效题。</p><p>本批依据2019年1月至2025年6月可用的P1真题，允许以主要考查目标归章。三角函数图像与变换的融合题归入第4章；没有真题依据的生硬跨章组合不再保留。每道有效题均写明具体来源、原题大意、至少三项改编维度、难度定位、易错点和命题思路；本批同一来源最多使用3次。</p><p>题干沿用Edexcel英文表达，解析采用中文分步说明和建议评分点。全库现有${ids.size}道历史题，其中${active}道进入日常练习；被撤下题仍保留ID，已有收藏仍可查看。</p><p>历年真题区保留至2025年6月的P1—P3试卷与官方答案；2025年10月及2026年试卷未加入，也未用于题目复刻。</p>`;$('#report-dialog').showModal();
 }
-let pdfDoc=null,pdfPage=1,pdfScale=1,pdfLoading=0,pdfRenderTask=null,pdfSerial=0;
+let pdfTask=null,pdfDoc=null,pdfPage=1,pdfScale=1,pdfLoading=0,pdfRenderTask=null,pdfSerial=0;
 async function openBook(u){
  account.activity('book','books').catch(()=>{});
  const token=++pdfLoading;const dialog=$('#pdf-dialog');if(!dialog.open)dialog.showModal();$('#pdf-title').textContent=`${u} · Pure Mathematics ${u.slice(1)}`;$('#pdf-original').href=`assets/${u.toLowerCase()}.pdf`;$('#pdf-message').textContent='教材较大，首次加载请稍候…';$('#pdf-canvas').hidden=true;pdfScale=1;pdfPage=1;
  try{
   const pdfjs=await import('./assets/pdfjs/pdf.mjs');pdfjs.GlobalWorkerOptions.workerSrc=new URL('./assets/pdfjs/pdf.worker.mjs',import.meta.url).href;
-  const doc=await pdfjs.getDocument({url:`assets/${u.toLowerCase()}.pdf`,isEvalSupported:false}).promise;
+  const {openPdfDocument}=await import('./continuous-pdf.js?v=5');
+  if(token!==pdfLoading)return;
+  pdfTask=openPdfDocument(pdfjs,`assets/${u.toLowerCase()}.pdf`,'mock-book');
+  const doc=await pdfTask.promise;
   if(token!==pdfLoading){doc.destroy();return;}
   if(pdfDoc)pdfDoc.destroy();pdfDoc=doc;$('#pdf-total').textContent=`/ ${doc.numPages}`;$('#pdf-page').max=doc.numPages;$('#pdf-message').textContent='';await renderPdf();
  }catch(e){if(token!==pdfLoading)return;$('#pdf-message').textContent='内嵌阅读器暂时无法加载，请点击上方“原文件”在新窗口阅读。';console.error('PDF loading failed',e);}
@@ -119,7 +145,7 @@ async function handleAction(action,el){
  if(action==='refresh'){
   const pool=matches(),visible=$$('#results article[data-qid]').map(a=>a.dataset.qid),options=pool.filter(q=>!visible.includes(q.id));
   if(!options.length){toast('当前筛选范围没有其他题目可替换，请扩大范围。');return;}
-  const next=shuffle(options)[0],at=order.indexOf(id),other=order.indexOf(next.id);[order[at],order[other]]=[order[other],order[at]];opened.delete(next.id);renderResults();toast('已换成另一道完整题目');return;
+  const next=shuffle(options)[0],at=order.indexOf(id),other=order.indexOf(next.id);[order[at],order[other]]=[order[other],order[at]];rank.clear();opened.delete(next.id);renderResults();toast('已换成另一道完整题目');return;
  }
  if(action==='reset'){resetFilters();return;}
  if(action==='prev'||action==='next'){page+=action==='next'?1:-1;renderResults();$('#results').scrollIntoView({block:'start',behavior:'smooth'});return;}
@@ -141,8 +167,12 @@ async function handleAction(action,el){
 }
 async function init(){
  try{
-  await account.ready;await mountAccountLink();
-  const res=await fetch('data/bank.json?v=16');if(!res.ok)throw Error(`HTTP ${res.status}`);data=applyClassification(validateBank(await res.json()),await (await fetch('data/classification.json?v=16')).json());ids=new Set(data.questions.map(q=>q.id));state=cleanState(account.user?account.getState('original'):account.enabled?{}:safeRead(STORE_KEY,{}),ids);document.body.classList.toggle('guest-mode',account.enabled&&!account.user);
+  const requested=new URLSearchParams(location.search).get('stage');
+  if(['P1','P2','P3'].includes(requested))stage=requested;
+  const [part]=await Promise.all([loadStage(stage),mountAccountLink()]);
+  data={...part,questions:[...part.questions]};
+  ids=new Set(part.known);
+  state=cleanState(account.user?account.getState('original'):account.enabled?{}:safeRead(STORE_KEY,{}),ids);document.body.classList.toggle('guest-mode',account.enabled&&!account.user);
   const old=account.enabled?account.paper.value:safeRead('pure-practice-paper-v1',null);if(old&&data.chapters[old.stage]&&Array.isArray(old.ids)&&old.ids.length&&old.ids.every(id=>ids.has(id)&&id.startsWith(old.stage))&&new Set(old.ids).size===old.ids.length&&typeof old.date==='string')paper=old;
   const params=new URLSearchParams(location.search);if(data.chapters[params.get('stage')])stage=params.get('stage');search=params.get('q')||'';const hash=location.hash.slice(1);if(['library','saved','papers','books'].includes(hash))view=hash;
   chapters=data.chapters[stage].map(c=>c.id);resetOrder();renderSidebar();render();
@@ -157,13 +187,13 @@ async function init(){
   $('#close-filters').addEventListener('click',closeFilters);
   document.addEventListener('keydown',e=>{if(e.key==='Escape')closeFilters();});
   document.addEventListener('click',e=>{const a=e.target.closest('[data-action]');if(a)handleAction(a.dataset.action,a).catch(err=>{console.error(err);toast('操作未完成，请稍后重试。');});const c=e.target.closest('[data-close]');if(c)$(`#${c.dataset.close}`).close();});
-  $('#settings').addEventListener('click',()=>{$('#personal-stats').innerHTML=`<span><b>${state.saved.length}</b>收藏</span><span><b>${state.done.length}</b>已做 / ${data.questions.length} 道</span><span>完成进度 ${Math.round(state.done.length/data.questions.length*100)}%</span>`;$('#personal-dialog').showModal();});
+  $('#settings').addEventListener('click',()=>{$('#personal-stats').innerHTML=`<span><b>${state.saved.length}</b>收藏</span><span><b>${state.done.length}</b>已做 / ${ids.size} 道</span><span>完成进度 ${Math.round(state.done.length/ids.size*100)}%</span>`;$('#personal-dialog').showModal();});
   $('#export-state').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({...state,exportedAt:new Date().toISOString()},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='pure-practice-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
   $('#import-file').addEventListener('change',async e=>{try{const file=e.target.files[0];if(!file)return;if(file.size>1024*1024)throw Error('备份文件过大');const raw=JSON.parse(await file.text());if(raw.version!==1||!Array.isArray(raw.done)||!Array.isArray(raw.saved))throw Error('不是有效的题库备份');const incoming=cleanState(raw,ids);state=cleanState({saved:[...state.saved,...incoming.saved],done:[...state.done,...incoming.done]},ids);await saveState();$('#personal-dialog').close();render();toast(account.enabled?'备份已合并到云端账户':'备份已合并');}catch(err){toast(err.message||'无法读取备份');}finally{e.target.value='';}});
   if(account.user){document.querySelector('.local-note').textContent='收藏、已做与练习卷保存在你的云端账户';document.querySelector('#personal-dialog>p').textContent='这些记录保存在当前登录账户下，可在手机和电脑之间同步。也可以导出个人备份。';account.addEventListener('records',()=>{state=cleanState(account.getState('original'),ids);paper=account.paper.value;render();});account.activity('visit',view==='library'?'original':view).catch(()=>{});}
   $('#pdf-prev').addEventListener('click',()=>{if(pdfPage>1){pdfPage--;renderPdf();}});$('#pdf-next').addEventListener('click',()=>{if(pdfDoc&&pdfPage<pdfDoc.numPages){pdfPage++;renderPdf();}});$('#pdf-page').addEventListener('change',e=>{if(pdfDoc){const value=Number(e.target.value);if(!Number.isInteger(value)||value<1||value>pdfDoc.numPages){e.target.value=pdfPage;return;}pdfPage=value;renderPdf();}});
   $('#pdf-in').addEventListener('click',()=>{pdfScale=Math.min(3,pdfScale+.25);renderPdf();});$('#pdf-out').addEventListener('click',()=>{pdfScale=Math.max(.5,pdfScale-.25);renderPdf();});$('#pdf-fullscreen').addEventListener('click',fullscreenPdf);
-  $('#pdf-dialog').addEventListener('close',()=>{pdfLoading++;$('#pdf-dialog').classList.remove('expanded');$('#pdf-fullscreen').textContent='全屏阅读';if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});});
+  $('#pdf-dialog').addEventListener('close',()=>{pdfLoading++;pdfRenderTask?.cancel();pdfTask?.destroy().catch(()=>{});pdfTask=pdfDoc=null;$('#pdf-dialog').classList.remove('expanded');$('#pdf-fullscreen').textContent='全屏阅读';if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});});
   document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement){$('#pdf-dialog').classList.remove('expanded');$('#pdf-fullscreen').textContent='全屏阅读';if($('#pdf-dialog').open)renderPdf();}});
   let resize;window.addEventListener('resize',()=>{clearTimeout(resize);resize=setTimeout(()=>{if($('#pdf-dialog').open)renderPdf();},160);});
  }catch(err){console.error(err);main.innerHTML=`<div class="empty"><h1>题库暂时无法载入</h1><p>${esc(account.error?.message||err.message||"请检查网络后重试。")}</p><button class="primary" onclick="location.reload()">重新加载</button></div>`;}

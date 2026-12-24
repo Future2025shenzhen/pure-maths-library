@@ -40,12 +40,12 @@ body.course-home #course-landing {padding:0;isolation:isolate;min-height:100dvh}
 #pp-tabs.pp-tracking .pp-thumb {box-shadow:var(--pp-shadow);background:var(--pp-paper)}
 .pp-home-main{max-width:870px;width:92%;padding:0 0 max(env(safe-area-inset-bottom),32px);margin:auto}
 .pp-hero {text-align:center;padding:clamp(48px,8.3vh,105px) 0 clamp(44px,7.3vh,86px)}
-#course-landing .pp-hero h1 {margin:0 auto 26px;color:var(--pp-ink);font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;font-size:clamp(3.15rem,7.7vw,6.35rem);line-height:1.1;letter-spacing:-.048em;font-weight:635;text-wrap:nowrap;animation:pp-rise .81s var(--pp-flow) backwards}
-#course-landing #pp-resume{display:inline-flex;align-items:center;justify-content:center;gap:13px;padding:0 23px;min-height:50px;max-width:100%;border-radius:32px;background:var(--pp-ink);color:var(--pp-bg);box-shadow:0 7px 19px #12172119;animation:pp-rise .8s .07s var(--pp-flow) backwards;transition:scale .36s var(--pp-spring),box-shadow .3s}
+#course-landing .pp-hero h1 {margin:0 auto 26px;color:var(--pp-ink);font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;font-size:clamp(3.15rem,7.7vw,6.35rem);line-height:1.1;letter-spacing:-.048em;font-weight:635;text-wrap:nowrap;animation:none}
+#course-landing #pp-resume{display:inline-flex;align-items:center;justify-content:center;gap:13px;padding:0 23px;min-height:50px;max-width:100%;border-radius:32px;background:var(--pp-ink);color:var(--pp-bg);box-shadow:0 7px 19px #12172119;animation:none;transition:scale .36s var(--pp-spring),box-shadow .3s}
 #pp-resume b {font-size:1rem;font-weight:570;white-space:nowrap}
 #pp-resume span {border-left:1px solid color-mix(in srgb,currentColor 55%,transparent);padding-left:14px;line-height:1.3;font-weight:450;font-size:.91rem;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #course-landing #pp-resume svg{fill:currentColor;width:15px;height:15px;stroke-width:1.45}
-#pp-courses {background:var(--pp-paper);padding:24px 32px 14px;border-radius:34px;box-shadow:var(--pp-lift);animation:pp-rise .78s .12s var(--pp-flow) backwards}
+#pp-courses {background:var(--pp-paper);padding:24px 32px 14px;border-radius:34px;box-shadow:var(--pp-lift);animation:none}
 .pp-split{justify-content:space-between;margin:0 0 10px}
 #pp-courses h2 {font-size:1.52rem;letter-spacing:-.035em;font-weight:640;line-height:1.3;margin:0;color:var(--pp-ink)}
 .pp-subject {display:flex;align-items:center;position:relative;border-bottom:1px solid var(--pp-line)}
@@ -58,7 +58,7 @@ body.course-home #course-landing {padding:0;isolation:isolate;min-height:100dvh}
 #course-landing .pp-pin svg{width:19px;height:19px}
 #course-landing .pp-pin[aria-pressed=true]{color:var(--pp-blue)}
 #course-landing .pp-pin[aria-pressed=true] svg{fill:currentColor}
-.pp-links{margin:20px auto 0;justify-content:center;gap:0;flex-wrap:wrap;animation:pp-rise .75s .19s var(--pp-flow) backwards}
+.pp-links{margin:20px auto 0;justify-content:center;gap:0;flex-wrap:wrap;animation:none}
 .pp-links a {color:var(--pp-muted);font-size:.92rem;font-weight:490;padding:12px 18px;position:relative}
 .pp-links a+a:before{content:"";position:absolute;left:0;top:50%;translate:0 -50%;height:13px;width:1px;background:var(--pp-line)}
 .pp-empty {text-align:center;color:var(--pp-muted);padding:28px 10px;font-size:.94rem;line-height:1.65;margin:0}
@@ -146,3 +146,9 @@ html:has(#pp-panel[open]){overflow:hidden}
 @media(prefers-reduced-motion:reduce){#course-landing *,#pp-panel::backdrop{animation:none!important;transition:none!important}}
 @media(prefers-reduced-transparency:reduce){#course-landing :is(.pp-round,#pp-tabs,.account-link,#pp-live){background:var(--pp-paper)}}
 
+
+@media(max-width:850px),(pointer:coarse){
+  .pp-air i,.pp-air i+i{animation:none;box-shadow:none}
+  .pp-air{background:radial-gradient(ellipse at 20% 20%,var(--pp-soft),transparent 63%);mask-image:none;-webkit-mask-image:none}
+  .pp-air i{display:none}
+}

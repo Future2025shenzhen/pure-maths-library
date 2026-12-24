@@ -25,7 +25,12 @@ function saveNotes(){if(guest())return;try{localStorage.setItem('pure-cs-notes-v
 function matchesPaper(question){return group==='all'||question.group===group;}
 function allSectionIds(){return taxonomy.chapters.flatMap(chapter=>chapter.sections.map(section=>section.id));}
 function selectedMatch(question){return csScopeMatches(question,selectedSections,allowCross);}
-function questionContext(){const term=query.trim().toLowerCase();return bank.questions.filter(question=>matchesPaper(question)&&picker.includes(question.year)&&(!session||question.session===session)&&(!term||[question.id,question.year,question.number,practiceData.text(question),...question.sections,...taxonomy.chapters.flatMap(c=>c.sections.filter(s=>question.sections.includes(s.id)).flatMap(s=>[s.title,s.zh]))].join(' ').toLowerCase().includes(term)));}
+const searchCache=new WeakMap();
+function searchable(question){
+ if(!searchCache.has(question))searchCache.set(question,[question.id,question.year,question.number,practiceData.text(question),...question.sections,...taxonomy.chapters.flatMap(c=>c.sections.filter(s=>question.sections.includes(s.id)).flatMap(s=>[s.title,s.zh]))].join(' ').toLowerCase());
+ return searchCache.get(question);
+}
+function questionContext(){const term=query.trim().toLowerCase();return bank.questions.filter(question=>matchesPaper(question)&&picker.includes(question.year)&&(!session||question.session===session)&&(!term||searchable(question).includes(term)));}
 function pool(context=questionContext()){
  return context.filter(question=>selectedMatch(question)&&(record==='all'||record==='saved'&&state.saved.includes(question.id)||record==='done'&&state.done.includes(question.id)||record==='undone'&&!state.done.includes(question.id))).sort((a,b)=>order.get(a.id)-order.get(b.id));
 }

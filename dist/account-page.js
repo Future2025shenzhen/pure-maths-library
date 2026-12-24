@@ -50,7 +50,7 @@ if(exportLocal){
         }
       }
       if(identify()!==owner)throw Error();
-      if(!records.length){localStatus.textContent='当前身份还没有本机作答或复习标记。';return;}
+      if(!records.length){localStatus.textContent='当前身份还没有本机学习记录。';return;}
       const data={version:1,exportedAt:new Date().toISOString(),records};
       const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
       const link=document.createElement('a');

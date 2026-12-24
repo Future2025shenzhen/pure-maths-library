@@ -1,22 +1,16 @@
 import assert from 'node:assert/strict';
-import {mathRows,combineRows,sheetRows,reviewed} from '../dist/review-data.js';
-const paper='P3-2025-6-A',marks={[paper]:[[5,'函数'],[3]]},id='P3-2025-06-A-Q01';
-const rows=[{id:'a',paper,created:10,updated:13,questions:[{score:2,note:'<b>x</b>'},{score:null}]}];
-const archive=JSON.stringify(rows);
-const m=mathRows(rows,marks,{[paper+'#1']:id},new Set([id,'P2-C01-R02']));
-assert.equal(m.length,2);
-assert.equal(m[0].miss,10);
-assert(!reviewed(m[0],9)&&reviewed(m[0],11));
-assert.equal(JSON.stringify(rows),archive);
-assert.deepEqual(combineRows(rows,[],[['a',13]],[]),[]);
-assert.deepEqual(combineRows(rows,[],[],[]),rows);
-assert.deepEqual(combineRows(rows,null,[],[['a','delete']]),[]);
-assert.deepEqual(combineRows([{draft:true}],null,[],[]),[]);
-const forms={x:[{kind:'choice',marks:1}],y:[{kind:'text',marks:2}]};
-const keys={x:[{choice:'D'}]};
-const run={id:'a',ids:['x','y','x'],updated:100,finished:true,answers:{'x:0':{choice:'A'},'x~1:0':{choice:'D'},'y:0':{text:'maybe'}}};
-const [x,y]=sheetRows('physics',[run],forms,keys);
-assert(x.miss&&x.correct&&y.check&&!y.miss);
-assert.equal(sheetRows('cs',[{...run,finished:false}],forms,keys).length,0);
-assert.equal(sheetRows('cs',[{...run,answers:{}}],forms,keys).length,0);
-console.log('Review identities, repeated slots, skipped answers, manual review and tombstones OK');
+import {readFileSync} from 'node:fs';
+
+const read=file=>readFileSync(new URL('../dist/'+file,import.meta.url),'utf8');
+for(const file of ['analysis.html','index.html','pp-home.js','account.html','answer.js','manifest.webmanifest','offline.html','sw.js']){
+  assert.doesNotMatch(read(file),/复习中心|复习错题|按题目复习失分点|\breview\.html/,file);
+}
+// Old bookmarks still work. The separate paper review and saved lists remain.
+assert.match(read('review.html'),/http-equiv="refresh" content="0;url=analysis.html"/);
+assert.match(read('analysis.js'),/exam-review\.js/);
+assert.match(read('pp-home.js'),/course=maths#saved/);
+assert.match(read('pp-home.js'),/record=saved/);
+assert.match(read('account-page.js'),/pp\.review\.v1/);
+assert.match(read('offline.html'),/offline\.css/);
+assert.match(read('sw.js'),/offline\.css/);
+console.log('PASS retired review center, legacy bookmarks, saved lists and paper review');

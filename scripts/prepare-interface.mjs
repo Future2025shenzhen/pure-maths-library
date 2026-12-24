@@ -58,7 +58,7 @@ for(const page of ['past','index','extra-papers','analysis','books','physics-ban
 console.log('Prepared mobile pages and verified all '+known.length+' original question identities');
 
 // Cross-reference actual question identities, including regional variants and
-// supplements. Keep scans, question text and solutions out of the review index.
+// supplements. Validate in memory without publishing a separate lookup file.
 const {gunzipSync}=await import('node:zlib');
 const links={};
 for(const unit of ['P1','P2','P3','P4','S1','M1']){
@@ -72,4 +72,10 @@ for(const unit of ['P1','P2','P3','P4','S1','M1']){
   }
 }
 assert(Object.keys(links).length>500 && links['P3-2020-1-base#1']==='P3-2020-01-Q01');
-put('data/review-index.json',JSON.stringify(links));
+const marks=json('exam-analysis');
+for(const [key,id] of Object.entries(links)){
+  const [paper,q]=key.split('#');
+  assert(marks[paper]?.[+q-1],id+' score lookup');
+}
+assert.equal(new Set(Object.values(links)).size,Object.keys(links).length);
+console.log(Object.keys(links).length,'question links checked.');

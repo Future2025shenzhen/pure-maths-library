@@ -136,7 +136,7 @@
           if(match('爱德思 数学 Edexcel IAL '+u+' '+label))options.push([u+' · '+label,'数学',url]);
         }
       }
-      for(const entry of [['数学教材','P1 · P2 · P3','books.html'],['数学模拟题','原创题库',link('math','mock')],['复习中心','收藏 · 错题 · 待核','review.html'],['个人账户','登录与备份','account.html']]){
+      for(const entry of [['数学教材','P1 · P2 · P3','books.html'],['数学模拟题','原创题库',link('math','mock')],['个人账户','登录与备份','account.html']]){
         if(match(entry[0]+' '+entry[1]))options.push(entry);
       }
       const group=[];
@@ -159,7 +159,6 @@
       row('计算机科学','0478',link('cs','write'));
     }else{
       if(mode==='saved'){
-        row('复习中心','错题 · 收藏 · 待复习','review.html');
         row('数学模拟题','收藏夹','index.html?course=maths#saved');
       }
       addLabel('爱德思数学');
@@ -183,11 +182,11 @@
   function open(mode){
     if(panel.open)return;
     closing=false;
-    $('pp-title').textContent=mode==='search'?'搜索':mode==='saved'?'收藏与复习':'选择练习';
+    $('pp-title').textContent=mode==='search'?'搜索':mode==='saved'?'我的收藏':'选择练习';
     panel.classList.remove('pp-out');panel.style.transform='';
     tools.replaceChildren();
     if(mode==='search'){
-      tools.innerHTML='<input type="search" id="pp-query" autocomplete="off" aria-label="搜索学科或功能" placeholder="试试 P3 2025 6、物理、错题或 0455">';
+      tools.innerHTML='<input type="search" id="pp-query" autocomplete="off" aria-label="搜索学科或功能" placeholder="试试 P3 2025 6、物理、收藏或 0455">';
       const q=$('pp-query');
       q.oninput=()=>links('search',q.value.normalize('NFKC').trim().toLowerCase());
       q.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)list.querySelector('a')?.click()};

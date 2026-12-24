@@ -13,7 +13,6 @@
     {"src":"pure-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}
   ],
   "shortcuts": [
-    {"name":"复习中心","url":"./review.html"},
     {"name":"离线书架","url":"./offline.html"}
   ]
 }

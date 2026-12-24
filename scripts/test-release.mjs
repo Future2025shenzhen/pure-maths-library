@@ -2,7 +2,7 @@ import {readFileSync,existsSync,statSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const text=path=>readFileSync('dist/'+path,'utf8');
 const json=path=>JSON.parse(text(path));
-for(const page of ['index','past','cs-bank','physics-bank','answer','books','analysis','account','extra-papers','review','offline']){
+for(const page of ['index','past','cs-bank','physics-bank','answer','books','analysis','account','extra-papers','offline']){
   const source=text(page+'.html');
   for(const part of ['manifest.webmanifest','pwa.js?v=1','pure-180.png'])assert(source.includes(part),page+' '+part);
   for(const [,path] of source.matchAll(/(?:src|href)="([a-z\d.-]+\.(?:js|css|html|png|webmanifest))(?:[?#][^"]*)?"/ig)){
@@ -24,11 +24,6 @@ for(const stage of ['P1','P2','P3']){
   assert.deepEqual(pack.known.sort(),ids);
   assert(pack.questions.every(q=>q.stage===stage));
 }
-const map=json('data/review-index.json');
-const marks=json('data/exam-analysis.json');
-for(const [key,id] of Object.entries(map)){
-  const [paper,q]=key.split('#');
-  assert(marks[paper]?.[+q-1],id+' score lookup');
-}
-assert.equal(new Set(Object.values(map)).size,Object.keys(map).length);
-console.log('Offline book sizes and launch paths OK.',ids.length,'mock IDs and',Object.keys(map).length,'question links checked.');
+assert(!existsSync('dist/review.js')&&!existsSync('dist/review-data.js'));
+assert(!existsSync('dist/data/review-index.json'));
+console.log('Offline book sizes and launch paths OK.',ids.length,'mock IDs checked.');

@@ -6,7 +6,7 @@
 <title>离线书架 · Pure Practice</title>
 <script>try{if(localStorage.getItem('pp.appearance')==='dark')document.documentElement.dataset.ppTheme='dark'}catch{}</script>
 <link rel="stylesheet" href="pp-shell.css?v=3">
-<link rel="stylesheet" href="review.css?v=1">
+<link rel="stylesheet" href="offline.css?v=1">
 <script type="module" src="offline.js?v=1"></script>
 <style>
 #reader{width:100vw;height:100dvh;max-width:none;max-height:none;background:var(--pp-soft);color:var(--pp-ink);border:none;padding:0}
@@ -38,7 +38,7 @@
 <button id="install" hidden>安装 Pure Practice</button>
 <p>浏览器与主屏幕应用可能使用不同存储，请在实际阅读的入口下载并确认。系统清理空间后可能需要重新下载。下载的教材不是学习记录备份。</p>
 </details>
-<details><summary>网络恢复后</summary><p>本页只供阅读。联网后返回首页，在原账户中检查同步状态，整卷成绩可在试卷分析页选择「立即同步」。本机作答和复习标记不会自动上传。</p></details>
+<details><summary>网络恢复后</summary><p>本页只供阅读。联网后返回首页，在原账户中检查同步状态，整卷成绩可在试卷分析页选择「立即同步」。本机作答不会自动上传。</p></details>
 </main>
 <dialog id="reader" aria-label="离线教材">
 <header><button id="close">关闭</button><button id="prev" aria-label="上一页">↑</button><span id="page"></span><button id="next" aria-label="下一页">↓</button><button id="minus" aria-label="缩小">−</button><button id="plus" aria-label="放大">+</button></header>

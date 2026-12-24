@@ -40,31 +40,35 @@ jobs:
         run: node scripts/prepare-public-physics.mjs
       - name: Audit every IGCSE PDF page count and sampled document text
         run: /tmp/igcse-audit/bin/python scripts/audit-igcse-content.py
-      # One release only. Reuse the complete, verified site for the answer
-      # table update while the source archive is unavailable. Never mix in a later push.
-      - name: Fetch the previous verified Pages package for the answer table update
-        if: github.event.before == '8454b8cdf31f364a3e9f6702a6320cdc8624bf49'
+      # One release only. Reuse the complete, verified site for the P1 and P2
+      # archive update while the source archive is unavailable. Never mix in a later push.
+      - name: Fetch the previous verified Pages package for the P1 and P2 archive update
+        if: github.event.before == '80340e62ecca9ebad2a244d437d78ba87f60fb03'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17730429252/zip > "$RUNNER_TEMP/site.zip"
-          echo "26d93a6b50f972c385111efca7c4ca71c1715daaa326f129c300fd6a190f932a  $RUNNER_TEMP/site.zip" | sha256sum -c -
-      - name: Rebuild the practice pages with the previous paper assets and catalogues
-        if: github.event.before == '8454b8cdf31f364a3e9f6702a6320cdc8624bf49'
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17732890452/zip > "$RUNNER_TEMP/site.zip"
+          echo "4d4ce82b788c8270ce16954c6f898e8d57cc1ca2ccf23c36cf894bb1d10847d7  $RUNNER_TEMP/site.zip" | sha256sum -c -
+      - name: Rebuild the maths archive with the previous paper assets and catalogues
+        if: github.event.before == '80340e62ecca9ebad2a244d437d78ba87f60fb03'
         run: |
           mkdir "$RUNNER_TEMP/verified"
           unzip -p "$RUNNER_TEMP/site.zip" artifact.tar | tar -xf - -C "$RUNNER_TEMP/verified"
           cp -r "$RUNNER_TEMP/verified/data/." dist/data/
           node scripts/build-practice-packs.mjs
-          cp dist/{answer.html,answer.js,answer.css,answer-marking.js,answer-launch.js,answer-entry.css,cs-bank.html,cs-bank.js,physics-bank.html,physics-bank.js,extra-papers.html,extra-papers.js} "$RUNNER_TEMP/verified/"
+          cp dist/{extra-papers.html,extra-papers.js} "$RUNNER_TEMP/verified/"
           mv dist "$RUNNER_TEMP/current"
           mv "$RUNNER_TEMP/verified" dist
           grep -Fq 'analysis.js?v=19' dist/analysis.html
           grep -Fq 'answer.js?v=2' dist/answer.html
           grep -Fq 'physics-bank.js?v=26' dist/physics-bank.html
-          grep -Fq 'extra-papers.js?v=26' dist/extra-papers.html
-          grep -Fq 'WMA13_2026_Oct_QP.pdf' dist/extra-papers.js
-          grep -Fq 'WMA13_2026_OctA_QP.pdf' dist/extra-papers.js
+          grep -Fq 'extra-papers.js?v=27' dist/extra-papers.html
+          for unit in WMA11 WMA12 WMA13; do
+            for variant in Oct OctA; do
+              grep -Fq "${unit}_2026_${variant}_QP.pdf" dist/extra-papers.js
+              grep -Fq "${unit}_2026_${variant}_Solutions.pdf" dist/extra-papers.js
+            done
+          done
           grep -Fq '暂无该考季的官方评分标准' dist/extra-papers.js
           grep -Fq 'exam-stats.js?v=8' dist/analysis.html
           grep -Fq 'id="math-archive"' dist/analysis.html
@@ -74,7 +78,7 @@ jobs:
           node --check dist/reading-mode.js
           test -s dist/data/extra-practice-chemistry.json
       - name: Prepare individual questions for the added subjects
-        if: github.event.before != '8454b8cdf31f364a3e9f6702a6320cdc8624bf49'
+        if: github.event.before != '80340e62ecca9ebad2a244d437d78ba87f60fb03'
         run: |
           /tmp/igcse-audit/bin/pip -q install PyMuPDF==1.26.6 Pillow==11.3.0
           /tmp/igcse-audit/bin/python scripts/build-extra-practice.py

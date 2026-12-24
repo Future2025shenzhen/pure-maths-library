@@ -53,6 +53,22 @@ const originals = ['P1','P2','P3'];
 // Whole papers only. Independent solutions never enter the official MS or
 // question practice pipelines. A verified pair supersedes the same sitting.
 const provisionalPapers = {
+  P1: [
+    {year: 2026, month: 10, paper: '', code: 'WMA11/01',
+      qp: 'https://eliteigcse.com/downloads/IAL/WMA11/Papers/WMA11_2026_Oct_QP.pdf?v=20261212',
+      worked: 'https://eliteigcse.com/downloads/IAL/WMA11/Papers/WMA11_2026_Oct_Solutions.pdf?v=20261215edition2'},
+    {year: 2026, month: 10, paper: 'A', code: 'WMA11/01A',
+      qp: 'https://eliteigcse.com/downloads/IAL/WMA11/Papers/WMA11_2026_OctA_QP.pdf',
+      worked: 'https://eliteigcse.com/downloads/IAL/WMA11/Papers/WMA11_2026_OctA_Solutions.pdf?v=20261215edition2'}
+  ],
+  P2: [
+    {year: 2026, month: 10, paper: '', code: 'WMA12/01',
+      qp: 'https://eliteigcse.com/downloads/IAL/WMA12/Papers/WMA12_2026_Oct_QP.pdf',
+      worked: 'https://eliteigcse.com/downloads/IAL/WMA12/Papers/WMA12_2026_Oct_Solutions.pdf?v=20261215edition2'},
+    {year: 2026, month: 10, paper: 'A', code: 'WMA12/01A',
+      qp: 'https://eliteigcse.com/downloads/IAL/WMA12/Papers/WMA12_2026_OctA_QP.pdf',
+      worked: 'https://eliteigcse.com/downloads/IAL/WMA12/Papers/WMA12_2026_OctA_Solutions.pdf?v=20261215edition2'}
+  ],
   P3: [
     {year: 2026, month: 10, paper: '', code: 'WMA13/01',
       qp: 'https://eliteigcse.com/downloads/IAL/WMA13/Papers/WMA13_2026_Oct_QP.pdf',

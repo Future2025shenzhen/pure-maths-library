@@ -93,3 +93,13 @@
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}html body :is(dialog,button,a,.pp-thumb){animation:none!important;transition:none!important}}
 @media(prefers-reduced-transparency:reduce){html body .topbar{background:var(--pp-bg);backdrop-filter:none;-webkit-backdrop-filter:none}}
 
+
+@media screen and (pointer:coarse) {
+  html body :is(input[type=search],input[type=text],input[type=email],input[type=password],textarea,select):focus{font-size:max(16px,1em)}
+  body :is(.small-action,.nav-link,.account-link,.book-card button,.book-card a){min-height:44px}
+  html body dialog{overscroll-behavior:contain}
+}
+@media (prefers-reduced-motion:reduce){
+  html:root{scroll-behavior:auto!important}
+  body :is(button,a,summary,dialog,.pp-subject,.book-card){transition:none!important;animation:none!important}
+}

@@ -19,6 +19,44 @@ function authForm(){main.innerHTML=`<h1>个人账户</h1><p class="account-intro
  };
  main.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;authForm();});document.querySelector('#auth-form').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button[type=submit]');b.disabled=true;if(retry)retry.disabled=true;message('正在处理…',false);try{const n=normalizeNickname(document.querySelector('#nickname').value),password=document.querySelector('#password').value;if(tab==='signup'){if(password!==document.querySelector('#password-again').value)throw Error('两次密码不一致');await account.signup(n,password);}else await account.signin(n,password);e.target.reset();location.replace(nextUrl());}catch(err){message(err.network?(account.session?.access_token&&!account.user?'暂时无法恢复账号数据，请检查网络后重新连接。':'登录服务连接超时或网络不可用，请稍后重试。'):err.message);b.disabled=false;if(retry)retry.disabled=false;}};}
 async function importLegacy(){const [a,b]=await Promise.all([fetch('data/bank.json').then(r=>r.json()),fetch('data/past-bank.json').then(r=>r.json())]);const sources=[['original','pure-practice-state-v1',new Set(a.questions.map(q=>q.id))],['past','pure-past-records-v1',new Set(b.questions.map(q=>q.id))]];let found=0;const jobs=[];for(const [kind,key,ids]of sources){let old;try{old=JSON.parse(localStorage.getItem(key));}catch{}if(!old||!Array.isArray(old.saved)||!Array.isArray(old.done))continue;const own=account.getState(kind),saved=old.saved.filter(x=>ids.has(x)),done=old.done.filter(x=>ids.has(x));found+=new Set([...saved,...done]).size;jobs.push([kind,{saved:[...new Set([...own.saved,...saved])],done:[...new Set([...own.done,...done])]}]);}if(!found){message('这台设备没有可导入的旧记录。',false);return;}if(!confirm(`将这台设备的 ${found} 道旧题记录合并到“${account.user.nickname}”账户？请确认这些记录属于你。`))return;for(const [kind,next]of jobs)await account.commitState(kind,next);await account.load();profile();message('旧记录已合并到当前账户。',false);}
-function profile(){const o=account.getState('original'),p=account.getState('past');main.innerHTML=`<h1>你好，${esc(account.user.nickname)}。</h1><p class="account-intro">登录同一账户，在手机和电脑之间继续练习。当前状态：<b id="cloud-status">云端已同步</b>。</p><section class="account-panel"><h2>我的学习记录</h2><div class="account-metrics"><div><b>${o.done.length}</b><span>练习题已做 / 738</span></div><div><b>${p.done.length}</b><span>真题已做 / 572</span></div><div><b>${o.saved.length+p.saved.length}</b><span>收藏题目</span></div></div><div class="account-buttons"><a class="primary button" href="${esc(nextUrl())}">继续浏览题库</a><button class="secondary" id="refresh-cloud">刷新云端记录</button><button class="secondary" id="import-legacy">导入这台设备的旧记录</button><button class="secondary" id="export-cloud">导出自己的记录</button>${account.user.is_admin?'<a class="secondary button" href="admin.html">管理员后台 ↗</a>':''}</div><p class="account-small">旧记录导入采用合并，不删除已有云端记录。退出后，这台设备不会继续显示账户记录。</p><p id="account-message" class="form-message" role="status"></p></section><section class="account-panel"><h2>修改密码</h2><form id="password-form" class="account-form"><label>当前密码<input id="current-password" type="password" autocomplete="current-password" required></label><label>新密码<input id="new-password" type="password" autocomplete="new-password" minlength="5" required></label><label>再次输入新密码<input id="new-password-again" type="password" autocomplete="new-password" required></label><button class="primary" type="submit">更新密码</button></form></section><button class="secondary" id="signout">退出此设备</button>`;
+function profile(){const o=account.getState('original'),p=account.getState('past');main.innerHTML=`<h1>你好，${esc(account.user.nickname)}。</h1><p class="account-intro">登录同一账户，在手机和电脑之间继续练习。当前状态：<b id="cloud-status">云端已同步</b>。</p><section class="account-panel"><h2>我的学习记录</h2><div class="account-metrics"><div><b>${o.done.length}</b><span>练习题已做</span></div><div><b>${p.done.length}</b><span>真题已做</span></div><div><b>${o.saved.length+p.saved.length}</b><span>收藏题目</span></div></div><div class="account-buttons"><a class="primary button" href="${esc(nextUrl())}">继续浏览题库</a><button class="secondary" id="refresh-cloud">刷新云端记录</button><button class="secondary" id="import-legacy">导入这台设备的旧记录</button><button class="secondary" id="export-cloud">导出自己的记录</button>${account.user.is_admin?'<a class="secondary button" href="admin.html">管理员后台 ↗</a>':''}</div><p class="account-small">旧记录导入采用合并，不删除已有云端记录。退出后，这台设备不会继续显示账户记录。</p><p id="account-message" class="form-message" role="status"></p></section><section class="account-panel"><h2>修改密码</h2><form id="password-form" class="account-form"><label>当前密码<input id="current-password" type="password" autocomplete="current-password" required></label><label>新密码<input id="new-password" type="password" autocomplete="new-password" minlength="5" required></label><label>再次输入新密码<input id="new-password-again" type="password" autocomplete="new-password" required></label><button class="primary" type="submit">更新密码</button></form></section><button class="secondary" id="signout">退出此设备</button>`;
  document.querySelector('#refresh-cloud').onclick=async()=>{try{await account.reload();profile();message('已读取最新云端记录。',false);}catch(e){message(e.message);}};document.querySelector('#import-legacy').onclick=()=>importLegacy().catch(e=>message(e.message));document.querySelector('#export-cloud').onclick=async()=>{const {notes}=await import('./question-notes.js?v=9');await notes.ready;const value={version:1,nickname:account.user.nickname,original:account.getState('original'),past:account.getState('past'),paper:account.paper.value,notes:notes.export(),exportedAt:new Date().toISOString()},url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='pure-practice-account-records.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};document.querySelector('#signout').onclick=async()=>{try{await account.signout();authForm();}catch(e){authForm();message('本设备已退出。');}};document.querySelector('#password-form').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;try{const password=document.querySelector('#new-password').value;if(password!==document.querySelector('#new-password-again').value)throw Error('两次新密码不一致');await account.changePassword(document.querySelector('#current-password').value,password);e.target.reset();message('密码已更新。',false);}catch(err){message(err.message);}finally{b.disabled=false;}};}
 await account.ready;if(account.user)profile();else authForm();account.addEventListener('status',e=>{const el=document.querySelector('#cloud-status');if(el)el.textContent=({synced:'云端已同步',syncing:'正在同步',error:'同步待确认'})[e.detail.value]||'请重新登录';});account.addEventListener('account-switch',()=>location.reload());account.addEventListener('records',()=>{if(account.user)profile();});
+
+// An additional read-only export. Never include authentication keys, notes from
+// shared browsers, or the records of another signed-in account.
+const exportLocal=document.getElementById('export-local');
+const localStatus=document.getElementById('local-status');
+function identify(){
+  const owner=account.user?.id||'guest';
+  if((JSON.parse(localStorage.getItem('pure-account-session-v1'))?.user_id||'guest')!==owner)throw Error();
+  return owner;
+}
+if(exportLocal){
+  exportLocal.disabled=false;
+  exportLocal.onclick=()=>{
+    try{
+      const owner=identify(),records=[];
+      for(let i=0;i<localStorage.length;i++){
+        const key=localStorage.key(i);
+        for(const group of ['pure-sheets-v1','pure-quiz-v1','pp.review.v1']){
+          const prefix=group+':'+owner+':';
+          if(!key?.startsWith(prefix))continue;
+          const id=key.slice(prefix.length);
+          const value=JSON.parse(localStorage.getItem(key));
+          if(group==='pp.review.v1'?Number.isSafeInteger(value):value?.id&&id.endsWith(':'+value.id)&&Array.isArray(value.ids)){
+            records.push({group,id,value});
+          }
+        }
+      }
+      if(identify()!==owner)throw Error();
+      if(!records.length){localStatus.textContent='当前身份还没有本机作答或复习标记。';return;}
+      const data={version:1,exportedAt:new Date().toISOString(),records};
+      const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+      const link=document.createElement('a');
+      link.href=url;link.download='pure-practice-local.json';link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),30000);
+      localStatus.textContent='已生成 '+records.length+' 条本机记录的 JSON 文件。文件包含作答内容，请妥善保存。目前仅供存档，不支持一键导入。';
+    }catch{localStatus.textContent='无法确认账户或读取完整记录，未导出。请检查登录及存储状态。';}
+  };
+}

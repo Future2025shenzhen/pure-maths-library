@@ -8,3 +8,9 @@
 .exam-row:has(.write-answer)>div{align-items:center}
 .past-card:has(.write-answer) .card-head,.past-card:has(.write-answer) .card-actions{flex-wrap:wrap}
 @media(max-width:650px){.past-tools:has(#answer-start) .search-box{flex-basis:100%}.past-tools:has(#answer-start){gap:6px}.past-tools:has(#answer-start) button{padding:7px 9px}.past-tools #answer-start{padding:7px 11px}}
+#answer-draw{white-space:nowrap;font-size:14px;min-height:38px;padding:7px 12px}
+@media(max-width:650px){
+ .past-tools:has(#answer-start){gap:6px}
+ .past-tools:has(#answer-start) :is(#answer-start,#answer-draw,#mcq-start,#answer-history,.secondary){font-size:13px;padding:7px 8px}
+ .past-tools:has(#answer-start) #answer-history{margin-left:auto}
+}

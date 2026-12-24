@@ -1,6 +1,7 @@
-import {practiceLinks} from './answer-launch.js?v=1';
-import {openQuiz} from './mcq.js?v=3';
-import {validAnswer} from './mcq-session.js?v=1';
+import {practiceLinks,mountBankRange} from './answer-launch.js?v=2';
+let quickRange;
+import {openQuiz} from './mcq.js?v=4';
+import {validAnswer} from './mcq-session.js?v=2';
 import {yearPicker} from './year-picker.js?v=2';
 let picker;
 import {loadPracticeData} from './practice-data.js?v=5';
@@ -56,13 +57,18 @@ function offerQuiz(list) {
     tiers: true,
     chapters: taxonomy.chapters.map(c=>({name:c.id+' · '+c.zh,ids:c.sections.map(s=>String(s.id))})),
     initialChapters: showAllScopes ? null : selectedSections.map(String),
-    cross: showAllScopes || allowCross,
+    cross: !showAllScopes && allowCross,
     pool: eligible.map(q => ({
+      scheme:q.markSchemePages,qp:q.pages[0]?.pdf,ms:q.markSchemePages?.[0]?.pdf,qPage:q.pages[0]?.page,aPage:q.markSchemePages?.[0]?.page,
       topics:indexedSections(q).map(String), complete:q.scopeComplete===true, id: q.id, answer: q.answer, pages: q.pages, paper: `2${q.variant}`,
       label: `${q.year} 年 · ${seasons[q.session]} · Paper 2${q.variant} · Question ${q.number}`
     })),
     renderQuestion(target, question) {
       target.innerHTML = question.pages.map(page => cropMarkup(page,esc(question.label))).join('');
+      mountCrops(target);
+    },
+    renderScheme(target, question) {
+      target.innerHTML=question.scheme.map(page=>cropMarkup(page,'官方评分标准')).join('');
       mountCrops(target);
     },
     save: guest() ? null : updates => {
@@ -75,8 +81,10 @@ function offerQuiz(list) {
   });
 }
 function render(){
+ quickRange?.sync(showAllScopes?null:new Set(selectedSections));
  $('#mcq-start').hidden = true;
  if(query.trim()&&practiceData.loadSearch&&!searchReady){
+  $('#answer-start').disabled=$('#answer-draw').disabled=true;
   if(!loadingSearch){
    $('#physics-count').textContent='正在读取搜索索引…';
    loadingSearch=Promise.resolve(practiceData.loadSearch()).then(()=>{searchReady=true;render();})
@@ -93,6 +101,8 @@ function render(){
  $('#physics-scope-help').textContent=showAllScopes?'显示所有题目，包括尚未确认章节的题目。':allowCross?'至少涉及一个勾选小节，也可能用到其他知识。':'整道题的必需考点都须在勾选范围内。';
  const context=questionContext();refreshSectionCounts(context);
  const list=pool(context),visible=list.slice(0,limit);
+ $('#answer-start').disabled=false;
+ $('#answer-draw').disabled=!list.length;
  offerQuiz(pool(context,true));
  $('#physics-count').textContent=`2019—2026 · ${list.length} 道题`;$('#physics-heading').textContent=`${groups[group]} · 逐题练习`;$('#physics-all-nav').classList.toggle('active',record!=='saved');$('#physics-saved-nav').classList.toggle('active',record==='saved');for(const [id,active] of [['physics-all-nav',record!=='saved'],['physics-saved-nav',record==='saved']]){if(active)$('#'+id).setAttribute('aria-current','page');else $('#'+id).removeAttribute('aria-current');}$('#physics-results').innerHTML=`<div class="result-row"><span>当前筛选 <strong>${list.length}</strong> 道题</span><span id="physics-shown">已显示 ${visible.length} 道</span></div>${visible.length?visible.map(card).join(''):'<div class="empty"><h2>没有符合条件的真题</h2><p>请调整章节、年份或记录筛选。</p></div>'}${visible.length<list.length?'<div id="physics-more" class="physics-load-sentinel">继续向下滑动加载…</div>':''}`;const first=document.querySelector('.past-images img');if(first){first.fetchPriority='high';first.loading='eager';}mountCrops();const more=$('#physics-more');if(more)moreObserver.observe(more);}
 const moreObserver=new IntersectionObserver(entries=>{
@@ -141,7 +151,14 @@ const yearInput=$('#physics-year');
 picker=yearPicker(yearInput.parentElement,bank.papers.map(p=>p.year),selectedYears||[+year],()=>{year='';limit=8;render();});
 yearInput.parentElement.hidden=true;
 if(new URLSearchParams(location.search).get('record')==='saved'){record='saved';$('#physics-record').value=record;}chapterControls();render();
-practiceLinks('physics',()=>pool(),bank);
+quickRange=mountBankRange('physics',taxonomy,ids=>{
+ selectedSections=ids;
+ showAllScopes=false;
+ limit=8;chapterControls();render();
+});
+quickRange.sync(showAllScopes?null:new Set(selectedSections));
+practiceLinks('physics',()=>pool(),bank,()=>({group,years:picker.years,session,query,record,cross:allowCross,
+ sections:showAllScopes?null:selectedSections}));
 mountAccountLink().catch(console.error).then(()=>{
  accountPending=false;
  if(account.enabled&&!account.user){state={saved:[],done:[]};notes={};document.body.classList.add('guest-mode');}

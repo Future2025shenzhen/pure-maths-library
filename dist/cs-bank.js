@@ -1,4 +1,5 @@
-import {practiceLinks} from './answer-launch.js?v=1';
+import {practiceLinks,mountBankRange} from './answer-launch.js?v=2';
+let quickRange;
 import {yearPicker} from './year-picker.js?v=2';
 let picker;
 import {loadPracticeData} from './practice-data.js?v=5';
@@ -53,7 +54,9 @@ function note(question){if(guest())return '<section class="cs-note"><p><a href="
 function card(question){const paper=bank.papers.find(item=>item.id===question.paper),saved=state.saved.includes(question.id),done=state.done.includes(question.id),type=`Paper ${question.paperType}`,visitor=guest();return `<article class="question-card past-card" data-id="${question.id}" id="question-${question.id}"><div class="card-head"><div class="card-meta"><span class="q-number">Question ${question.number}</span><span class="tag">${type} · 真题</span><span class="q-id">${question.id}</span></div><div class="card-actions"><a class="write-answer" href="answer.html?subject=cs&amp;q=${encodeURIComponent(question.id)}">在线作答</a><button class="small-action ${saved?'on':''}" data-save="${question.id}" aria-pressed="${saved}" ${visitor?'disabled title="登录后可收藏"':''}>${saved?'已收藏':'收藏'}</button><button class="small-action ${done?'on':''}" data-done="${question.id}" aria-pressed="${done}" ${visitor?'disabled title="登录后可保存"':''}>${done?'已做':'未做'}</button></div></div><p class="past-required-scope"><b>所需章节与小节：</b>${question.requiredSections.map(id=>esc(sectionName(id))).join("、")}</p><div class="past-images">${question.contextPages?'<p class="cs-question-source">本题引用的预发布材料已附在题目前。</p>':''}${cropImages(question.pages,`Computer Science 0478 · Question ${question.number}`)}</div><div class="card-footer"><button class="answer-toggle" data-answer="${question.id}" aria-controls="solution-${question.id}" aria-expanded="${opened.has(question.id)}">${opened.has(question.id)?'收起答案':'查看官方答案'}</button><button class="text-button" data-doc="${paper.qp}" data-page="${question.pages[0].page}" data-title="${esc(paper.title)} · Question ${question.number}">查看原题</button><button class="text-button" data-doc="${paper.ms}" data-page="${question.markSchemePages[0].page}" data-title="${esc(paper.title)} · 官方评分标准">完整评分标准</button>${question.marks?`<span class="total-marks">Total <strong>${question.marks}</strong> marks</span>`:''}</div><section class="past-solution" id="solution-${question.id}" ${opened.has(question.id)?'':'hidden'}><h3>官方答案与评分标准</h3><p class="question-coverage"><b>考查范围：</b>${question.sections.map(id=>esc(sectionName(id))).join('、')}</p><p class="cs-question-source">来源：${esc(paper.title)} · 0478/${paper.paper} · Question ${question.number}</p>${question.answer?`<p class="cs-answer-key">答案：${esc(question.answer==='Question Discounted'?'本题取消计分（Question Discounted）':question.answer)}</p>`:''}<div class="official-scheme-images">${cropImages(question.markSchemePages,`${paper.title} · Question ${question.number} · 官方评分标准`)}</div><p class="cs-question-source">${esc(question.verification)}</p></section>${note(question)}</article>`;}
 function mountCrops(root=document){for(const canvas of root.querySelectorAll('[data-pdf-crop]:not([data-ready])'))cropObserver.observe(canvas);}
 function render(){
+ quickRange?.sync(new Set(selectedSections));
  if(query.trim()&&practiceData.loadSearch&&!searchReady){
+  $('#answer-start').disabled=$('#answer-draw').disabled=true;
   if(!loadingSearch){
    $('#cs-count').textContent='正在读取搜索索引…';
    loadingSearch=Promise.resolve(practiceData.loadSearch()).then(()=>{searchReady=true;render();})
@@ -65,7 +68,10 @@ function render(){
  cropObserver.disconnect();moreObserver.disconnect();
  try{sessionStorage.setItem(filterKey,JSON.stringify({group,year,years:picker.years,session,query,allowCross,selectedSections,practiceRecord,chapterMenuVersion:2}));}catch{}
  $('#cs-targeted-practice').checked=!allowCross;$('#cs-cross-chapter').checked=allowCross;$('#cs-scope-help').textContent=allowCross?'包含勾选的章节或小节即可，也可能需要其他未选章节的知识。':'可以综合勾选的章节与小节，但整道题不包含范围外的必需考点。';const context=questionContext();refreshSectionCounts(context);
- const list=pool(context),visible=list.slice(0,limit);$('#cs-count').textContent=`2019—2026 · ${list.length} 道题`;$('#cs-heading').textContent=`${groups[group]} · 逐题练习`;$('#cs-all-nav').classList.toggle('active',record!=='saved');$('#cs-saved-nav').classList.toggle('active',record==='saved');for(const [id,active] of [['cs-all-nav',record!=='saved'],['cs-saved-nav',record==='saved']]){if(active)$('#'+id).setAttribute('aria-current','page');else $('#'+id).removeAttribute('aria-current');}$('#cs-results').innerHTML=`<div class="result-row"><span>当前筛选 <strong>${list.length}</strong> 道题</span><span id="cs-shown">已显示 ${visible.length} 道</span></div>${visible.length?visible.map(card).join(''):'<div class="empty"><h2>没有符合条件的真题</h2><p>请调整章节、年份或记录筛选。</p></div>'}${visible.length<list.length?'<div id="cs-more" class="cs-load-sentinel">继续向下滑动加载…</div>':''}`;const first=document.querySelector('.past-images img');if(first){first.fetchPriority='high';first.loading='eager';}mountCrops();const more=$('#cs-more');if(more)moreObserver.observe(more);}
+ const list=pool(context),visible=list.slice(0,limit);
+ $('#answer-start').disabled=false;
+ $('#answer-draw').disabled=!list.length;
+ $('#cs-count').textContent=`2019—2026 · ${list.length} 道题`;$('#cs-heading').textContent=`${groups[group]} · 逐题练习`;$('#cs-all-nav').classList.toggle('active',record!=='saved');$('#cs-saved-nav').classList.toggle('active',record==='saved');for(const [id,active] of [['cs-all-nav',record!=='saved'],['cs-saved-nav',record==='saved']]){if(active)$('#'+id).setAttribute('aria-current','page');else $('#'+id).removeAttribute('aria-current');}$('#cs-results').innerHTML=`<div class="result-row"><span>当前筛选 <strong>${list.length}</strong> 道题</span><span id="cs-shown">已显示 ${visible.length} 道</span></div>${visible.length?visible.map(card).join(''):'<div class="empty"><h2>没有符合条件的真题</h2><p>请调整章节、年份或记录筛选。</p></div>'}${visible.length<list.length?'<div id="cs-more" class="cs-load-sentinel">继续向下滑动加载…</div>':''}`;const first=document.querySelector('.past-images img');if(first){first.fetchPriority='high';first.loading='eager';}mountCrops();const more=$('#cs-more');if(more)moreObserver.observe(more);}
 const moreObserver=new IntersectionObserver(entries=>{
  const sentinel=$('#cs-more');
  if(!sentinel||!entries.some(entry=>entry.target===sentinel&&entry.isIntersecting))return;
@@ -120,7 +126,13 @@ const yearInput=$('#cs-year');
 picker=yearPicker(yearInput.parentElement,bank.papers.map(p=>p.year),selectedYears||[+year],()=>{year='';limit=8;render();});
 yearInput.parentElement.hidden=true;
 if(new URLSearchParams(location.search).get('record')==='saved'){record='saved';$('#cs-record').value=record;}chapterControls();render();
-practiceLinks('cs',()=>pool(),bank);
+quickRange=mountBankRange('cs',taxonomy,ids=>{
+ selectedSections=ids;
+ limit=8;chapterControls();render();
+});
+quickRange.sync(new Set(selectedSections));
+practiceLinks('cs',()=>pool(),bank,()=>({group,years:picker.years,session,query,record,cross:allowCross,
+ sections:selectedSections.length===allSectionIds().length?null:selectedSections}));
 mountAccountLink().catch(console.error).then(()=>{
  accountPending=false;
  if(account.enabled&&!account.user){state={saved:[],done:[]};notes={};document.body.classList.add('guest-mode');}

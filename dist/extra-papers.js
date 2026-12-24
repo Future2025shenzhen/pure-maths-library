@@ -1,5 +1,7 @@
-import {openQuiz} from './mcq.js?v=3';
-import {validAnswer} from './mcq-session.js?v=1';
+import {rangeBar} from './practice-range.js?v=1';
+let quickRange;
+import {openQuiz} from './mcq.js?v=4';
+import {validAnswer} from './mcq-session.js?v=2';
 import {yearPicker} from './year-picker.js?v=2';
 let picker;
 import {igcseArchive} from './igcse-archive.js?v=1';
@@ -96,6 +98,15 @@ function setChapters(topics, ids = topics.map((_, index) => index + 1)) {
   $('chapter-filter').hidden = false;
   chapterTitles = Object.fromEntries(topics.map(([zh, title], index) => [ids[index], {zh, title}]));
   selections = new Set(ids);
+  if(!Object.keys(chapterGroups).length && topics.length>1 && params.get('subject')!=='esl'){
+    const range=document.createElement('div');
+    $('chapter-filter').querySelector('.past-scope-modes').before(range);
+    quickRange=rangeBar(range,topics.map(([name],i)=>({name,ids:[ids[i]]})),set=>{
+      selections=set;
+      if(scopeMode()==='all')setScope('targeted');
+      form.dispatchEvent(new Event('change'));
+    },{compact:true});
+  }
   for (const [index, [name, english]] of topics.entries()) {
     const id = ids[index];
     const section = document.createElement('section');
@@ -142,6 +153,7 @@ function setChapters(topics, ids = topics.map((_, index) => index + 1)) {
 }
 
 function updateChapterControls() {
+  quickRange?.sync(scopeMode()==='all'?null:selections);
   const group = {old5: '5旧', old6: '5', old7: '6'}[paper.value] || paper.value;
   for (const section of chapterList.children) {
     const checkbox = section.querySelector('input');
@@ -408,14 +420,18 @@ function offerQuiz(rows, key) {
     initialPaper: paper.value,
     chapters: Object.entries(chapterTitles).map(([id,t])=>({name:id+' · '+t.zh, ids:[id]})),
     initialChapters: scopeMode()==='all' ? null : [...selections].map(String),
-    cross: scopeMode()!=='targeted',
+    cross: scopeMode()==='cross',
     tiers: key !== 'economics',
     pool: eligible.map(({entry,content,id}) => ({
+      qp:entry.downloadQp||entry.qp,ms:entry.downloadMs||entry.ms,qPage:content.qPage,aPage:content.aPage,scheme:content.a,
       topics:(content.topics||[]).map(String), complete:content.scopeComplete===true, id, answer: content.answer, pages: content.q, paper: entry.paper,
       label: `${entry.year} 年 · ${labels[entry.month]} · Paper ${entry.paper} · Question ${content.n}`
     })),
     renderQuestion(target, question) {
       addCrops(target, question.pages, question.label);
+    },
+    renderScheme(target, question) {
+      addCrops(target,question.scheme,'官方评分标准');
     },
     save(updates) {
       for (const [name, set] of [['saved',saved], ['done',done]]) {

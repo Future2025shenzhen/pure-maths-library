@@ -109,3 +109,35 @@ dialog.mcq {
   .mcq .mcq-top { padding-block: 7px; }
   .mcq .mcq-hint { margin-top: -4px; }
 }
+
+dialog.mcq:has(.mcq-setup){width:min(575px,95vw);max-height:94dvh}
+.mcq .mcq-top{position:sticky;top:0;background:white;z-index:2}
+.mcq form.mcq-setup{padding-bottom:0}
+.mcq .mcq-scope{min-width:0;border-bottom:1px solid var(--line);padding-bottom:8px}
+.mcq .cross{display:flex;align-items:center;font-size:14px;min-height:32px}
+.mcq .mcq-go{position:sticky;bottom:0;background:white;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0 max(12px,env(safe-area-inset-bottom));z-index:1}
+.mcq .mcq-go button{min-width:45%}
+.mcq-total{font-size:14px;color:var(--ink);font-weight:600}
+.mcq .mcq-method{display:grid;grid-template-columns:1fr 1fr}
+.mcq .mcq-method label{padding:9px;line-height:1.45}
+.mcq-storage summary,.mcq-scheme summary{cursor:pointer;font-size:14px;font-weight:550;color:var(--ink);line-height:2}
+.mcq .mcq-storage label{margin-right:12px;display:inline-flex;align-items:center;padding-block:5px}
+.mcq .mcq-status{padding:4px 5px}
+.mcq .mcq-grid{grid-template-columns:repeat(auto-fill,minmax(83px,1fr))}
+.mcq .mcq-grid .skipped{border-style:dashed;color:var(--muted)}
+.mcq .mcq-scheme{margin-block:10px;background:var(--soft);padding:7px 12px;border-radius:9px}
+.mcq .source-links:not(:empty){display:flex;align-items:center;justify-content:space-between;gap:9px;margin-top:6px;padding-block:4px;font-size:14px}
+.mcq .mcq-controls .mcq-row button{white-space:nowrap}
+.mcq .mcq-content{flex:1;overflow:hidden}
+.mcq .mcq-scroll{overscroll-behavior:contain}
+.mcq .mcq-image a{display:block}
+.mcq .mcq-controls,.mcq .mcq-top{flex:none}
+.mcq .mcq-row:empty{display:none}
+@media(max-width:540px){
+ dialog.mcq:has(.mcq-setup){width:100vw;max-height:100dvh;border-radius:12px}
+ .mcq fieldset label small{margin-left:0;font-size:12px;margin-top:2px}
+ .mcq .mcq-row button{padding:7px}
+ .mcq .mcq-controls .mcq-row button{flex:1 0 auto;padding-inline:4px;font-size:13px}
+ .mcq .mcq-go{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+}
+@media(max-height:480px){.mcq .mcq-content{overflow:visible}}

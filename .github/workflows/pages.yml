@@ -23,7 +23,8 @@ jobs:
       - name: Test local marking and review logic
         run: |
           node scripts/test-answer-sheets.mjs
-          for script in dist/{answer,answer-launch,answer-marking,physics-bank,cs-bank,extra-papers}.js; do
+          node scripts/test-practice-range.mjs
+          for script in dist/{answer,answer-setup,practice-range,mcq,mcq-session,answer-launch,answer-marking,physics-bank,cs-bank,extra-papers}.js; do
             node --check "$script"
           done
       - run: npm run check
@@ -40,29 +41,30 @@ jobs:
         run: node scripts/prepare-public-physics.mjs
       - name: Audit every IGCSE PDF page count and sampled document text
         run: /tmp/igcse-audit/bin/python scripts/audit-igcse-content.py
-      # One release only. Reuse the complete, verified site for the P1 and P2
-      # archive update while the source archive is unavailable. Never mix in a later push.
-      - name: Fetch the previous verified Pages package for the P1 and P2 archive update
-        if: github.event.before == '80340e62ecca9ebad2a244d437d78ba87f60fb03'
+      # One release only. Reuse the complete, verified site for the practice
+      # interface update while the source archive is unavailable. Never mix in a later push.
+      - name: Fetch the previous verified Pages package for the practice interface update
+        if: github.event.before == '6a6a956ca25071a38d6ce9f099d3b14e5e0cd95d'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17732890452/zip > "$RUNNER_TEMP/site.zip"
-          echo "4d4ce82b788c8270ce16954c6f898e8d57cc1ca2ccf23c36cf894bb1d10847d7  $RUNNER_TEMP/site.zip" | sha256sum -c -
-      - name: Rebuild the maths archive with the previous paper assets and catalogues
-        if: github.event.before == '80340e62ecca9ebad2a244d437d78ba87f60fb03'
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17733399554/zip > "$RUNNER_TEMP/site.zip"
+          echo "fab16329dd438fb95bef9245eacaec4331269df945a33fdd25e8f550b6b8a581  $RUNNER_TEMP/site.zip" | sha256sum -c -
+      - name: Update the practice interface with verified paper assets and catalogues
+        if: github.event.before == '6a6a956ca25071a38d6ce9f099d3b14e5e0cd95d'
         run: |
           mkdir "$RUNNER_TEMP/verified"
           unzip -p "$RUNNER_TEMP/site.zip" artifact.tar | tar -xf - -C "$RUNNER_TEMP/verified"
           cp -r "$RUNNER_TEMP/verified/data/." dist/data/
           node scripts/build-practice-packs.mjs
-          cp dist/{extra-papers.html,extra-papers.js} "$RUNNER_TEMP/verified/"
+          cp dist/{answer-entry.css,answer-launch.js,answer-setup.js,answer.css,answer.html,answer.js,cs-bank.html,cs-bank.js,extra-papers.html,extra-papers.js,mcq-session.js,mcq.css,mcq.js,physics-bank.html,physics-bank.js,practice-range.css,practice-range.js} "$RUNNER_TEMP/verified/"
           mv dist "$RUNNER_TEMP/current"
           mv "$RUNNER_TEMP/verified" dist
           grep -Fq 'analysis.js?v=19' dist/analysis.html
-          grep -Fq 'answer.js?v=2' dist/answer.html
-          grep -Fq 'physics-bank.js?v=26' dist/physics-bank.html
-          grep -Fq 'extra-papers.js?v=27' dist/extra-papers.html
+          grep -Fq 'answer.js?v=3' dist/answer.html
+          grep -Fq 'cs-bank.js?v=20' dist/cs-bank.html
+          grep -Fq 'physics-bank.js?v=27' dist/physics-bank.html
+          grep -Fq 'extra-papers.js?v=28' dist/extra-papers.html
           for unit in WMA11 WMA12 WMA13; do
             for variant in Oct OctA; do
               grep -Fq "${unit}_2026_${variant}_QP.pdf" dist/extra-papers.js
@@ -78,15 +80,19 @@ jobs:
           node --check dist/reading-mode.js
           test -s dist/data/extra-practice-chemistry.json
       - name: Prepare individual questions for the added subjects
-        if: github.event.before != '80340e62ecca9ebad2a244d437d78ba87f60fb03'
+        if: github.event.before != '6a6a956ca25071a38d6ce9f099d3b14e5e0cd95d'
         run: |
           /tmp/igcse-audit/bin/pip -q install PyMuPDF==1.26.6 Pillow==11.3.0
           /tmp/igcse-audit/bin/python scripts/build-extra-practice.py
       - name: Build online answer sheets from matching question and mark-scheme pages
+        if: github.event.before != '6a6a956ca25071a38d6ce9f099d3b14e5e0cd95d'
         run: |
           /tmp/igcse-audit/bin/pip -q install PyMuPDF==1.26.6
           /tmp/igcse-audit/bin/python scripts/build-answer-sheets.py --supplement
+      - name: Verify all answer forms, chapter ranges and original paper links
+        run: |
           node scripts/test-answer-sheets.mjs --catalogue
+          node scripts/test-practice-range.mjs --catalogue
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

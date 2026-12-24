@@ -45,14 +45,14 @@ jobs:
       # One release only. Reuse the complete, verified site for the review and practice
       # interface update while the source archive is unavailable. Never mix in a later push.
       - name: Fetch the previous verified Pages package for the review update
-        if: github.event.before == '0524cedff117de030be1729f6e3f62b4f365a3db'
+        if: github.event.before == 'd6f24296524e6ba8aa76cf0273559d3648b46cb4'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17748470740/zip > "$RUNNER_TEMP/site.zip"
-          echo "85b46123c6f091133f812afb2d5c566ac27f8f28275b16a486ffd11e7273d0cc  $RUNNER_TEMP/site.zip" | sha256sum -c -
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17748700926/zip > "$RUNNER_TEMP/site.zip"
+          echo "840fdf4775f2616cc145c4732c15238cbc03917f58fc62e5ae298d3b31256942  $RUNNER_TEMP/site.zip" | sha256sum -c -
       - name: Update UI pages while retaining verified paper assets and catalogues
-        if: github.event.before == '0524cedff117de030be1729f6e3f62b4f365a3db'
+        if: github.event.before == 'd6f24296524e6ba8aa76cf0273559d3648b46cb4'
         run: |
           mkdir "$RUNNER_TEMP/verified"
           unzip -p "$RUNNER_TEMP/site.zip" artifact.tar | tar -xf - -C "$RUNNER_TEMP/verified"
@@ -68,7 +68,7 @@ jobs:
           mv dist "$RUNNER_TEMP/current"
           mv "$RUNNER_TEMP/verified" dist
           grep -Fq 'analysis.js?v=20' dist/analysis.html
-          grep -Fq 'answer.js?v=4' dist/answer.html
+          grep -Fq 'answer.js?v=5' dist/answer.html
           grep -Fq 'cs-bank.js?v=21' dist/cs-bank.html
           grep -Fq 'physics-bank.js?v=28' dist/physics-bank.html
           grep -Fq 'extra-papers.js?v=30' dist/extra-papers.html
@@ -87,12 +87,12 @@ jobs:
           node --check dist/reading-mode.js
           test -s dist/data/extra-practice-chemistry.json
       - name: Prepare individual questions for the added subjects
-        if: github.event.before != '0524cedff117de030be1729f6e3f62b4f365a3db'
+        if: github.event.before != 'd6f24296524e6ba8aa76cf0273559d3648b46cb4'
         run: |
           /tmp/igcse-audit/bin/pip -q install PyMuPDF==1.26.6 Pillow==11.3.0
           /tmp/igcse-audit/bin/python scripts/build-extra-practice.py
       - name: Build online answer sheets from matching question and mark-scheme pages
-        if: github.event.before != '0524cedff117de030be1729f6e3f62b4f365a3db'
+        if: github.event.before != 'd6f24296524e6ba8aa76cf0273559d3648b46cb4'
         run: |
           /tmp/igcse-audit/bin/pip -q install PyMuPDF==1.26.6
           /tmp/igcse-audit/bin/python scripts/build-answer-sheets.py --supplement

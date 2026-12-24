@@ -93,30 +93,32 @@ function save(){
   if(canSave)$('save').textContent='保存中…';
   saveTimer=setTimeout(saveNow,230);
 }
-function records(){
-  return store.list().filter(r=>r.ids.every(id=>lookup.has(id)));
-}
-function histories(whole, fullSetup=false){
-  const rows=records().filter(r=>!whole||isWholePaper(r));
+const available=row=>row.ids.every(id=>lookup.has(id));
+function histories(all,whole,fullSetup=false){
+  const rows=all.filter(r=>!whole||isWholePaper(r));
   const path=home+from+'&via='+(fullSetup?'paper':whole?'whole':'history')+'&run=';
   return rows.map(r=>{
     const url=esc(path+encodeURIComponent(r.id));
-    const count=Object.values(r.answers||{}).filter(hasAnswer).length;
+    const count=Object.values(r.answers||{}).filter(a=>a&&hasAnswer(a)).length;
     const status=r.finished?'已交卷':'未交卷 · 第 '+(r.at+1)+' 题';
-    return '<div class="history-row"><a href="'+url+'"><strong>'+esc(r.title)+'</strong>'+
+    // A catalogue change must not hide a record or its delete control.
+    const usable=available(r);
+    return '<div class="history-row"><a'+(usable?' href="'+url+'"':'')+'><strong>'+esc(r.title)+'</strong>'+
       '<small>'+status+' · '+r.ids.length+' 题 · '+count+' 小问已答</small>'+
-      '<small>'+esc(recordDate(r))+' · 用时 '+elapsed(r.ms)+'</small></a>'+
-      '<a class="continue" href="'+url+'">'+(r.finished?'查看批改':'继续作答')+'</a>'+
+      '<small>'+esc(recordDate(r))+' · 用时 '+elapsed(r.ms)+'</small>'+
+      (usable?'</a><a class="continue" href="'+url+'">'+(r.finished?'查看批改':'继续作答')+'</a>':
+        '<small>部分原题暂不可用，记录仍保留在本机。</small></a>')+
       '<button data-remove="'+esc(r.id)+'" class="plain" aria-label="删除 '+esc(r.title)+' 的记录">删除</button></div>';
   }).join('')||'<p class="no-sessions">暂无'+(whole?'整卷':'作答')+'记录。</p>';
 }
 function refreshRecords(){
-  $('session-rows').innerHTML=histories(wholeOnly);
-  $('whole-rows').innerHTML=histories(true,true);
+  const all=store.list();
+  $('session-rows').innerHTML=histories(all,wholeOnly);
+  $('whole-rows').innerHTML=histories(all,true,true);
   for(const b of $('lobby').querySelectorAll('[data-history-filter]')){
     b.setAttribute('aria-pressed',String((b.dataset.historyFilter==='whole')===wholeOnly));
   }
-  const draft=records().find(r=>!r.finished&&isWholePaper(r)&&
+  const draft=all.find(r=>!r.finished&&isWholePaper(r)&&available(r)&&
     (r.paper||paperKey(bank.papers.find(p=>p.id===lookup.get(r.ids[0]).paper)))===$('series').value);
   $('full').textContent=draft?'继续整卷 · 第 '+(draft.at+1)+' 题':'开始整卷';
 }
@@ -153,7 +155,7 @@ function openPaper(code){
   begin(rows.map(q=>q.id),title(p),false,null,code);
 }
 function begin(ids,label,fresh=false,draw=null,paper=null){
-  const existing=!fresh && records().find(r=>!r.finished && !r.draw && r.ids.join(',')===ids.join(','));
+  const existing=!fresh && store.list().find(r=>!r.finished && !r.draw && available(r) && r.ids.join(',')===ids.join(','));
   enter(existing||{id:recordId(),paper,kind:paper?'paper':draw?'draw':fresh?'retry':'single',
     ids,draw,title:label,answers:{},flags:{},marks:{},at:0,ms:0,finished:false});
 }
@@ -676,7 +678,7 @@ function requestExit(target, timer=false){
 }
 function removeRecord(id){
   const current=run?.id===id;
-  const row=current?run:records().find(r=>r.id===id);
+  const row=current?run:store.list().find(r=>r.id===id);
   if(!row){refreshRecords();return}
   const target=historyTarget(isWholePaper(row));
   confirmRemoval(row.title+' · '+recordDate(row)+' · '+(row.finished?'已交卷':'未交卷'),
@@ -805,8 +807,13 @@ async function init(){
     series=bank.papers.filter(p=>ids.has(p.id)).sort((a,b)=>b.year-a.year||'msw'.indexOf(b.session)-'msw'.indexOf(a.session)||String(a.paper).localeCompare(b.paper));
     if(!series.length)throw Error('没有可用试卷');
     if(params.has('run')){
-      const session=records().find(s=>s.id===params.get('run'));
-      if(session)await enter(session);else lobby('此浏览器没有这份作答记录。');
+      const session=store.list().find(s=>s.id===params.get('run'));
+      if(session&&available(session))await enter(session);
+      else {
+        params.set('history','1');
+        wholeOnly=via==='whole'||Boolean(session&&isWholePaper(session));
+        lobby(session?'当前题库缺少部分原题，暂时无法打开这次作答。':'此浏览器没有这份作答记录。');
+      }
     }else if(params.has('paper'))openPaper(params.get('paper'));
     else if(params.has('q')){
       const q=lookup.get(params.get('q'));

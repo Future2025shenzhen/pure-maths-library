@@ -10,7 +10,8 @@ const releaseKeys = Object.freeze({
   r1: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEhLrBVGGztkefg81z7jaTHJNDAQ4PwoR5szTXTnNo0qBapAu2vNprWbtObrdE70wtzYXYzr3xiZrN5vq6pHagCA==',
   r2: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEa7bM+gxky/sf7glp1v6klE+MjQ6AIpePgAPebft7JZ6ndB/6g/S79d0SmMJXFhEgd1Af/tiCmY6Tv1FmH9J09A==',
   r3: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE4PWLl41LVH1udb33jFSejjVCOFjR5CpKqq2Iq8d5JfFb1XeuBYrFo+7aMMLGgAAKkihdgDR+bx6WXS25II7efQ==',
-  r4: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE4LEwqLMOE2QaBf/3S8g/gsR7EvMPYBGBldvjgQFGh9b7who7O4IJf/mIf8IA4fDzbRXWf9EhL0FZ8a7whgUnBQ=='
+  r4: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE4LEwqLMOE2QaBf/3S8g/gsR7EvMPYBGBldvjgQFGh9b7who7O4IJf/mIf8IA4fDzbRXWf9EhL0FZ8a7whgUnBQ==',
+  r5: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEQbY3Uf4udNHI/PJiUASO4UNWAj1InKYs5rW/hWZhnn0SsmlJoEIJvbpv1GmcYPbKgUcEwa9uAZVhr+UbaPfnzw=='
 });
 
 async function optionalInterface() {
@@ -33,7 +34,7 @@ async function optionalInterface() {
   function end() {
     if(signal.aborted) return;
     life.abort();
-    try{if(session()?.user_id!==id)localStorage.removeItem('pp.local.art.r4')}catch{}
+    try{if(session()?.user_id!==id){for(const v of ['r4','r5'])localStorage.removeItem('pp.local.art.'+v)}}catch{}
     if(!mounted) return;
     document.documentElement.classList.remove('pp-beta');
     // Prevent cached tabs from revealing a previous account's UI or notes.
@@ -46,13 +47,13 @@ async function optionalInterface() {
   window.addEventListener('pageshow',guard,{signal});
   document.addEventListener('visibilitychange',guard,{signal});
   if(!current()) return;
-  const response = await fetch(account.config.url+'/rest/v1/pp_ui_channel?select=release,payload,signature&release=in.(r1,r2,r3,r4)&order=release.desc&limit=1',{
+  const response = await fetch(account.config.url+'/rest/v1/pp_ui_channel?select=release,payload,signature&release=in.(r1,r2,r3,r4,r5)&order=release.desc&limit=1',{
     headers:{apikey:account.config.key,Authorization:'Bearer '+account.session.access_token},
     signal, cache:'no-store', credentials:'omit', referrerPolicy:'no-referrer', redirect:'error'
   });
   if(!response.ok || !current()) return;
   const [item] = await response.json();
-  if(item?.release!=='r4'){try{localStorage.removeItem('pp.local.art.r4')}catch{}}
+  try{for(const v of ['r4','r5'])if(item?.release!==v)localStorage.removeItem('pp.local.art.'+v)}catch{}
   if(!item?.payload || item.payload.length > 500000 || !Object.hasOwn(releaseKeys,item.release)) return;
   const verificationKey = releaseKeys[item.release];
   const key = await crypto.subtle.importKey('spki',raw(verificationKey),algorithm,false,['verify']);
@@ -70,3 +71,29 @@ async function optionalInterface() {
   } finally { URL.revokeObjectURL(url); }
 }
 optionalInterface().catch(()=>{ /* No access or unavailable: keep the standard interface. */ });
+
+// One navigation of presentation continuity after an opted-in user's own
+// sign-out. Only a signed stylesheet can cross this boundary, never JS,
+// profile fields or a token. No network, persistent flag or URL override.
+async function signedAppearance(){
+  if(!location.pathname.endsWith('/account.html'))return;
+  const name='pp.presentation.v5';
+  const value=sessionStorage.getItem(name);
+  if(!value)return;
+  sessionStorage.removeItem(name);
+  if(value.length>19000||session()||!crypto.subtle)return;
+  const {css,signature,at}=JSON.parse(value);
+  const valid=()=>Number.isSafeInteger(at)&&Date.now()>=at&&Date.now()-at<15000&&!session();
+  if(!valid()||typeof css!=='string'||typeof signature!=='string')return;
+  const key=await crypto.subtle.importKey('spki',raw(releaseKeys.r5),algorithm,false,['verify']);
+  const data=new TextEncoder().encode('presentation/v5\n'+css);
+  if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,raw(signature),data)||!valid())return;
+  const style=document.createElement('style');
+  style.textContent=css;
+  document.head.append(style);
+  const stop=()=>{style.remove();window.removeEventListener('storage',changed)};
+  const changed=e=>{if(e.key===sessionKey||e.key===null)stop()};
+  window.addEventListener('storage',changed);
+  window.addEventListener('pagehide',stop,{once:true});
+}
+signedAppearance().catch(()=>{});

@@ -6,7 +6,10 @@ function session() {
 }
 const raw = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
 const algorithm = {name:'ECDSA', namedCurve:'P-256'};
-const verificationKey = 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEhLrBVGGztkefg81z7jaTHJNDAQ4PwoR5szTXTnNo0qBapAu2vNprWbtObrdE70wtzYXYzr3xiZrN5vq6pHagCA==';
+const releaseKeys = Object.freeze({
+  r1: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEhLrBVGGztkefg81z7jaTHJNDAQ4PwoR5szTXTnNo0qBapAu2vNprWbtObrdE70wtzYXYzr3xiZrN5vq6pHagCA==',
+  r2: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEa7bM+gxky/sf7glp1v6klE+MjQ6AIpePgAPebft7JZ6ndB/6g/S79d0SmMJXFhEgd1Af/tiCmY6Tv1FmH9J09A=='
+});
 
 async function optionalInterface() {
   const id = session()?.user_id;
@@ -40,13 +43,14 @@ async function optionalInterface() {
   window.addEventListener('pageshow',guard,{signal});
   document.addEventListener('visibilitychange',guard,{signal});
   if(!current()) return;
-  const response = await fetch(account.config.url+'/rest/v1/pp_ui_channel?select=payload,signature&release=eq.r1&limit=1',{
+  const response = await fetch(account.config.url+'/rest/v1/pp_ui_channel?select=release,payload,signature&release=in.(r1,r2)&order=release.desc&limit=1',{
     headers:{apikey:account.config.key,Authorization:'Bearer '+account.session.access_token},
     signal, cache:'no-store', credentials:'omit', referrerPolicy:'no-referrer', redirect:'error'
   });
   if(!response.ok || !current()) return;
   const [item] = await response.json();
-  if(!item?.payload || item.payload.length > 500000) return;
+  if(!item?.payload || item.payload.length > 500000 || !Object.hasOwn(releaseKeys,item.release)) return;
+  const verificationKey = releaseKeys[item.release];
   const key = await crypto.subtle.importKey('spki',raw(verificationKey),algorithm,false,['verify']);
   const bytes = raw(item.payload);
   if(!await crypto.subtle.verify({name:'ECDSA', hash:'SHA-256'},key,raw(item.signature),bytes)) return;

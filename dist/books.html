@@ -1,4 +1,30 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><title>教材 · Pure Practice</title><meta name="description" content="Pearson Edexcel IAL Pure Mathematics P1、P2、P3 教材阅读。"><link rel="stylesheet" href="style.css?v=9"><link rel="stylesheet" href="books.css?v=2"><link rel="stylesheet" href="account.css?v=5"><link rel="stylesheet" href="theme-minimal.css?v=12"><script type="module" src="books.js?v=7"></script><link rel="stylesheet" href="site-theme.css?v=4">
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<style id="pp-start-style">
+html[data-pp-opening] body{visibility:hidden!important}
+html[data-pp-opening] body> :not([data-pp-retry]){opacity:0!important;pointer-events:none!important}
+html[data-pp-opening]::before{content:"";position:fixed;z-index:2147483645;left:calc(50% - 10px);top:calc(50% - 10px);width:18px;height:18px;border:2px solid #8d887d44;border-top-color:#91887b;border-radius:50%;opacity:0;animation:pp-wait .85s linear .18s infinite}
+@keyframes pp-wait{0%{opacity:1;transform:rotate(0)}100%{opacity:1;transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){html[data-pp-opening]::before{animation:none;opacity:1}}
+</style>
+<script>
+/* First-paint coordination only. No authorization decisions here. */
+(()=>{try{
+ const root=document.documentElement;
+ const id=JSON.parse(localStorage.getItem('pure-account-session-v1'))?.user_id;
+ const eligible=id&&crypto.subtle&&window.DecompressionStream;
+ if(!eligible&&(id||!sessionStorage.getItem('pp.presentation.v7')))return;
+ if(eligible&&JSON.parse(localStorage.getItem('pp.interface.r1:'+id))?.enabled===false)return;
+ root.setAttribute('data-pp-opening','');
+ const finish=()=>{clearTimeout(limit);root.removeAttribute('data-pp-opening')};
+ const limit=setTimeout(finish,10000);
+ window.ppFirstPaint={finish,claimed(){clearTimeout(limit)}};
+ if(eligible)crypto.subtle.digest('SHA-256',new TextEncoder().encode('ui-r1/'+id)).then(sum=>{
+   if(Array.from(new Uint8Array(sum),n=>n.toString(16).padStart(2,'0')).join('')!=='cf09ff94b198b708720fd90961d5504a307cd7a25529ad101e351aa5ce771e41')finish();
+ },finish);
+}catch{document.documentElement.removeAttribute('data-pp-opening')}})();
+</script>
+<link rel="modulepreload" href="ui-channel.js?v=7">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><title>教材 · Pure Practice</title><meta name="description" content="Pearson Edexcel IAL Pure Mathematics P1、P2、P3 教材阅读。"><link rel="stylesheet" href="style.css?v=9"><link rel="stylesheet" href="books.css?v=2"><link rel="stylesheet" href="account.css?v=5"><link rel="stylesheet" href="theme-minimal.css?v=12"><script type="module" src="books.js?v=7"></script><link rel="stylesheet" href="site-theme.css?v=4">
 <link rel="stylesheet" href="study-header.css?v=1">
 <script>try{if(localStorage.getItem("pp.appearance")==="dark")document.documentElement.dataset.ppTheme="dark"}catch{}</script>
 <link rel="stylesheet" href="pp-shell.css?v=3">
@@ -7,7 +33,7 @@
 <link rel="apple-touch-icon" href="pure-180.png">
 <meta name="apple-mobile-web-app-title" content="Pure Practice">
 <script defer src="pwa.js?v=1"></script>
-<script type="module" src="ui-channel.js?v=6"></script>
+<script type="module" src="ui-channel.js?v=7"></script>
 </head><body>
 <header class="topbar study-topbar"><a class="brand" href="index.html"><span>Pure Practice</span></a><nav aria-label="数学主导航"><a class="nav-link" id="book-practice-nav" href="past.html">真题</a><a class="nav-link" id="book-saved-nav" href="past.html?record=saved">真题收藏</a><a class="nav-link" id="book-archive-nav" href="extra-papers.html?unit=P1&amp;view=archive">整卷</a><a class="nav-link" href="analysis.html" id="book-analysis-nav">试卷分析</a><a class="nav-link active" id="book-books-nav" href="books.html" aria-current="page">教材</a></nav><a id="cloud-account-link" class="account-link" href="account.html">登录 / 注册</a></header>
 <script>

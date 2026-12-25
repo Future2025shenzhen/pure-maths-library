@@ -12,64 +12,116 @@ const releaseKeys = Object.freeze({
   r3: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE4PWLl41LVH1udb33jFSejjVCOFjR5CpKqq2Iq8d5JfFb1XeuBYrFo+7aMMLGgAAKkihdgDR+bx6WXS25II7efQ==',
   r4: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE4LEwqLMOE2QaBf/3S8g/gsR7EvMPYBGBldvjgQFGh9b7who7O4IJf/mIf8IA4fDzbRXWf9EhL0FZ8a7whgUnBQ==',
   r5: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEQbY3Uf4udNHI/PJiUASO4UNWAj1InKYs5rW/hWZhnn0SsmlJoEIJvbpv1GmcYPbKgUcEwa9uAZVhr+UbaPfnzw==',
-  r6: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE3dxi7Yq/AAB5/VUQYg50MdYvuL+1CuyIczNfDUrDjqKiUhFf2jguyEgInU/FPRkt98kKkPW5uHzlzBZJuaSXCA=='
+  r6: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE3dxi7Yq/AAB5/VUQYg50MdYvuL+1CuyIczNfDUrDjqKiUhFf2jguyEgInU/FPRkt98kKkPW5uHzlzBZJuaSXCA==',
+  r7: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE8fJIdsFlNEmFcGwQr3hv/ceFnzdkXTFPskxZRzQWPoupDW46ThyrRqbM7nqAzK7sfuRV+YB53BgtP0QBF/qiEw=='
 });
 
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const opening=window.ppFirstPaint;
+let waiting=false;
+function explainDelay(){
+  if(waiting||!document.body||!opening||!session()?.user_id)return;
+  waiting=true;
+  const wrap=document.createElement('div');
+  wrap.setAttribute('role','status');wrap.setAttribute('data-pp-retry','');
+  wrap.style.cssText='visibility:visible;position:fixed;inset:0;z-index:2147483646;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px;text-align:center;color:var(--pp-ink,#232325);background:var(--pp-bg,white);font:16px/1.5 system-ui';
+  const detail=document.createElement('p');
+  detail.textContent='连接暂时中断，请重试。';
+  const retry=document.createElement('button');
+  retry.type='button';retry.textContent='重新连接';
+  retry.style.cssText='font:inherit;border:0;padding:12px 24px;border-radius:24px;color:var(--pp-bg,white);background:var(--pp-ink,#232325)';
+  retry.onclick=()=>location.reload();
+  const basic=document.createElement('button');
+  basic.type='button';basic.textContent='打开基础界面';
+  basic.style.cssText='font:inherit;color:inherit;padding:10px;background:none;border:none';
+  basic.onclick=()=>{wrap.remove();opening.finish()};
+  wrap.append(detail,retry,basic);document.body.append(wrap);
+  retry.focus({preventScroll:true});
+}
+
 async function optionalInterface() {
-  const id = session()?.user_id;
+  const id=session()?.user_id;
   if(!id){await signedAppearance();return}
-  if (!id || !crypto.subtle || !window.DecompressionStream) return;
-  // Avoid even starting the account client on stand-alone tools for other users.
-  const digest = await crypto.subtle.digest('SHA-256',new TextEncoder().encode('ui-r1/'+id));
-  const tag = Array.from(new Uint8Array(digest), n=>n.toString(16).padStart(2,'0')).join('');
-  if(tag !== 'cf09ff94b198b708720fd90961d5504a307cd7a25529ad101e351aa5ce771e41'){
-    try{sessionStorage.removeItem('pp.presentation.v6')}catch{}
+  if(!crypto.subtle||!window.DecompressionStream)return;
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('ui-r1/'+id));
+  const tag=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+  if(tag!=='cf09ff94b198b708720fd90961d5504a307cd7a25529ad101e351aa5ce771e41'){
+    try{sessionStorage.removeItem('pp.presentation.v7')}catch{}
     return;
   }
-  const page = location.pathname.split('/').pop() || 'index.html';
-  // Avoid flashing two competing start pages while restoring the session.
-  let cover, timer;
-  if(page==='index.html' && document.querySelector('#course-landing') && document.head){
-    cover=document.createElement('style');
-    cover.textContent='html:not(.pp-beta) body.course-home #course-landing{visibility:hidden}html:not(.pp-beta) body.course-home::after{content:"Pure Practice";position:fixed;inset:0;display:grid;place-items:center;color:var(--pp-ink);font:630 clamp(38px,10vw,80px)/1.1 system-ui;letter-spacing:-.055em;pointer-events:none}';
-    document.head.append(cover);
-    timer=setTimeout(()=>cover.remove(),2600);
-  }
-  try{
+  const page=location.pathname.split('/').pop()||'index.html';
+  let optedIn=true;
+  try{optedIn=JSON.parse(localStorage.getItem('pp.interface.r1:'+id))?.enabled!==false}catch{}
+  if(!optedIn&&page!=='account.html')return;
   const {account} = await import(page === 'index.html' ? './account-client.js?v=2' : './account-client.js');
-  await account.ready;
-  if(!session()){await signedAppearance();return}
-  // Only a performance shortcut. The RLS policy makes the decision using auth.uid().
-  if (account.user?.id !== id || account.user?.is_admin !== true) return;
-  const life = new AbortController();
-  const {signal} = life;
-  const current = () => !signal.aborted && account.user?.id === id &&
-    account.session?.user_id === id && session()?.user_id === id;
-  let mounted = false;
-  function end() {
-    if(signal.aborted) return;
+  opening?.claimed();
+  const life=new AbortController(),signal=life.signal;
+  const same=()=>!signal.aborted&&session()?.user_id===id&&account.session?.user_id===id;
+  const current=()=>same()&&account.user?.id===id&&account.user?.is_admin===true;
+  let mounted=false;
+  function end(){
+    if(signal.aborted)return;
     life.abort();
-    try{if(session()?.user_id!==id){for(const v of ['r4','r5','r6'])localStorage.removeItem('pp.local.art.'+v)}}catch{}
-    if(!mounted) return;
+    try{if(session()?.user_id!==id)for(const v of ['r4','r5','r6','r7'])localStorage.removeItem('pp.local.art.'+v)}catch{}
+    if(!mounted)return;
     document.documentElement.classList.remove('pp-beta');
-    // Prevent cached tabs from revealing a previous account's UI or notes.
     document.documentElement.style.visibility='hidden';
     location.replace('account.html');
   }
-  for(const name of ['logout','account-switch']) account.addEventListener(name,end,{signal});
-  const guard = () => { if(!current()) end(); };
-  window.addEventListener('storage', e=>{if(e.key===null||e.key===sessionKey)guard();},{signal});
+  for(const name of ['logout','account-switch'])account.addEventListener(name,end,{signal});
+  const guard=()=>{if(session()?.user_id!==id||(mounted&&!current()))end()};
+  window.addEventListener('storage',e=>{if(e.key===null||e.key===sessionKey)guard()},{signal});
   window.addEventListener('pageshow',guard,{signal});
   document.addEventListener('visibilitychange',guard,{signal});
-  if(!current()) return;
-  const response = await fetch(account.config.url+'/rest/v1/pp_ui_channel?select=release,payload,signature&release=in.(r1,r2,r3,r4,r5,r6)&order=release.desc&limit=1',{
-    headers:{apikey:account.config.key,Authorization:'Bearer '+account.session.access_token},
-    signal, cache:'no-store', credentials:'omit', referrerPolicy:'no-referrer', redirect:'error'
-  });
-  if(!response.ok || !current()) return;
-  const [item] = await response.json();
-  try{for(const v of ['r4','r5','r6'])if(item?.release!==v)localStorage.removeItem('pp.local.art.'+v)}catch{}
-  if(item?.release!=='r6'){try{sessionStorage.removeItem('pp.presentation.v6')}catch{}}
+  // Overlap the release request with the profile snapshot only for a current
+  // session. The response is never mounted before the verified profile arrives.
+  async function request(token){
+    if(!same()||!token||!account.config)return null;
+    const network=new AbortController();
+    const cancel=()=>network.abort();
+    signal.addEventListener('abort',cancel,{once:true});
+    const expiry=setTimeout(cancel,6500);
+    try{
+      const response=await fetch(account.config.url+'/rest/v1/pp_ui_channel?select=release,payload,signature&release=in.(r1,r2,r3,r4,r5,r6,r7)&order=release.desc&limit=1',{
+        headers:{apikey:account.config.key,Authorization:'Bearer '+token},
+        signal:network.signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'
+      });
+      if(!response.ok)return null;
+      const items=await response.json();
+      return Array.isArray(items)?items:null;
+    }catch{return null}finally{clearTimeout(expiry);signal.removeEventListener('abort',cancel)}
+  }
+  let settled=false;
+  const ready=Promise.resolve(account.ready).then(()=>{settled=true});
+  for(const ms of [12,25,55,110,200,350,500]){
+    if(settled||signal.aborted||account.config)break;
+    await Promise.race([ready,delay(ms)]);
+  }
+  const initial=account.session;
+  const early=!settled&&!account.user&&account.config&&same()&&initial.expires_at*1000>Date.now()+60000;
+  const ahead=early?request(initial.access_token):null;
+  let stall;
+  try{
+    await Promise.race([ready,new Promise(resolve=>{stall=setTimeout(resolve,26000)})]);
+    if(!settled){if(optedIn&&!signal.aborted&&session()?.user_id===id)explainDelay();return}
+  }finally{clearTimeout(stall)}
+  if(!session()){await signedAppearance();return}
+  if(!current()){
+    if(!signal.aborted&&session()?.user_id===id&&account.error&&optedIn)explainDelay();
+    return;
+  }
+  let rows=ahead?await ahead:null;
+  if(!current())return;
+  if(!rows||initial?.access_token!==account.session.access_token)rows=await request(account.session.access_token);
+  if(!rows&&!ahead&&current()){
+    await delay(160);
+    if(current())rows=await request(account.session.access_token);
+  }
+  if(!current())return;
+  if(!rows){if(optedIn)explainDelay();return}
+  const [item]=rows;
+  try{for(const v of ['r4','r5','r6','r7'])if(item?.release!==v)localStorage.removeItem('pp.local.art.'+v)}catch{}
+  if(item?.release!=='r7'){try{sessionStorage.removeItem('pp.presentation.v7')}catch{}}
   if(!item?.payload || item.payload.length > 500000 || !Object.hasOwn(releaseKeys,item.release)) return;
   const verificationKey = releaseKeys[item.release];
   const key = await crypto.subtle.importKey('spki',raw(verificationKey),algorithm,false,['verify']);
@@ -85,17 +137,15 @@ async function optionalInterface() {
     mounted = true;
     await mod.default({account,signal,page});
   } finally { URL.revokeObjectURL(url); }
-  } finally { if(cover){clearTimeout(timer);cover.remove()} }
-}
-optionalInterface().catch(()=>{ /* No access or unavailable: keep the standard interface. */ });
 
-// One navigation of presentation continuity after an opted-in user's own
-// sign-out. Only a signed stylesheet can cross this boundary, never JS,
+}
+optionalInterface().catch(()=>{}).finally(()=>{if(!waiting)opening?.finish()});
+
+// A short-lived presentation in the opted-in tab after sign-out. Only a signed stylesheet can cross this boundary, never JS,
 // profile fields or a token. No network, persistent flag or URL override.
 async function signedAppearance(){
-  const home=/\/(?:index\.html)?$/.test(location.pathname);
-  if(!home&&!location.pathname.endsWith('/account.html'))return;
-  const name='pp.presentation.v6';
+  const signin=location.pathname.endsWith('/account.html');
+  const name='pp.presentation.v7';
   const value=sessionStorage.getItem(name);
   if(!value)return;
   sessionStorage.removeItem(name);
@@ -103,22 +153,30 @@ async function signedAppearance(){
   const {css,signature,at}=JSON.parse(value);
   const valid=()=>Number.isSafeInteger(at)&&Date.now()>=at&&Date.now()-at<43200000&&!session();
   if(!valid()||typeof css!=='string'||typeof signature!=='string')return;
-  const key=await crypto.subtle.importKey('spki',raw(releaseKeys.r6),algorithm,false,['verify']);
-  const data=new TextEncoder().encode('presentation/v6\n'+css);
+  const key=await crypto.subtle.importKey('spki',raw(releaseKeys.r7),algorithm,false,['verify']);
+  const data=new TextEncoder().encode('presentation/v7\n'+css);
   if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,raw(signature),data)||!valid())return;
-  if(home){
-    // The original top-level sign-in form is the only credential UI.
-    // Carry the stylesheet exactly once, in this tab, never in the URL.
-    sessionStorage.setItem(name,value);
-    location.replace(location.hash==='#subjects'?'account.html?next=index.html%23subjects':'account.html');
+  // Keep the original sign-in page and local allowlist of return URLs.
+  sessionStorage.setItem(name,value);
+  if(!signin){
+    const deep=/\/(?:past|analysis)\.html$/.test(location.pathname);
+    const next=deep?location.pathname.split('/').pop()+location.search:'index.html#subjects';
+    waiting=true;
+    location.replace('account.html?next='+encodeURIComponent(next));
     return;
   }
   const style=document.createElement('style');
   style.textContent=css;
   document.head.append(style);
   const stop=()=>{style.remove();window.removeEventListener('storage',changed)};
-  const changed=e=>{if(e.key===sessionKey||e.key===null)stop()};
+  const changed=e=>{
+    if((e.type==='pageshow'||e.key===sessionKey||e.key===null)&&session()){
+      sessionStorage.removeItem(name);
+      stop();location.replace('index.html#subjects');
+    }
+  };
   window.addEventListener('storage',changed);
-  window.addEventListener('pagehide',stop,{once:true});
+  window.addEventListener('pageshow',changed);
+  window.addEventListener('pagehide',e=>{if(!e.persisted)stop()});
 }
 

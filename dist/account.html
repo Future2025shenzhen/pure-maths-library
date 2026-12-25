@@ -1,4 +1,30 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>个人账户 · Pure Practice</title><link rel="stylesheet" href="style.css?v=9"><link rel="stylesheet" href="account.css?v=6"><script type="module" src="account-page.js?v=16"></script><link rel="stylesheet" href="theme-minimal.css?v=11"><link rel="stylesheet" href="site-theme.css?v=4">
+<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8">
+<style id="pp-start-style">
+html[data-pp-opening] body{visibility:hidden!important}
+html[data-pp-opening] body> :not([data-pp-retry]){opacity:0!important;pointer-events:none!important}
+html[data-pp-opening]::before{content:"";position:fixed;z-index:2147483645;left:calc(50% - 10px);top:calc(50% - 10px);width:18px;height:18px;border:2px solid #8d887d44;border-top-color:#91887b;border-radius:50%;opacity:0;animation:pp-wait .85s linear .18s infinite}
+@keyframes pp-wait{0%{opacity:1;transform:rotate(0)}100%{opacity:1;transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){html[data-pp-opening]::before{animation:none;opacity:1}}
+</style>
+<script>
+/* First-paint coordination only. No authorization decisions here. */
+(()=>{try{
+ const root=document.documentElement;
+ const id=JSON.parse(localStorage.getItem('pure-account-session-v1'))?.user_id;
+ const eligible=id&&crypto.subtle&&window.DecompressionStream;
+ if(!eligible&&(id||!sessionStorage.getItem('pp.presentation.v7')))return;
+ if(eligible&&JSON.parse(localStorage.getItem('pp.interface.r1:'+id))?.enabled===false)return;
+ root.setAttribute('data-pp-opening','');
+ const finish=()=>{clearTimeout(limit);root.removeAttribute('data-pp-opening')};
+ const limit=setTimeout(finish,10000);
+ window.ppFirstPaint={finish,claimed(){clearTimeout(limit)}};
+ if(eligible)crypto.subtle.digest('SHA-256',new TextEncoder().encode('ui-r1/'+id)).then(sum=>{
+   if(Array.from(new Uint8Array(sum),n=>n.toString(16).padStart(2,'0')).join('')!=='cf09ff94b198b708720fd90961d5504a307cd7a25529ad101e351aa5ce771e41')finish();
+ },finish);
+}catch{document.documentElement.removeAttribute('data-pp-opening')}})();
+</script>
+<link rel="modulepreload" href="ui-channel.js?v=7">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>个人账户 · Pure Practice</title><link rel="stylesheet" href="style.css?v=9"><link rel="stylesheet" href="account.css?v=6"><script type="module" src="account-page.js?v=16"></script><link rel="stylesheet" href="theme-minimal.css?v=11"><link rel="stylesheet" href="site-theme.css?v=4">
 
 <script>try{if(localStorage.getItem("pp.appearance")==="dark")document.documentElement.dataset.ppTheme="dark"}catch{}</script>
 <link rel="stylesheet" href="pp-shell.css?v=3">
@@ -7,7 +33,7 @@
 <link rel="apple-touch-icon" href="pure-180.png">
 <meta name="apple-mobile-web-app-title" content="Pure Practice">
 <script defer src="pwa.js?v=1"></script>
-<script type="module" src="ui-channel.js?v=6"></script>
+<script type="module" src="ui-channel.js?v=7"></script>
 </head><body><header class="topbar"><a class="brand" href="index.html"><span>Pure Practice</span></a><nav><a class="nav-link" href="index.html">练习题库</a><a class="nav-link" href="past.html">历年真题</a></nav></header><main class="account-main" id="account-content"><h1>个人账户</h1><p>正在检查账户状态…</p><p class="account-small"><a href="past.html">访客浏览真题</a>　<a href="extra-papers.html?unit=P3&amp;view=archive">直接看整卷</a></p><p class="account-small"><a href="account.html">重新连接</a></p></main><section class="account-main data-guide" aria-labelledby="storage-heading">
  <h2 id="storage-heading">数据与备份</h2>
  <p>登录后可同步账户中的数学收藏、已做记录和练习卷。账户导出包括这些记录和题目备注。整卷成绩请在试卷分析里单独备份。</p>

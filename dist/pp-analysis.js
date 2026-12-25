@@ -201,7 +201,6 @@
       const group=e.target.closest('g[data-edit]');
       if(group)select(groups.indexOf(group));
     },true);
-    return ()=>gradeWatcher.disconnect();
   }
   // Keep the native inputs, identifiers and delegated listeners intact.
   // Closed filters always describe the actual selection, including custom dates.

@@ -21,17 +21,10 @@ if(root!==source){
   }
 }
 const bank=applyClassification(validateBank(json('bank')),json('classification'));
-const known=bank.questions.map(q=>q.id), active=bank.questions.filter(q=>!q.withdrawn).length;
-const all=[];
-for(const stage of Object.keys(bank.chapters)){
-  const questions=bank.questions.filter(q=>q.stage===stage);
-  const pack={version:bank.version,chapters:bank.chapters,questions,known,active};
-  assert(questions.length && questions.every(q=>q.chapterLinks.length));
-  const path='data/mock-'+stage+'.json';
-  put(path,JSON.stringify(pack));
-  all.push(...JSON.parse(get(path)).questions.map(q=>q.id));
-}
-assert.deepEqual(all.sort(),known.sort());
+// Prior question IDs still belong to historical account imports and backups.
+const known=bank.questions.map(q=>q.id);
+assert.equal(new Set(known).size,known.length);
+assert(bank.questions.every(q=>bank.chapters[q.stage] && q.chapterLinks.length));
 for(const page of ['past','index','extra-papers','analysis','books','physics-bank','cs-bank','answer','account']){
   const path=page+'.html';
   let html=get(path);
@@ -44,7 +37,7 @@ for(const page of ['past','index','extra-papers','analysis','books','physics-ban
   for(const [,name] of html.matchAll(/<script type="module" src="([\w.-]+[.]js)(?:[?][^"]*)?">/g)){
     for(const [,dep] of get(name).matchAll(/^import .*?from ['"]\.\/([\w.\-?=]+)['"]/gm))hints.add(dep);
   }
-  if(['index','past'].includes(page))hints.add('account-client.js');
+  if(page==='past')hints.add('account-client.js');
   if(page==='past')hints.add('note-store.js?v=9');
   const links=[...hints].filter(dep=>!html.includes('href="'+dep+'"')).map(dep=>'<link rel="modulepreload" href="'+dep+'">').join('');
   html=html.replace(/<meta charset="utf-8">/i,tag=>tag+links);

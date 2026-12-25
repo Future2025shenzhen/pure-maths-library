@@ -6,51 +6,36 @@
 <meta name="description" content="按学科和章节练习历年真题，下载试卷与评分标准，记录并分析考试成绩。">
 <link rel="stylesheet" href="style.css?v=9">
 
-<script>
-if(new URLSearchParams(location.search).get('course')==='maths'){
-  const unit=new URLSearchParams(location.search).get('stage');
-  if(!['#papers','#books'].includes(location.hash))document.documentElement.classList.add('mock-browser');
-  for(const [as,href] of [
-    ['font','assets/katex/fonts/KaTeX_Main-Regular.woff2'],
-    ['font','assets/katex/fonts/KaTeX_Math-Italic.woff2'],
-    ['fetch','data/mock-'+(['P1','P2','P3'].includes(unit)?unit:'P1')+'.json?v=16-1'],
-    ['script','assets/katex/katex.min.js'],['script','assets/katex/contrib/auto-render.min.js'],
-    ['module','app.js?v=25'],['module','mock-data.js?v=1']]){
-    const hint=document.createElement('link');
-    hint.rel=as==='module'?'modulepreload':'preload';
-    if(as!=='module')hint.as=as;
-    if(as==='fetch'||as==='font')hint.crossOrigin='anonymous';
-    hint.href=href;document.head.append(hint);
+<script id="legacy-destination">
+  const params=new URLSearchParams(location.search);
+  if(location.hash==='#books'){
+    location.replace('books.html');
+  }else if(params.get('course')==='maths'){
+    const units=['P1','P2','P3','P4','M1','S1'];
+    let unit=params.get('stage')?.toUpperCase();
+    if(!units.includes(unit)){
+      try{unit=JSON.parse(localStorage.getItem('pp.lastUnit'))}catch{}
+    }
+    const stage=units.includes(unit)?unit:'P3';
+    location.replace('past.html?stage='+stage+(location.hash==='#saved'?'&record=saved':''));
   }
-}
-</script><script type="module" src="entry.js?v=2"></script>
-<link rel="stylesheet" href="account.css?v=5"><link rel="stylesheet" href="theme-minimal.css?v=12"><link rel="stylesheet" href="exam-paper.css?v=13">
-<style>
-body.course-home>.topbar,body.course-home>.app-shell,body.course-home>dialog,body.course-home>#toast,body.course-home>.skip{display:none!important}
-#course-landing { display: none; min-height: 100dvh; padding: 0 clamp(18px, 4.5vw, 54px) 56px; background: var(--bg); color: var(--text); }
-body.course-home #course-landing { display: block; }
-body.books-view #sidebar{display:none}body.books-view .app-shell{grid-template-columns:minmax(0,1fr)}body.books-view .mock-only{display:none!important}.books-only{display:none}body.books-view .books-only{display:inline-flex}
-</style><script>if(location.hash==='#books')location.replace('books.html');if(new URLSearchParams(location.search).get('course')!=='maths')document.documentElement.classList.add('enter-course-home');</script><link rel="stylesheet" href="site-theme.css?v=4">
+</script>
+<script type="module" src="entry.js?v=3"></script>
+<link rel="stylesheet" href="account.css?v=6">
+<link rel="stylesheet" href="theme-minimal.css?v=12">
+<link rel="stylesheet" href="site-theme.css?v=4">
 <script async src="practice-start.js?v=3"></script>
 <script>try{if(localStorage.getItem("pp.appearance")==="dark")document.documentElement.dataset.ppTheme="dark"}catch{}</script>
 <link rel="stylesheet" href="pp-shell.css?v=3">
-<link rel="stylesheet" href="pp-home.css?v=3">
-<link rel="stylesheet" href="pp-study.css?v=2">
-<script defer src="pp-shell.js?v=1"></script>
-<script defer src="pp-home.js?v=3"></script>
-<script defer src="pp-study.js?v=2"></script>
+<link rel="stylesheet" href="pp-home.css?v=4">
+<script defer src="pp-shell.js?v=2"></script>
+<script defer src="pp-home.js?v=4"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="pure-180.png">
 <meta name="apple-mobile-web-app-title" content="Pure Practice">
 <script defer src="pwa.js?v=1"></script>
-<style>
-/* The folding toolbar is mounted when the first results arrive. */
-@media screen and (max-width:760px){
-  .mock-browser .app-shell:has(#main-view>.loading)::before{content:"";display:block;height:50px}
-}
-</style>
 </head>
-<body><section id="course-landing" aria-label="选择学习课程">
+<body class="course-home"><section id="course-landing" aria-label="选择学习课程">
 <div class="pp-air" aria-hidden="true"><i></i><i></i></div>
 <header class="pp-head">
  <div class="pp-home-bar">
@@ -66,7 +51,7 @@ body.books-view #sidebar{display:none}body.books-view .app-shell{grid-template-c
   </nav>
   <div class="pp-trailing">
     <button type="button" id="pp-appearance" class="pp-round" aria-label="切换深色外观"></button>
-    <a id="course-account-link" class="account-link" href="account.html">登录 / 注册</a>
+    <a id="cloud-account-link" class="account-link" href="account.html">登录 / 注册</a>
   </div>
  </div>
 </header>
@@ -133,7 +118,6 @@ body.books-view #sidebar{display:none}body.books-view .app-shell{grid-template-c
     <a href="extra-papers.html?unit=P3&amp;view=archive" data-section="archive">历年整卷</a>
     <a href="answer.html?subject=physics" data-section="write">在线答题</a>
     <a href="account.html">账户设置</a>
-    <a href="index.html?course=maths">模拟题</a>
   </div>
   <span id="pp-live" role="status" hidden></span>
   <dialog id="pp-panel" aria-labelledby="pp-title">
@@ -144,15 +128,5 @@ body.books-view #sidebar{display:none}body.books-view .app-shell{grid-template-c
       <div id="pp-panel-list"></div>
     </div>
   </dialog>
-</main></section><script>if(document.documentElement.classList.contains('enter-course-home'))document.body.classList.add('course-home');</script>
-<a class="skip" href="#content">跳到题目内容</a>
-<header class="topbar"><a class="brand" href="index.html" aria-label="Pure Practice 首页"><span>Pure Practice</span></a><nav aria-label="模拟题导航"><a class="nav-link" href="past.html">← 返回真题</a><button data-view="library" class="nav active">模拟题</button><button data-view="saved" class="nav">模拟题收藏 <span id="saved-count">0</span></button><button data-view="papers" class="nav">组卷</button></nav><button id="settings" class="text-button" aria-label="个人记录与备份" title="个人记录与备份">记录</button><a id="cloud-account-link" class="account-link" href="account.html">登录 / 注册</a></header>
-<div class="app-shell pp-study">
-<aside id="sidebar" aria-label="题目筛选"><div class="aside-head"><span>筛选</span><button id="close-filters" class="icon-button mobile-only" aria-label="关闭筛选">×</button></div><h2>阶段与章节</h2><div id="stage-switch" class="stage-switch" role="group" aria-label="阶段"><button data-stage="P1">P1</button><button data-stage="P2">P2</button><button data-stage="P3" class="selected">P3</button></div><div class="chapter-heading"><h3>章节</h3><div><button id="all-chapters" class="text-button">全选</button><button id="clear-chapters" class="text-button">清空</button></div></div><div id="chapters"></div><label class="scope-toggle"><input type="checkbox" id="allow-cross-chapter" checked>允许跨章节</label><label class="filter-label" for="kind">知识点</label><select id="kind"><option value="">全部题型</option></select><label class="filter-label" for="status">做题状态</label><select id="status"><option value="all">全部题目</option><option value="undone">未做</option><option value="done">已做</option></select><button id="reset" class="reset-button">重置筛选</button><div class="local-note">收藏与已做记录保存在本机</div></aside>
-<main id="content" tabindex="-1"><div id="main-view"><div class="loading">正在载入题库…</div></div></main>
-</div>
-<div id="toast" role="status" aria-live="polite"></div>
-<dialog id="personal-dialog"><div class="dialog-head"><h2>个人记录</h2><button class="icon-button" data-close="personal-dialog" aria-label="关闭">×</button></div><p>收藏与已做状态保存在当前浏览器。没有账号或云端同步；清除浏览器数据会删除这些记录。</p><div id="personal-stats" class="personal-stats"></div><div class="button-row"><button id="export-state" class="primary">导出备份</button><label class="button secondary" for="import-file">导入备份</label><input type="file" id="import-file" accept="application/json,.json" hidden></div><p class="tiny">导入将合并有效题目 ID，不会清空现有记录。“已做”仅表示完成过，不代表答对。</p></dialog>
-<dialog id="pdf-dialog"><div class="pdf-head"><strong id="pdf-title">教材</strong><a id="pdf-original" target="_blank" rel="noopener">原文件 ↗</a><button id="pdf-fullscreen" class="secondary">全屏阅读</button><button class="icon-button" data-close="pdf-dialog" aria-label="关闭教材">×</button></div><div class="pdf-toolbar"><button id="pdf-prev" class="secondary" aria-label="上一页">←</button><label>页码 <input type="number" id="pdf-page" min="1" value="1"></label><span id="pdf-total"></span><button id="pdf-next" class="secondary" aria-label="下一页">→</button><button id="pdf-out" class="secondary" aria-label="缩小">−</button><span id="pdf-zoom">适合宽度</span><button id="pdf-in" class="secondary" aria-label="放大">+</button></div><div id="pdf-scroll"><div id="pdf-message" role="status"></div><canvas id="pdf-canvas" aria-label="教材页面"></canvas></div></dialog>
-<dialog id="report-dialog"><div class="dialog-head"><h2>资料与质量记录</h2><button class="icon-button" data-close="report-dialog" aria-label="关闭">×</button></div><div id="quality-content"></div></dialog>
+</main></section>
 </body></html>

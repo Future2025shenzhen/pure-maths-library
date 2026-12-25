@@ -121,8 +121,7 @@
       mode='write';run=p.get('run');
       if(!['physics','cs'].includes(subject))return;
       if(!run&&read(key())?.run)return;
-    }else if(p.get('course')==='maths'){subject='math';mode='mock'}
-    else return;
+    }else return;
     if(!groups.includes(subject))return;
     if(subject==='math'&&units.includes(unit))write('pp.lastUnit',unit);
     write(key(),{subject,mode,unit,run});

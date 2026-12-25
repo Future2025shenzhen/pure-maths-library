@@ -1,7 +1,7 @@
 name: Publish maths library
 on:
   push:
-    branches: [main, feature/remove-review-center-20261224]
+    branches: [main, feature/remove-math-mock-20261225]
   workflow_dispatch:
     inputs:
       mode:
@@ -30,7 +30,7 @@ jobs:
           mode=full
           if [[ -n "$MANUAL" ]]; then
             mode=$MANUAL
-          elif [[ "$GITHUB_REF_NAME" == feature/remove-review-center-20261224 || "$BEFORE" == 737c1c9a56c4be1bc84add9b488657c26b82240b ]]; then
+          elif [[ "$GITHUB_REF_NAME" == feature/remove-math-mock-20261225 || "$BEFORE" == 4e528de641cb24e4682508d43cb5a4e90f2cec49 ]]; then
             mode=upgrade
           fi
           echo "value=$mode" >> "$GITHUB_OUTPUT"
@@ -88,7 +88,11 @@ jobs:
         run: node scripts/prepare-interface.mjs
       - name: Validate all entry points and offline resources
         if: steps.mode.outputs.value != 'rollback'
-        run: node scripts/test-release.mjs
+        run: |
+          # Exclude retired UI bundles from staging only. Keep the original
+          # catalogue for legacy import and the independent past-paper bank.
+          rm -f dist/app.js dist/mock-data.js dist/data/mock-{P1,P2,P3}.json
+          node scripts/test-release.mjs
       - name: Verify all answer forms, chapter ranges and original paper links
         run: |
           node scripts/test-answer-sheets.mjs --catalogue

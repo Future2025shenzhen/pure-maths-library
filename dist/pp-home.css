@@ -158,4 +158,3 @@ html:has(#pp-panel[open]){overflow:hidden}
 #course-landing .pp-next a{display:inline-flex;align-items:center;color:var(--pp-blue);min-height:44px;font-size:.955rem;font-weight:520}
 #course-landing .pp-next a:hover{text-decoration:underline;text-underline-offset:4px}
 #course-landing .pp-links a{min-height:44px}
-@media(max-width:370px){#course-landing .pp-links{display:grid;grid-template-columns:repeat(2,1fr);text-align:center}#course-landing .pp-links a:nth-child(odd):before{display:none}}

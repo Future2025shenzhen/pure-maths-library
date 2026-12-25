@@ -18,12 +18,11 @@ const manifest=json('manifest.webmanifest');
 assert.equal(manifest.scope,'./');
 for(const icon of manifest.icons)assert(statSync('dist/'+icon.src).size>0);
 const bank=json('data/bank.json');
-const ids=bank.questions.map(q=>q.id).sort();
-for(const stage of ['P1','P2','P3']){
-  const pack=json('data/mock-'+stage+'.json');
-  assert.deepEqual(pack.known.sort(),ids);
-  assert(pack.questions.every(q=>q.stage===stage));
+const ids=new Set(bank.questions.map(q=>q.id));
+assert.equal(ids.size,bank.questions.length);
+for(const path of ['app.js','mock-data.js','data/mock-P1.json','data/mock-P2.json','data/mock-P3.json']){
+  assert(!existsSync('dist/'+path),path+' should stay out of published files');
 }
 assert(!existsSync('dist/review.js')&&!existsSync('dist/review-data.js'));
 assert(!existsSync('dist/data/review-index.json'));
-console.log('Offline book sizes and launch paths OK.',ids.length,'mock IDs checked.');
+console.log('Offline book sizes and launch paths OK.',ids.size,'historical IDs preserved.');

@@ -37,7 +37,6 @@
   }
   const getUnit=()=>units.includes(read('pp.lastUnit'))?read('pp.lastUnit'):'P3';
   function link(subject,mode,u=unit){
-    if(mode==='mock')return 'index.html?course=maths';
     if(mode==='write')return 'answer.html?subject='+subject;
     if(subject==='math'){
       if(mode==='archive')return 'extra-papers.html?unit='+u+'&view=archive';
@@ -50,13 +49,14 @@
   function resume(){
     unit=getUnit();
     const button=$('pp-resume');
-    const recent=read(key()),valid=recent&&groups.includes(recent.subject);
+    const recent=read(key()),valid=recent&&groups.includes(recent.subject)&&
+      ['practice','saved','archive','write'].includes(recent.mode);
     const subject=valid?recent.subject:'math';
     const mode=valid?recent.mode:'practice';
     const item=catalogue.get(subject);
     let href=link(subject,mode);
     let verb=valid?({saved:'继续复习',archive:'查看整卷',write:'在线答题'}[mode]||'继续练习'):'开始练习';
-    let text=subject==='math'?(mode==='mock'?'数学 · 模拟题':'数学 · '+unit):subject==='cambridge-maths'?'剑桥数学':item.name;
+    let text=subject==='math'?'数学 · '+unit:subject==='cambridge-maths'?'剑桥数学':item.name;
     if(mode==='write'&&/^[a-z0-9-]{4,64}$/i.test(recent.run||'')){
       const run=read('pure-sheets-v1:'+owner()+':'+subject+':'+recent.run);
       if(run?.id===recent.run&&Array.isArray(run.ids)&&run.ids.length){
@@ -136,7 +136,7 @@
           if(match('爱德思 数学 Edexcel IAL '+u+' '+label))options.push([u+' · '+label,'数学',url]);
         }
       }
-      for(const entry of [['数学教材','P1 · P2 · P3','books.html'],['数学模拟题','原创题库',link('math','mock')],['个人账户','登录与备份','account.html']]){
+      for(const entry of [['数学教材','P1 · P2 · P3','books.html'],['个人账户','登录与备份','account.html']]){
         if(match(entry[0]+' '+entry[1]))options.push(entry);
       }
       const group=[];
@@ -158,9 +158,6 @@
       row('物理','0625',link('physics','write'));
       row('计算机科学','0478',link('cs','write'));
     }else{
-      if(mode==='saved'){
-        row('数学模拟题','收藏夹','index.html?course=maths#saved');
-      }
       addLabel('爱德思数学');
       const shortcuts=document.createElement('div');shortcuts.className='pp-shortcuts';
       for(const u of units){
@@ -173,7 +170,6 @@
         if(id==='math')continue;
         row(id==='cambridge-maths'?'剑桥数学':name,code,link(id,mode));
       }
-      if(mode==='practice')row('数学模拟题','原创题库',link('math','mock'));
     }
     list.scrollTop=0;
     play(list,[{opacity:.38,transform:'translateY(6px)'},{opacity:1,transform:'none'}],250);

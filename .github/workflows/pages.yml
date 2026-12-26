@@ -1,7 +1,7 @@
 name: Publish maths library
 on:
   push:
-    branches: [main, feature/prism-silver-20261226]
+    branches: [main, feature/silver-page-turn-20261226]
   workflow_dispatch:
     inputs:
       mode:
@@ -30,7 +30,7 @@ jobs:
           mode=full
           if [[ -n "$MANUAL" ]]; then
             mode=$MANUAL
-          elif [[ "$GITHUB_REF_NAME" == feature/prism-silver-20261226 || "$BEFORE" == eb03541459d3ee1a0a06a8ab3cb8cc9228f8fd78 ]]; then
+          elif [[ "$GITHUB_REF_NAME" == feature/silver-page-turn-20261226 || "$BEFORE" == 815466d01a9da49ec4f5ee4eb8d9ccc51aebb89b ]]; then
             mode=upgrade
           fi
           echo "value=$mode" >> "$GITHUB_OUTPUT"

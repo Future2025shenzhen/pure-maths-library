@@ -12,20 +12,16 @@ html[data-pp-opening]:not([data-pp-moving])::before{content:"";position:fixed;z-
 (()=>{try{
  const root=document.documentElement;
  const id=JSON.parse(localStorage.getItem('pure-account-session-v1'))?.user_id;
- const eligible=id&&crypto.subtle&&window.DecompressionStream;
- if(!eligible&&(id||!sessionStorage.getItem('pp.presentation.v8')))return;
- if(eligible&&JSON.parse(localStorage.getItem('pp.interface.r1:'+id))?.enabled===false)return;
+ if(id&&JSON.parse(localStorage.getItem('pp.interface.r1:'+id))?.enabled===false)return;
  root.setAttribute('data-pp-opening','');
  const finish=()=>{clearTimeout(limit);window.ppFirstPaint?.clear?.();root.removeAttribute('data-pp-opening')};
  const limit=setTimeout(finish,10000);
- window.ppFirstPaint={finish,claimed(){clearTimeout(limit)}};
- if(eligible)window.ppFirstPaint.matches=crypto.subtle.digest('SHA-256',new TextEncoder().encode('ui-r1/'+id)).then(sum=>{
-   const match=Array.from(new Uint8Array(sum),n=>n.toString(16).padStart(2,'0')).join('')==='cf09ff94b198b708720fd90961d5504a307cd7a25529ad101e351aa5ce771e41';
-   if(!match)finish();return match;
- },()=>{finish();return false});
+ window.ppFirstPaint={finish};
+ if(id)window.ppFirstPaint.matches=Promise.resolve(true);
 }catch{document.documentElement.removeAttribute('data-pp-opening')}})();
 </script>
-<link rel="modulepreload" href="ui-channel.js?v=15">
+<link rel="modulepreload" href="ui-channel.js?v=16">
+<link rel="modulepreload" href="ui-release-r15.js">
 <script async src="pp-arrival.js?v=8"></script>
 <script defer src="practice-start.js?v=3"></script><link rel="modulepreload" href="account-client.js"><link rel="modulepreload" href="year-picker.js?v=2"><link rel="modulepreload" href="core.js?v=15"><link rel="modulepreload" href="pdf-crops.js?v=5"><link rel="modulepreload" href="continuous-pdf.js?v=5"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><title>历年真题 · Pure Practice</title><meta name="description" content="2019年至2026年6月P1、P2、P3、P4、S1、M1逐题练习、完整原卷与官方评分标准。"><link rel="stylesheet" href="style.css?v=9"><link rel="stylesheet" href="past.css?v=32"><script type="module" src="past.js?v=57"></script><link rel="stylesheet" href="account.css?v=5"><link rel="stylesheet" href="theme-minimal.css?v=12"><link rel="stylesheet" href="exam-paper.css?v=13">
 <link rel="stylesheet" href="site-theme.css?v=4">
@@ -39,9 +35,9 @@ html[data-pp-opening]:not([data-pp-moving])::before{content:"";position:fixed;z-
 <link rel="apple-touch-icon" sizes="180x180" href="pure-180.png?v=3">
 <meta name="apple-mobile-web-app-title" content="Pure Practice">
 <script defer src="pwa.js?v=1"></script>
-<script type="module" src="ui-channel.js?v=15"></script>
+<script type="module" src="ui-channel.js?v=16"></script>
 <script>
-// Keep navigation interactive during an opted-in multi-document change.
+// Keep navigation interactive during a multi-document change.
 // This runs after the default style so the transition cannot snapshot the tray.
 (()=>{
   const start=window.ppFirstPaint;
@@ -51,8 +47,7 @@ html[data-pp-opening]:not([data-pp-moving])::before{content:"";position:fixed;z-
     style.textContent='@view-transition{navigation:none}';
     document.head.append(style);
   };
-  if(start.matches)start.matches.then(ok=>{if(ok)retain()});
-  else if(!localStorage.getItem('pure-account-session-v1'))retain();
+  retain();
 })();
 </script>
 </head><body class="past-page">

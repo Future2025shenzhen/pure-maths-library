@@ -19,8 +19,6 @@ async function displayLocal(){
     return s?.user_id===uid&&s.access_token===session.access_token&&Date.now()<exp&&read(pref)?.enabled!==false&&localStorage.getItem(slot)===asset;
   };
   if(!valid())return;
-  const digest=await crypto.subtle.digest('SHA-256',utf('ui-r1/'+uid));
-  if(Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('')!=='cf09ff94b198b708720fd90961d5504a307cd7a25529ad101e351aa5ce771e41')return;
   const {iv,body,signature}=JSON.parse(asset);
   const material=await crypto.subtle.importKey('raw',utf(session.access_token),'HKDF',false,['deriveKey']);
   const secret=await crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:bytes(iv),info:utf(slot)},material,{name:'AES-GCM',length:256},false,['decrypt']);

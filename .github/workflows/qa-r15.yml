@@ -1,0 +1,29 @@
+name: Check r15 browser views
+on:
+  push:
+    branches: [qa/r15-browser-20261226]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check account isolation and compare r15 screens
+        run: |
+          set -eu
+          cp dist/ui-release-r15.js dist/reference.mjs
+          patch dist/reference.mjs < scripts/qa-r15.diff
+          echo "$(cat scripts/qa-r15.sum)  dist/reference.mjs" | sha256sum -c -
+          python3 -m venv "$RUNNER_TEMP/pw"
+          "$RUNNER_TEMP/pw/bin/pip" install -q playwright==1.56.0
+          python3 -m http.server --directory dist 8351 --bind 127.0.0.1 > "$RUNNER_TEMP/web.log" 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          result=0
+          "$RUNNER_TEMP/pw/bin/python" scripts/qa-r15.py || result=1
+          "$RUNNER_TEMP/pw/bin/python" scripts/qa-r15.py pages || result=1
+          exit "$result"

@@ -65,6 +65,21 @@ html[data-pp-opening]:not([data-pp-moving])::before{content:"";position:fixed;z-
 }
 </style>
 <script type="module" src="ui-channel.js?v=8"></script>
+<script>
+// Keep navigation interactive during an opted-in multi-document change.
+// This runs after the default style so the transition cannot snapshot the tray.
+(()=>{
+  const start=window.ppFirstPaint;
+  if(!start)return;
+  const retain=()=>{
+    const style=document.createElement('style');
+    style.textContent='@view-transition{navigation:none}';
+    document.head.append(style);
+  };
+  if(start.matches)start.matches.then(ok=>{if(ok)retain()});
+  else if(!localStorage.getItem('pure-account-session-v1'))retain();
+})();
+</script>
 </head>
 <body>
 <header class="topbar study-topbar">

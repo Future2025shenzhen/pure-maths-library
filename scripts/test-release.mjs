@@ -16,7 +16,14 @@ for(const page of ['analysis','extra-papers'])assert(text(page+'.html').includes
 for(const path of ['assets/pdfjs/pdf.mjs','assets/pdfjs/pdf.worker.mjs','sw.js','data/review-pages.json','data/extra-practice-chemistry.json'])assert(statSync('dist/'+path).size);
 const manifest=json('manifest.webmanifest');
 assert.equal(manifest.scope,'./');
-for(const icon of manifest.icons)assert(statSync('dist/'+icon.src).size>0);
+// Ignore the cache revision when checking the actual file on disk.
+function checkIcon(src,sizes){
+  const bytes=readFileSync('dist/'+src.split('?')[0]);
+  assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a',src);
+  assert.equal(bytes.readUInt32BE(16)+'x'+bytes.readUInt32BE(20),sizes,src);
+}
+checkIcon('pure-180.png','180x180');
+for(const icon of manifest.icons)checkIcon(icon.src,icon.sizes);
 const bank=json('data/bank.json');
 const ids=new Set(bank.questions.map(q=>q.id));
 assert.equal(ids.size,bank.questions.length);

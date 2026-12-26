@@ -1,7 +1,7 @@
 name: Publish maths library
 on:
   push:
-    branches: [main, feature/local-wave-20261226]
+    branches: [main, feature/blue-continuity-20261226]
   workflow_dispatch:
     inputs:
       mode:
@@ -30,7 +30,7 @@ jobs:
           mode=full
           if [[ -n "$MANUAL" ]]; then
             mode=$MANUAL
-          elif [[ "$GITHUB_REF_NAME" == feature/local-wave-20261226 || "$BEFORE" == 00ee94feeb18b6efedaaf3c6ff5d12d42e51c96d ]]; then
+          elif [[ "$GITHUB_REF_NAME" == feature/blue-continuity-20261226 || "$BEFORE" == daa8254dbea42cce642247a6bf5a0a5498e835ce ]]; then
             mode=upgrade
           fi
           echo "value=$mode" >> "$GITHUB_OUTPUT"

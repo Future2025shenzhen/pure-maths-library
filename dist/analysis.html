@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <style id="pp-start-style">
+html[data-pp-moving] body>[data-pp-arrival]{visibility:visible!important;pointer-events:auto!important;position:fixed;inset:0;z-index:2147483647}
 html[data-pp-opening] body{visibility:hidden!important}
-html[data-pp-opening] body> :not([data-pp-retry]){opacity:0!important;pointer-events:none!important}
-html[data-pp-opening]::before{content:"";position:fixed;z-index:2147483645;left:calc(50% - 10px);top:calc(50% - 10px);width:18px;height:18px;border:2px solid #8d887d44;border-top-color:#91887b;border-radius:50%;opacity:0;animation:pp-wait .85s linear .18s infinite}
+html[data-pp-opening] body> :not([data-pp-retry]):not([data-pp-arrival]){opacity:0!important;pointer-events:none!important}
+html[data-pp-opening]:not([data-pp-moving])::before{content:"";position:fixed;z-index:2147483645;left:calc(50% - 10px);top:calc(50% - 10px);width:18px;height:18px;border:2px solid #8d887d44;border-top-color:#91887b;border-radius:50%;opacity:0;animation:pp-wait .85s linear .18s infinite}
 @keyframes pp-wait{0%{opacity:1;transform:rotate(0)}100%{opacity:1;transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){html[data-pp-opening]::before{animation:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){html[data-pp-opening]:not([data-pp-moving])::before{animation:none;opacity:1}}
 </style>
 <script>
 /* First-paint coordination only. No authorization decisions here. */
@@ -15,18 +16,20 @@ html[data-pp-opening]::before{content:"";position:fixed;z-index:2147483645;left:
  const root=document.documentElement;
  const id=JSON.parse(localStorage.getItem('pure-account-session-v1'))?.user_id;
  const eligible=id&&crypto.subtle&&window.DecompressionStream;
- if(!eligible&&(id||!sessionStorage.getItem('pp.presentation.v7')))return;
+ if(!eligible&&(id||!sessionStorage.getItem('pp.presentation.v8')))return;
  if(eligible&&JSON.parse(localStorage.getItem('pp.interface.r1:'+id))?.enabled===false)return;
  root.setAttribute('data-pp-opening','');
- const finish=()=>{clearTimeout(limit);root.removeAttribute('data-pp-opening')};
+ const finish=()=>{clearTimeout(limit);window.ppFirstPaint?.clear?.();root.removeAttribute('data-pp-opening')};
  const limit=setTimeout(finish,10000);
  window.ppFirstPaint={finish,claimed(){clearTimeout(limit)}};
- if(eligible)crypto.subtle.digest('SHA-256',new TextEncoder().encode('ui-r1/'+id)).then(sum=>{
-   if(Array.from(new Uint8Array(sum),n=>n.toString(16).padStart(2,'0')).join('')!=='cf09ff94b198b708720fd90961d5504a307cd7a25529ad101e351aa5ce771e41')finish();
- },finish);
+ if(eligible)window.ppFirstPaint.matches=crypto.subtle.digest('SHA-256',new TextEncoder().encode('ui-r1/'+id)).then(sum=>{
+   const match=Array.from(new Uint8Array(sum),n=>n.toString(16).padStart(2,'0')).join('')==='cf09ff94b198b708720fd90961d5504a307cd7a25529ad101e351aa5ce771e41';
+   if(!match)finish();return match;
+ },()=>{finish();return false});
 }catch{document.documentElement.removeAttribute('data-pp-opening')}})();
 </script>
-<link rel="modulepreload" href="ui-channel.js?v=7">
+<link rel="modulepreload" href="ui-channel.js?v=8">
+<script async src="pp-arrival.js?v=8"></script>
 
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#ffffff">
@@ -59,7 +62,7 @@ html[data-pp-opening]::before{content:"";position:fixed;z-index:2147483645;left:
 <link rel="apple-touch-icon" href="pure-180.png">
 <meta name="apple-mobile-web-app-title" content="Pure Practice">
 <script defer src="pwa.js?v=1"></script>
-<script type="module" src="ui-channel.js?v=7"></script>
+<script type="module" src="ui-channel.js?v=8"></script>
 </head>
 <body class="analysis">
 <header class="topbar study-topbar">

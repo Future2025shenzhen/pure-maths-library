@@ -1,7 +1,7 @@
 name: Publish maths library
 on:
   push:
-    branches: [main, feature/account-channel-r7-20261226]
+    branches: [main, feature/account-channel-r8-20261226]
   workflow_dispatch:
     inputs:
       mode:
@@ -30,7 +30,7 @@ jobs:
           mode=full
           if [[ -n "$MANUAL" ]]; then
             mode=$MANUAL
-          elif [[ "$GITHUB_REF_NAME" == feature/account-channel-r7-20261226 || "$BEFORE" == e7736e5782e527677992c4e82d373fc0ebba3bcc ]]; then
+          elif [[ "$GITHUB_REF_NAME" == feature/account-channel-r8-20261226 || "$BEFORE" == b00e18672fb0452411e2bdf2d5522654da8bde5b ]]; then
             mode=upgrade
           fi
           echo "value=$mode" >> "$GITHUB_OUTPUT"

@@ -33,6 +33,8 @@ for(const page of ['past','index','extra-papers','analysis','books','physics-ban
   if(startup.test(html)){
     html=html.replace(startup,'').replace(/<meta charset="utf-8">/i,tag=>tag+'<script>'+get('practice-start.js')+'</script>');
   }
+  // Keep the navigation frame available even while a page module downloads.
+  html=html.replace('<script async src="pp-arrival.js?v=8"></script>',()=>'<script>'+get('pp-arrival.js')+'</script>');
   const hints=new Set();
   for(const [,name] of html.matchAll(/<script type="module" src="([\w.-]+[.]js)(?:[?][^"]*)?">/g)){
     for(const [,dep] of get(name).matchAll(/^import .*?from ['"]\.\/([\w.\-?=]+)['"]/gm))hints.add(dep);

@@ -1,9 +1,9 @@
 // Optional local decoration. This offline entry never requests accounts or content.
 // The offline reader is independent of the decoration and works even on failure.
-const slot='pp.local.art.r7';
+const slot='pp.local.art.r8';
 const auth='pure-account-session-v1';
 const read=name=>{try{return JSON.parse(localStorage.getItem(name))}catch{return null}};
-const key='MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAESAMpLvyLk1F1+k+ct7Sx5wKE4BVa4v0JHhEgM+ofOqOGz15/Ml6vvU63Uhjw8nykxNH2gwqJWjxFegurUoUCqg==';
+const key='MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEuPrV26Zui70jnIGOOvNQ53ODc/F0psv8zlydFr0b105McYxfZI3NLQ0dJdBtRnx8uWrEj8qV6b+7WCjCCH0a9w==';
 const bytes=s=>Uint8Array.from(atob(s),v=>v.charCodeAt(0));
 const utf=s=>new TextEncoder().encode(s);
 async function displayLocal(){

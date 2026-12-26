@@ -3,8 +3,8 @@
 const scope=self.registration.scope;
 const absolute=path=>new URL(path,scope).href;
 const prefix='pure-practice:shell:'+scope+':';
-const shell=prefix+'6';
-const files=['offline.html','local-surface.js?v=7','offline.js?v=1','pp-shell.css?v=3','offline.css?v=1','pwa.js?v=1','manifest.webmanifest','pure-192.png'];
+const shell=prefix+'7';
+const files=['offline.html','local-surface.js?v=8','offline.js?v=1','pp-shell.css?v=3','offline.css?v=1','pwa.js?v=1','manifest.webmanifest','pure-192.png'];
 const resources=new Set(files.map(absolute));
 const reader=new Set(['continuous-pdf.js?v=5','assets/pdfjs/pdf.mjs','assets/pdfjs/pdf.worker.mjs'].map(absolute));
 self.addEventListener('install',e=>{

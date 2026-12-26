@@ -1,10 +1,11 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <style id="pp-start-style">
+html[data-pp-moving] body>[data-pp-arrival]{visibility:visible!important;pointer-events:auto!important;position:fixed;inset:0;z-index:2147483647}
 html[data-pp-opening] body{visibility:hidden!important}
-html[data-pp-opening] body> :not([data-pp-retry]){opacity:0!important;pointer-events:none!important}
-html[data-pp-opening]::before{content:"";position:fixed;z-index:2147483645;left:calc(50% - 10px);top:calc(50% - 10px);width:18px;height:18px;border:2px solid #8d887d44;border-top-color:#91887b;border-radius:50%;opacity:0;animation:pp-wait .85s linear .18s infinite}
+html[data-pp-opening] body> :not([data-pp-retry]):not([data-pp-arrival]){opacity:0!important;pointer-events:none!important}
+html[data-pp-opening]:not([data-pp-moving])::before{content:"";position:fixed;z-index:2147483645;left:calc(50% - 10px);top:calc(50% - 10px);width:18px;height:18px;border:2px solid #8d887d44;border-top-color:#91887b;border-radius:50%;opacity:0;animation:pp-wait .85s linear .18s infinite}
 @keyframes pp-wait{0%{opacity:1;transform:rotate(0)}100%{opacity:1;transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){html[data-pp-opening]::before{animation:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){html[data-pp-opening]:not([data-pp-moving])::before{animation:none;opacity:1}}
 </style>
 <script>
 /* First-paint coordination only. No authorization decisions here. */
@@ -12,18 +13,20 @@ html[data-pp-opening]::before{content:"";position:fixed;z-index:2147483645;left:
  const root=document.documentElement;
  const id=JSON.parse(localStorage.getItem('pure-account-session-v1'))?.user_id;
  const eligible=id&&crypto.subtle&&window.DecompressionStream;
- if(!eligible&&(id||!sessionStorage.getItem('pp.presentation.v7')))return;
+ if(!eligible&&(id||!sessionStorage.getItem('pp.presentation.v8')))return;
  if(eligible&&JSON.parse(localStorage.getItem('pp.interface.r1:'+id))?.enabled===false)return;
  root.setAttribute('data-pp-opening','');
- const finish=()=>{clearTimeout(limit);root.removeAttribute('data-pp-opening')};
+ const finish=()=>{clearTimeout(limit);window.ppFirstPaint?.clear?.();root.removeAttribute('data-pp-opening')};
  const limit=setTimeout(finish,10000);
  window.ppFirstPaint={finish,claimed(){clearTimeout(limit)}};
- if(eligible)crypto.subtle.digest('SHA-256',new TextEncoder().encode('ui-r1/'+id)).then(sum=>{
-   if(Array.from(new Uint8Array(sum),n=>n.toString(16).padStart(2,'0')).join('')!=='cf09ff94b198b708720fd90961d5504a307cd7a25529ad101e351aa5ce771e41')finish();
- },finish);
+ if(eligible)window.ppFirstPaint.matches=crypto.subtle.digest('SHA-256',new TextEncoder().encode('ui-r1/'+id)).then(sum=>{
+   const match=Array.from(new Uint8Array(sum),n=>n.toString(16).padStart(2,'0')).join('')==='cf09ff94b198b708720fd90961d5504a307cd7a25529ad101e351aa5ce771e41';
+   if(!match)finish();return match;
+ },()=>{finish();return false});
 }catch{document.documentElement.removeAttribute('data-pp-opening')}})();
 </script>
-<link rel="modulepreload" href="ui-channel.js?v=7">
+<link rel="modulepreload" href="ui-channel.js?v=8">
+<script async src="pp-arrival.js?v=8"></script>
 <script defer src="practice-start.js?v=3"></script><link rel="modulepreload" href="account-client.js"><link rel="modulepreload" href="year-picker.js?v=2"><link rel="modulepreload" href="core.js?v=15"><link rel="modulepreload" href="pdf-crops.js?v=6"><link rel="modulepreload" href="continuous-pdf.js?v=5"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><title>计算机科学真题题库 · Pure Practice</title><meta name="description" content="Cambridge IGCSE Computer Science 0478 逐题真题题库与官方评分标准。"><link rel="stylesheet" href="style.css?v=9"><link rel="stylesheet" href="past.css?v=32"><link rel="stylesheet" href="cs-bank.css?v=1"><link rel="stylesheet" href="account.css?v=5"><script type="module" src="cs-bank.js?v=22"></script><link rel="stylesheet" href="site-theme.css?v=4">
 <link rel="stylesheet" href="study-header.css?v=1"><link rel="stylesheet" href="practice-ui.css?v=3"><script defer src="reading-mode.js?v=1"></script><link rel="stylesheet" href="answer-entry.css?v=2"><link rel="stylesheet" href="practice-range.css?v=1">
 <script>try{if(localStorage.getItem("pp.appearance")==="dark")document.documentElement.dataset.ppTheme="dark"}catch{}</script>
@@ -37,7 +40,7 @@ html[data-pp-opening]::before{content:"";position:fixed;z-index:2147483645;left:
 <link rel="apple-touch-icon" href="pure-180.png">
 <meta name="apple-mobile-web-app-title" content="Pure Practice">
 <script defer src="pwa.js?v=1"></script>
-<script type="module" src="ui-channel.js?v=7"></script>
+<script type="module" src="ui-channel.js?v=8"></script>
 </head><body>
 <a class="skip" href="#cs-results">跳到题目</a><header class="topbar study-topbar"><a class="brand" href="index.html"><span>Pure Practice</span></a><nav aria-label="计算机科学真题导航"><a id="cs-all-nav" class="nav-link active" href="cs-bank.html" aria-current="page">真题</a><a id="cs-saved-nav" class="nav-link" href="cs-bank.html?record=saved">真题收藏</a><a class="nav-link" href="extra-papers.html?subject=cs&amp;view=archive">整卷</a></nav></header>
 <div class="past-shell pp-study" data-bank><aside class="past-aside"><details id="cs-filters" open><summary>筛选题库、章节与年份</summary><div class="past-filter-fields"><h2>计算机科学真题筛选</h2><p class="cs-question-source"><a href="https://www.cambridgeinternational.org/Images/595424-2023-2025-syllabus.pdf" target="_blank" rel="noopener">0478 考纲目录 ↗</a></p><label>题库<select id="cs-group"><option value="all">全部试卷</option><option value="paper1">Paper 1</option><option value="paper2">Paper 2</option></select></label><label>年份<select id="cs-year"><option value="">全部年份</option></select></label><label>考季<select id="cs-session"><option value="">全部考季</option><option value="m">2–3月</option><option value="s">5–6月</option><option value="w">10–11月</option></select></label><div class="past-chapters"><div class="chapter-heading"><h3>章节与小节</h3><div><button class="text-button" id="cs-all">全选</button><button class="text-button" id="cs-clear">清空</button></div></div><div id="cs-chapters"></div><fieldset class="past-scope-modes"><legend>练习范围</legend><label class="scope-toggle"><input type="radio" name="cs-scope-mode" id="cs-targeted-practice" checked aria-describedby="cs-scope-help">针对练习</label><label class="scope-toggle"><input type="radio" name="cs-scope-mode" id="cs-cross-chapter" aria-describedby="cs-scope-help">允许跨章节</label><p id="cs-scope-help" class="cs-question-source" hidden>可以综合勾选的章节与小节，但整道题不包含范围外的必需考点。</p><details class="scope-explainer"><summary>练习模式说明</summary><dl><dt>针对练习</dt><dd>题目只涉及你勾选的章节，做题时用不到未勾选章节的知识点。</dd><dt>允许跨章节</dt><dd>题目至少涉及一个你勾选的章节，也可能用到未勾选章节的知识点。</dd></dl></details></fieldset></div><label>记录<select id="cs-record"><option value="all">全部题目</option><option value="saved">仅收藏</option><option value="undone">未做</option><option value="done">已做</option></select></label><button class="secondary" id="cs-reset">重置筛选</button></div></details></aside>

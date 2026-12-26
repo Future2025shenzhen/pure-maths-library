@@ -13,7 +13,8 @@ const releaseKeys = Object.freeze({
   r4: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE4LEwqLMOE2QaBf/3S8g/gsR7EvMPYBGBldvjgQFGh9b7who7O4IJf/mIf8IA4fDzbRXWf9EhL0FZ8a7whgUnBQ==',
   r5: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEQbY3Uf4udNHI/PJiUASO4UNWAj1InKYs5rW/hWZhnn0SsmlJoEIJvbpv1GmcYPbKgUcEwa9uAZVhr+UbaPfnzw==',
   r6: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE3dxi7Yq/AAB5/VUQYg50MdYvuL+1CuyIczNfDUrDjqKiUhFf2jguyEgInU/FPRkt98kKkPW5uHzlzBZJuaSXCA==',
-  r7: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE8fJIdsFlNEmFcGwQr3hv/ceFnzdkXTFPskxZRzQWPoupDW46ThyrRqbM7nqAzK7sfuRV+YB53BgtP0QBF/qiEw=='
+  r7: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE8fJIdsFlNEmFcGwQr3hv/ceFnzdkXTFPskxZRzQWPoupDW46ThyrRqbM7nqAzK7sfuRV+YB53BgtP0QBF/qiEw==',
+  r8: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAETjN2jXKqTCt0hHrdNSW/WkK0pJZ53z20uPeCD50dpsxEdTaUXCPFKznrh/QGG7UuhGUs3Mj2ehGRqnyo6dvcOg=='
 });
 
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -22,6 +23,7 @@ let waiting=false;
 function explainDelay(){
   if(waiting||!document.body||!opening||!session()?.user_id)return;
   waiting=true;
+  opening.retry?.();
   const wrap=document.createElement('div');
   wrap.setAttribute('role','status');wrap.setAttribute('data-pp-retry','');
   wrap.style.cssText='visibility:visible;position:fixed;inset:0;z-index:2147483646;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px;text-align:center;color:var(--pp-ink,#232325);background:var(--pp-bg,white);font:16px/1.5 system-ui';
@@ -46,7 +48,7 @@ async function optionalInterface() {
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('ui-r1/'+id));
   const tag=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
   if(tag!=='cf09ff94b198b708720fd90961d5504a307cd7a25529ad101e351aa5ce771e41'){
-    try{sessionStorage.removeItem('pp.presentation.v7')}catch{}
+    try{sessionStorage.removeItem('pp.navigation.v8');sessionStorage.removeItem('pp.presentation.v8')}catch{}
     return;
   }
   const page=location.pathname.split('/').pop()||'index.html';
@@ -62,7 +64,8 @@ async function optionalInterface() {
   function end(){
     if(signal.aborted)return;
     life.abort();
-    try{if(session()?.user_id!==id)for(const v of ['r4','r5','r6','r7'])localStorage.removeItem('pp.local.art.'+v)}catch{}
+    try{if(session()?.user_id!==id)for(const v of ['r4','r5','r6','r7','r8'])localStorage.removeItem('pp.local.art.'+v)}catch{}
+    opening?.clear?.();
     if(!mounted)return;
     document.documentElement.classList.remove('pp-beta');
     document.documentElement.style.visibility='hidden';
@@ -82,7 +85,7 @@ async function optionalInterface() {
     signal.addEventListener('abort',cancel,{once:true});
     const expiry=setTimeout(cancel,6500);
     try{
-      const response=await fetch(account.config.url+'/rest/v1/pp_ui_channel?select=release,payload,signature&release=in.(r1,r2,r3,r4,r5,r6,r7)&order=release.desc&limit=1',{
+      const response=await fetch(account.config.url+'/rest/v1/pp_ui_channel?select=release,payload,signature&release=in.(r1,r2,r3,r4,r5,r6,r7,r8)&order=release.desc&limit=1',{
         headers:{apikey:account.config.key,Authorization:'Bearer '+token},
         signal:network.signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'
       });
@@ -120,8 +123,8 @@ async function optionalInterface() {
   if(!current())return;
   if(!rows){if(optedIn)explainDelay();return}
   const [item]=rows;
-  try{for(const v of ['r4','r5','r6','r7'])if(item?.release!==v)localStorage.removeItem('pp.local.art.'+v)}catch{}
-  if(item?.release!=='r7'){try{sessionStorage.removeItem('pp.presentation.v7')}catch{}}
+  try{for(const v of ['r4','r5','r6','r7','r8'])if(item?.release!==v)localStorage.removeItem('pp.local.art.'+v)}catch{}
+  if(item?.release!=='r8'){try{sessionStorage.removeItem('pp.presentation.v8')}catch{}}
   if(!item?.payload || item.payload.length > 500000 || !Object.hasOwn(releaseKeys,item.release)) return;
   const verificationKey = releaseKeys[item.release];
   const key = await crypto.subtle.importKey('spki',raw(verificationKey),algorithm,false,['verify']);
@@ -145,16 +148,16 @@ optionalInterface().catch(()=>{}).finally(()=>{if(!waiting)opening?.finish()});
 // profile fields or a token. No network, persistent flag or URL override.
 async function signedAppearance(){
   const signin=location.pathname.endsWith('/account.html');
-  const name='pp.presentation.v7';
+  const name='pp.presentation.v8';
   const value=sessionStorage.getItem(name);
   if(!value)return;
   sessionStorage.removeItem(name);
-  if(value.length>19000||session()||!crypto.subtle)return;
+  if(value.length>51000||session()||!crypto.subtle)return;
   const {css,signature,at}=JSON.parse(value);
   const valid=()=>Number.isSafeInteger(at)&&Date.now()>=at&&Date.now()-at<43200000&&!session();
   if(!valid()||typeof css!=='string'||typeof signature!=='string')return;
-  const key=await crypto.subtle.importKey('spki',raw(releaseKeys.r7),algorithm,false,['verify']);
-  const data=new TextEncoder().encode('presentation/v7\n'+css);
+  const key=await crypto.subtle.importKey('spki',raw(releaseKeys.r8),algorithm,false,['verify']);
+  const data=new TextEncoder().encode('presentation/v8\n'+css);
   if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,raw(signature),data)||!valid())return;
   // Keep the original sign-in page and local allowlist of return URLs.
   sessionStorage.setItem(name,value);

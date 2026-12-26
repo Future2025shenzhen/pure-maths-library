@@ -14,7 +14,8 @@ const releaseKeys = Object.freeze({
   r5: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEQbY3Uf4udNHI/PJiUASO4UNWAj1InKYs5rW/hWZhnn0SsmlJoEIJvbpv1GmcYPbKgUcEwa9uAZVhr+UbaPfnzw==',
   r6: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE3dxi7Yq/AAB5/VUQYg50MdYvuL+1CuyIczNfDUrDjqKiUhFf2jguyEgInU/FPRkt98kKkPW5uHzlzBZJuaSXCA==',
   r7: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE8fJIdsFlNEmFcGwQr3hv/ceFnzdkXTFPskxZRzQWPoupDW46ThyrRqbM7nqAzK7sfuRV+YB53BgtP0QBF/qiEw==',
-  r8: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAETjN2jXKqTCt0hHrdNSW/WkK0pJZ53z20uPeCD50dpsxEdTaUXCPFKznrh/QGG7UuhGUs3Mj2ehGRqnyo6dvcOg=='
+  r8: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAETjN2jXKqTCt0hHrdNSW/WkK0pJZ53z20uPeCD50dpsxEdTaUXCPFKznrh/QGG7UuhGUs3Mj2ehGRqnyo6dvcOg==',
+  r9: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEN8FEsswF6ppEsBonLfC5Lmb5hbWZ4WqgjWgeqTCRXe7nisYGVrQ51z9K9WhDgbm22USyFZFLVSwPBaiPg+K/3A=='
 });
 
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -85,7 +86,9 @@ async function optionalInterface() {
     signal.addEventListener('abort',cancel,{once:true});
     const expiry=setTimeout(cancel,6500);
     try{
-      const response=await fetch(account.config.url+'/rest/v1/pp_ui_channel?select=release,payload,signature&release=in.(r1,r2,r3,r4,r5,r6,r7,r8)&order=release.desc&limit=1',{
+      // The new signed artwork only belongs to the home page.
+      const releases=page==='index.html'?'r1,r2,r3,r4,r5,r6,r7,r8,r9':'r1,r2,r3,r4,r5,r6,r7,r8';
+      const response=await fetch(account.config.url+'/rest/v1/pp_ui_channel?select=release,payload,signature&release=in.('+releases+')&order=release.desc&limit=1',{
         headers:{apikey:account.config.key,Authorization:'Bearer '+token},
         signal:network.signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'
       });
@@ -123,8 +126,11 @@ async function optionalInterface() {
   if(!current())return;
   if(!rows){if(optedIn)explainDelay();return}
   const [item]=rows;
-  try{for(const v of ['r4','r5','r6','r7','r8'])if(item?.release!==v)localStorage.removeItem('pp.local.art.'+v)}catch{}
-  if(item?.release!=='r8'){try{sessionStorage.removeItem('pp.presentation.v8')}catch{}}
+  if(item?.release==='r9'&&page!=='index.html')return;
+  // The home release retains the exact v8 signed offline and sign-in assets.
+  const sharedRelease=item?.release==='r9'?'r8':item?.release;
+  try{for(const v of ['r4','r5','r6','r7','r8'])if(sharedRelease!==v)localStorage.removeItem('pp.local.art.'+v)}catch{}
+  if(sharedRelease!=='r8'){try{sessionStorage.removeItem('pp.presentation.v8')}catch{}}
   if(!item?.payload || item.payload.length > 500000 || !Object.hasOwn(releaseKeys,item.release)) return;
   const verificationKey = releaseKeys[item.release];
   const key = await crypto.subtle.importKey('spki',raw(verificationKey),algorithm,false,['verify']);

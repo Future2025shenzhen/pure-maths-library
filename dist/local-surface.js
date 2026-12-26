@@ -39,12 +39,21 @@ async function displayLocal(){
     const timeout=setTimeout(()=>life.abort(),Math.max(0,Math.min(2147483646,exp-Date.now())));
     signal.addEventListener('abort',()=>clearTimeout(timeout),{once:true});
     // A stylesheet only, while the original verified session is still active.
+    // Reflect the current account's local colour choice only in the verified
+    // offline view. Only the fixed palette below can supply CSS.
+    const accents=new Map([
+      ['purple',['#743cda','#fff','#7035d1','#c5a5ff','#f0eafd','#392956']],
+      ['blue',['#0066cc','#fff','#0066cc','#73b9ff','#eaf3ff','#173858']],
+      ['black',['#232429','#fff','#222329','#f2f2f5','#e8e9ed','#393a42']],
+      ['silver',['#dce1e8','#26303e','#48566b','#d3dbe6','#e8ecf2','#36404d']]
+    ]);
+    const themeKey='pp.accent.v1:'+uid;
     const style=document.createElement('style');
     style.textContent=`
 @media screen {
   html:root:root{--pp-blue:#344254;--pp-tint:#e7edf4;--pp-ink:#1b1e24;--pp-muted:#586574;--pp-line:#dfe4eb;--pp-paper:white;--pp-bg:white;--pp-soft:#f2f4f7;
     --ink:var(--pp-ink);--text:var(--pp-ink);--bg:var(--pp-bg);--muted:var(--pp-muted);--line:var(--pp-line);--soft:var(--pp-soft);--hover:#364353;
-    --silver:linear-gradient(173deg,#ffffff80,transparent 45%,#ffffff42),linear-gradient(111deg,#bcc6d2,#f8fafc 31%,#c6cdd6 54%,#edf1f6 81%,#c1cbd7);
+    --silver:#dce1e8;--silver-ink:#26303e;
     --rim:0 0 0 .7px #657a9438,0 7px 24px -9px #31455d24;
     --silver-font:-apple-system,BlinkMacSystemFont,"Helvetica Neue","PingFang SC",system-ui,sans-serif}
   html[data-pp-theme=dark]:root:root{--pp-blue:#d6e0ed;--pp-ink:#f4f5f8;--pp-paper:#202227;--pp-muted:#b7bfcb;--pp-bg:#151518;--pp-line:#39434e;--pp-soft:#2b3038}
@@ -63,10 +72,19 @@ async function displayLocal(){
     color:var(--pp-ink);border-radius:18px;border-color:var(--line);background:var(--pp-soft)}
   html body.hub #shelf [data-action=remove]{background:var(--pp-soft);color:var(--pp-ink)}
   html body.hub #shelf :is([data-action=save],[data-action=read]),html body.archive-page header button.active,html body #more,html body.hub #install{
-    background:var(--silver);color:#202731;border:0;box-shadow:inset 0 1px #fff,inset 0 -1px #fffa,0 0 0 .7px #65779066,0 4px 9px -3px #34455633;font-weight:560;min-width:72px}
+    background:var(--silver);color:var(--silver-ink);border:0;box-shadow:none;font-weight:560;min-width:72px}
   html body.archive-page #viewport{background:var(--pp-soft);scrollbar-color:var(--pp-muted) transparent}
 }
 `;
+    const base=style.textContent;
+    const paint=()=>{
+      if(signal.aborted||!valid())return;
+      const [fill,ink,link,night,soft,shade]=accents.get(read(themeKey))||accents.get('purple');
+      style.textContent=base+'@media screen and (forced-colors:none){html:root:root{--silver:'+fill+';--silver-ink:'+ink+';--pp-blue:'+link+';--pp-tint:'+soft+'}html[data-pp-theme=dark]:root:root{--pp-blue:'+night+';--pp-tint:'+shade+'}}';
+    };
+    paint();
+    window.addEventListener('storage',e=>{if(e.key===themeKey)paint()},{signal});
+    window.addEventListener('pageshow',paint,{signal});
     document.head.append(style);
     signal.addEventListener('abort',()=>style.remove(),{once:true});
     if(mod)mod.default({signal,offline:true,motion:read(pref)?.motion!==false});

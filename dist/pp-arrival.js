@@ -73,6 +73,7 @@
     const status=make('div','正在加载'+labels[m.current]+'…');
     status.setAttribute('role','status');
     host=make('div');host.setAttribute('data-pp-arrival','');
+    host.toggleAttribute('data-night',root.dataset.ppTheme==='dark');
     const content=host.attachShadow({mode:'open'});
     if(document.querySelector('[data-pp-retry]'))opening.retry();
     content.append(make('style',css),bar,status);
@@ -97,7 +98,7 @@
       if(!value||value.length>10000)return;
       const {at,css,signature,edition}=JSON.parse(value);
       if(!Number.isSafeInteger(at)||Date.now()<at||Date.now()-at>43200000||typeof css!=='string')return;
-      const key=await crypto.subtle.importKey('spki',raw(edition===13?'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEE6UgQ2STcXHnrD4D2ZJbKoqoxhzE6/ciPlQihirl20qceS2joMmjfY/wDZK+isNeXONnc0Tft9FdhVasB7OXWA==':edition===12?'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEiOWuH+TsLraq02ZrbxSyVfc3gDT01BClJxMmRtHfIWOjm7uxiymlXkpDsI3GH/rg2cKbItzg6lOXjgWKDvQUKQ==':edition===11?'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAES3zxBC2KwfLPM0cIItqio8k/qM+WNTL2bpdfdLdWJeRfDUUKgr/M7njqaixZqcBYeziG3oe2wRignKjlVtZQZA==':edition===10?'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEdShRRE2SSMtMbuhtPkc5uV9e7lCQPOxsHXpv4CCYan2y8NgAtjaLlDu3kEz1PDf4feOfI0ItGw8HAff7sP1SBA==':'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAETjN2jXKqTCt0hHrdNSW/WkK0pJZ53z20uPeCD50dpsxEdTaUXCPFKznrh/QGG7UuhGUs3Mj2ehGRqnyo6dvcOg=='),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+      const key=await crypto.subtle.importKey('spki',raw(edition===14?'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwyxIq8ZeDrHtkSS/NUzMSnDT2Vq39YhgKSPTPWBSSi6WGHeWFLMSF5FqiH8K/SF2Ij56D79hm7EzdbvnBwmXvw==':edition===13?'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEE6UgQ2STcXHnrD4D2ZJbKoqoxhzE6/ciPlQihirl20qceS2joMmjfY/wDZK+isNeXONnc0Tft9FdhVasB7OXWA==':edition===12?'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEiOWuH+TsLraq02ZrbxSyVfc3gDT01BClJxMmRtHfIWOjm7uxiymlXkpDsI3GH/rg2cKbItzg6lOXjgWKDvQUKQ==':edition===11?'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAES3zxBC2KwfLPM0cIItqio8k/qM+WNTL2bpdfdLdWJeRfDUUKgr/M7njqaixZqcBYeziG3oe2wRignKjlVtZQZA==':edition===10?'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEdShRRE2SSMtMbuhtPkc5uV9e7lCQPOxsHXpv4CCYan2y8NgAtjaLlDu3kEz1PDf4feOfI0ItGw8HAff7sP1SBA==':'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAETjN2jXKqTCt0hHrdNSW/WkK0pJZ53z20uPeCD50dpsxEdTaUXCPFKznrh/QGG7UuhGUs3Mj2ehGRqnyo6dvcOg=='),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
       if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,raw(signature),new TextEncoder().encode('navigation/v8\n'+css))||!same())return;
       opening.travel=href=>{
         if(!same()||!root.classList.contains('pp-beta'))return;

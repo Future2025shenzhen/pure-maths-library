@@ -42,9 +42,7 @@ async function displayLocal(){
     // Reflect the current account's local colour choice only in the verified
     // offline view. Only the fixed palette below can supply CSS.
     const accents=new Map([
-      ['purple',['#743cda','#fff','#7035d1','#c5a5ff','#f0eafd','#392956']],
       ['blue',['#0066cc','#fff','#0066cc','#73b9ff','#eaf3ff','#173858']],
-      ['black',['#232429','#fff','#222329','#f2f2f5','#e8e9ed','#393a42']],
       ['silver',['#dce1e8','#26303e','#48566b','#d3dbe6','#e8ecf2','#36404d']]
     ]);
     const themeKey='pp.accent.v1:'+uid;
@@ -79,7 +77,7 @@ async function displayLocal(){
     const base=style.textContent;
     const paint=()=>{
       if(signal.aborted||!valid())return;
-      const [fill,ink,link,night,soft,shade]=accents.get(read(themeKey))||accents.get('purple');
+      const [fill,ink,link,night,soft,shade]=accents.get(read(themeKey))||accents.get('silver');
       style.textContent=base+'@media screen and (forced-colors:none){html:root:root{--silver:'+fill+';--silver-ink:'+ink+';--pp-blue:'+link+';--pp-tint:'+soft+'}html[data-pp-theme=dark]:root:root{--pp-blue:'+night+';--pp-tint:'+shade+'}}';
     };
     paint();

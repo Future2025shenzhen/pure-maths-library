@@ -1,7 +1,7 @@
 name: Publish maths library
 on:
   push:
-    branches: [main, feature/personal-accents-20261226]
+    branches: [main, feature/silver-blue-20261226]
   workflow_dispatch:
     inputs:
       mode:
@@ -30,7 +30,7 @@ jobs:
           mode=full
           if [[ -n "$MANUAL" ]]; then
             mode=$MANUAL
-          elif [[ "$GITHUB_REF_NAME" == feature/personal-accents-20261226 || "$BEFORE" == 2e8da95b2e9d676ba31ac4b82cd30c56e3e5f54f ]]; then
+          elif [[ "$GITHUB_REF_NAME" == feature/silver-blue-20261226 || "$BEFORE" == 660f19eafe6d320028ac27458eec9922f38d1232 ]]; then
             mode=upgrade
           fi
           echo "value=$mode" >> "$GITHUB_OUTPUT"

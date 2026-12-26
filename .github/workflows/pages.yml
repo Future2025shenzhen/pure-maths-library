@@ -1,7 +1,7 @@
 name: Publish maths library
 on:
   push:
-    branches: [main, feature/spatial-opal-20261226]
+    branches: [main, feature/local-wave-20261226]
   workflow_dispatch:
     inputs:
       mode:
@@ -30,7 +30,7 @@ jobs:
           mode=full
           if [[ -n "$MANUAL" ]]; then
             mode=$MANUAL
-          elif [[ "$GITHUB_REF_NAME" == feature/spatial-opal-20261226 || "$BEFORE" == bb0e419f09103fa4cd3be8ba910cdc3ec94f61bd ]]; then
+          elif [[ "$GITHUB_REF_NAME" == feature/local-wave-20261226 || "$BEFORE" == 00ee94feeb18b6efedaaf3c6ff5d12d42e51c96d ]]; then
             mode=upgrade
           fi
           echo "value=$mode" >> "$GITHUB_OUTPUT"

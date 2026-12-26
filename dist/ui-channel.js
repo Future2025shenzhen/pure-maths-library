@@ -17,7 +17,8 @@ const releaseKeys = Object.freeze({
   r8: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAETjN2jXKqTCt0hHrdNSW/WkK0pJZ53z20uPeCD50dpsxEdTaUXCPFKznrh/QGG7UuhGUs3Mj2ehGRqnyo6dvcOg==',
   r9: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEN8FEsswF6ppEsBonLfC5Lmb5hbWZ4WqgjWgeqTCRXe7nisYGVrQ51z9K9WhDgbm22USyFZFLVSwPBaiPg+K/3A==',
   r10: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEdShRRE2SSMtMbuhtPkc5uV9e7lCQPOxsHXpv4CCYan2y8NgAtjaLlDu3kEz1PDf4feOfI0ItGw8HAff7sP1SBA==',
-  r11: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAES3zxBC2KwfLPM0cIItqio8k/qM+WNTL2bpdfdLdWJeRfDUUKgr/M7njqaixZqcBYeziG3oe2wRignKjlVtZQZA=='
+  r11: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAES3zxBC2KwfLPM0cIItqio8k/qM+WNTL2bpdfdLdWJeRfDUUKgr/M7njqaixZqcBYeziG3oe2wRignKjlVtZQZA==',
+  r12: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEiOWuH+TsLraq02ZrbxSyVfc3gDT01BClJxMmRtHfIWOjm7uxiymlXkpDsI3GH/rg2cKbItzg6lOXjgWKDvQUKQ=='
 });
 
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -90,7 +91,7 @@ async function optionalInterface() {
     try{
       // Compare only equal-width versions. Retain the preceding signed release as fallback.
       const releases=page==='index.html'?'r1,r2,r3,r4,r5,r6,r7,r8,r9':'r1,r2,r3,r4,r5,r6,r7,r8';
-      const selection=legacy?'in.('+releases+')&order=release.desc':'in.(r10,r11)&order=release.desc';
+      const selection=legacy?'in.('+releases+')&order=release.desc':'in.(r10,r11,r12)&order=release.desc';
       const response=await fetch(account.config.url+'/rest/v1/pp_ui_channel?select=release,payload,signature&release='+selection+'&limit=1',{
         headers:{apikey:account.config.key,Authorization:'Bearer '+token},
         signal:network.signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'
@@ -132,7 +133,7 @@ async function optionalInterface() {
   const [item]=rows;
   if(item?.release==='r9'&&page!=='index.html')return;
   // The session storage protocol and signed offline renderer are shared with r8.
-  const sharedRelease=(item?.release==='r9'||item?.release==='r10'||item?.release==='r11')?'r8':item?.release;
+  const sharedRelease=(item?.release==='r9'||item?.release==='r10'||item?.release==='r11'||item?.release==='r12')?'r8':item?.release;
   try{for(const v of ['r4','r5','r6','r7','r8'])if(sharedRelease!==v)localStorage.removeItem('pp.local.art.'+v)}catch{}
   if(sharedRelease!=='r8'){try{sessionStorage.removeItem('pp.presentation.v8')}catch{}}
   if(!item?.payload || item.payload.length > 500000 || !Object.hasOwn(releaseKeys,item.release)) return;

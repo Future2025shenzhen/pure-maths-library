@@ -90,13 +90,14 @@
     const current=()=>JSON.parse(localStorage.getItem('pure-account-session-v1'))?.user_id;
     const user=current();
     if(!user)return;
-    const key=await crypto.subtle.importKey('spki',raw('MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAETjN2jXKqTCt0hHrdNSW/WkK0pJZ53z20uPeCD50dpsxEdTaUXCPFKznrh/QGG7UuhGUs3Mj2ehGRqnyo6dvcOg=='),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+
     const same=()=>{try{return current()===user}catch{return false}};
     const receive=async()=>{
       const value=sessionStorage.getItem('pp.navigation.v8');
       if(!value||value.length>10000)return;
-      const {at,css,signature}=JSON.parse(value);
+      const {at,css,signature,edition}=JSON.parse(value);
       if(!Number.isSafeInteger(at)||Date.now()<at||Date.now()-at>43200000||typeof css!=='string')return;
+      const key=await crypto.subtle.importKey('spki',raw(edition===10?'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEdShRRE2SSMtMbuhtPkc5uV9e7lCQPOxsHXpv4CCYan2y8NgAtjaLlDu3kEz1PDf4feOfI0ItGw8HAff7sP1SBA==':'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAETjN2jXKqTCt0hHrdNSW/WkK0pJZ53z20uPeCD50dpsxEdTaUXCPFKznrh/QGG7UuhGUs3Mj2ehGRqnyo6dvcOg=='),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
       if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,raw(signature),new TextEncoder().encode('navigation/v8\n'+css))||!same())return;
       opening.travel=href=>{
         if(!same()||!root.classList.contains('pp-beta'))return;

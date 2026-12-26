@@ -15,7 +15,8 @@ const releaseKeys = Object.freeze({
   r6: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE3dxi7Yq/AAB5/VUQYg50MdYvuL+1CuyIczNfDUrDjqKiUhFf2jguyEgInU/FPRkt98kKkPW5uHzlzBZJuaSXCA==',
   r7: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE8fJIdsFlNEmFcGwQr3hv/ceFnzdkXTFPskxZRzQWPoupDW46ThyrRqbM7nqAzK7sfuRV+YB53BgtP0QBF/qiEw==',
   r8: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAETjN2jXKqTCt0hHrdNSW/WkK0pJZ53z20uPeCD50dpsxEdTaUXCPFKznrh/QGG7UuhGUs3Mj2ehGRqnyo6dvcOg==',
-  r9: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEN8FEsswF6ppEsBonLfC5Lmb5hbWZ4WqgjWgeqTCRXe7nisYGVrQ51z9K9WhDgbm22USyFZFLVSwPBaiPg+K/3A=='
+  r9: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEN8FEsswF6ppEsBonLfC5Lmb5hbWZ4WqgjWgeqTCRXe7nisYGVrQ51z9K9WhDgbm22USyFZFLVSwPBaiPg+K/3A==',
+  r10: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEdShRRE2SSMtMbuhtPkc5uV9e7lCQPOxsHXpv4CCYan2y8NgAtjaLlDu3kEz1PDf4feOfI0ItGw8HAff7sP1SBA=='
 });
 
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -79,21 +80,23 @@ async function optionalInterface() {
   document.addEventListener('visibilitychange',guard,{signal});
   // Overlap the release request with the profile snapshot only for a current
   // session. The response is never mounted before the verified profile arrives.
-  async function request(token){
+  async function request(token,legacy=false){
     if(!same()||!token||!account.config)return null;
     const network=new AbortController();
     const cancel=()=>network.abort();
     signal.addEventListener('abort',cancel,{once:true});
     const expiry=setTimeout(cancel,6500);
     try{
-      // The new signed artwork only belongs to the home page.
+      // Look up the current edition explicitly. Version strings do not sort numerically.
       const releases=page==='index.html'?'r1,r2,r3,r4,r5,r6,r7,r8,r9':'r1,r2,r3,r4,r5,r6,r7,r8';
-      const response=await fetch(account.config.url+'/rest/v1/pp_ui_channel?select=release,payload,signature&release=in.('+releases+')&order=release.desc&limit=1',{
+      const selection=legacy?'in.('+releases+')&order=release.desc':'eq.r10';
+      const response=await fetch(account.config.url+'/rest/v1/pp_ui_channel?select=release,payload,signature&release='+selection+'&limit=1',{
         headers:{apikey:account.config.key,Authorization:'Bearer '+token},
         signal:network.signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'
       });
       if(!response.ok)return null;
       const items=await response.json();
+      if(!legacy&&Array.isArray(items)&&!items.length&&same())return request(token,true);
       return Array.isArray(items)?items:null;
     }catch{return null}finally{clearTimeout(expiry);signal.removeEventListener('abort',cancel)}
   }
@@ -127,8 +130,8 @@ async function optionalInterface() {
   if(!rows){if(optedIn)explainDelay();return}
   const [item]=rows;
   if(item?.release==='r9'&&page!=='index.html')return;
-  // The home release retains the exact v8 signed offline and sign-in assets.
-  const sharedRelease=item?.release==='r9'?'r8':item?.release;
+  // The session storage protocol and signed offline renderer are shared with r8.
+  const sharedRelease=(item?.release==='r9'||item?.release==='r10')?'r8':item?.release;
   try{for(const v of ['r4','r5','r6','r7','r8'])if(sharedRelease!==v)localStorage.removeItem('pp.local.art.'+v)}catch{}
   if(sharedRelease!=='r8'){try{sessionStorage.removeItem('pp.presentation.v8')}catch{}}
   if(!item?.payload || item.payload.length > 500000 || !Object.hasOwn(releaseKeys,item.release)) return;
@@ -159,10 +162,10 @@ async function signedAppearance(){
   if(!value)return;
   sessionStorage.removeItem(name);
   if(value.length>51000||session()||!crypto.subtle)return;
-  const {css,signature,at}=JSON.parse(value);
+  const {css,signature,at,edition}=JSON.parse(value);
   const valid=()=>Number.isSafeInteger(at)&&Date.now()>=at&&Date.now()-at<43200000&&!session();
   if(!valid()||typeof css!=='string'||typeof signature!=='string')return;
-  const key=await crypto.subtle.importKey('spki',raw(releaseKeys.r8),algorithm,false,['verify']);
+  const key=await crypto.subtle.importKey('spki',raw(edition===10?releaseKeys.r10:releaseKeys.r8),algorithm,false,['verify']);
   const data=new TextEncoder().encode('presentation/v8\n'+css);
   if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,raw(signature),data)||!valid())return;
   // Keep the original sign-in page and local allowlist of return URLs.

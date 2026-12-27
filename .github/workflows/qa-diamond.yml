@@ -24,6 +24,7 @@ jobs:
           server=$!
           trap 'kill "$server"' EXIT
           export NODE_PATH=/tmp/qa/node_modules
+          node teststage/probe.cjs
           node teststage/qa.cjs
           if test -f teststage/account.cjs; then node teststage/account.cjs; fi
       - name: Check six provisional question papers

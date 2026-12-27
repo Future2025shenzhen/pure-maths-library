@@ -14,3 +14,7 @@ with tempfile.TemporaryDirectory() as d:
     print_copy(file,file.with_suffix('.out.pdf'),regional=bool(r['paper']),info=info)
     print(info)
    except Exception as e:print(file.name, str(e)[:140])
+   if file.name=='P3.pdf':
+    with fitz.open(file) as doc:
+     for page in [doc[2],doc[6],doc[-1]]:
+      print('Check margins',page.number,str(page_contents(page)[0])[:150],page.get_image_info().__len__(),len(page.get_drawings()),[list(map(int,p['rect'])) for p in page.get_drawings()[:6]])

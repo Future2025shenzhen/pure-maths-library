@@ -37,6 +37,7 @@ try{
 <link rel="stylesheet" href="pp-home.css?v=4">
 
 
+<link rel="icon" href="pure-192.png?v=3">
 <link rel="manifest" href="manifest.webmanifest?v=3">
 <link rel="apple-touch-icon" sizes="180x180" href="pure-180.png?v=3">
 <meta name="apple-mobile-web-app-title" content="Pure Practice">
@@ -62,13 +63,18 @@ try{
 #launch{position:fixed;inset:0;overflow:auto;z-index:1000;background:var(--pp-bg,#fafafc);color:var(--pp-ink,#202128);font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
 #launch a{text-decoration:none;color:inherit}
 #cover{min-height:100%;display:grid;place-content:center;justify-items:center;gap:28px;isolation:isolate}
-#cover svg{position:absolute;inset:0;z-index:-1;width:100%;height:100%}
+#cover>svg{position:absolute;inset:0;z-index:-1;width:100%;height:100%}
 #cover h1{font-size:clamp(36px,10vw,76px);letter-spacing:-.06em;margin:0;color:inherit}
 #cover{position:relative;background:white;overflow:hidden;min-height:100dvh}
 #cover .nb-lines{position:absolute;inset:0;z-index:-1;contain:strict}
 #cover canvas{display:block;width:100%;height:100%;touch-action:pinch-zoom;-webkit-user-select:none;user-select:none}
-#cover:has(canvas) svg{display:none}
+#cover:has(canvas)>svg{display:none}
 #cover h1{pointer-events:none}
+html.pp-beta #course-landing .pp-next button.pp-solo,#cover nav .pp-solo{width:44px;height:44px;min-height:44px;pointer-events:auto;display:inline-grid;place-items:center;border:none;border-radius:50%;padding:0;box-shadow:var(--nb-etch);background:var(--nb-face,#fff);color:var(--pp-ink,#38465b);cursor:pointer}
+html[data-art-only] #course-landing .pp-hero :is(h1,button.nb-start),html[data-art-only] #cover>:is(h1,a){visibility:hidden!important;pointer-events:none!important}
+html[data-art-only] #course-landing .pp-hero .nb-lines::after{display:none!important}
+html[data-art-only] #course-landing .pp-hero .pp-next{opacity:.72}
+html[data-art-only] #course-landing .pp-hero .pp-next:focus-within{opacity:1}
 #cover nav{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));right:18px;gap:8px}
 #cover nav button{border:1px solid #8595a530;border-radius:24px;min-width:44px;min-height:44px;padding-inline:12px;background:#ffffffdd;color:#415267}
 html[data-pp-theme=dark] #cover{color:white;background:#151518}

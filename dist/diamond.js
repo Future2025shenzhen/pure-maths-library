@@ -10,7 +10,7 @@
  let root=doc.querySelector('#cover'), target=root?.querySelector('nav'), panel=null;
  if(!target || signal.aborted || root.querySelector('.nb-lines'))return false;
  const make=(tag,cls)=>{const e=doc.createElement(tag);e.className=cls;return e};
- const canvas=make('canvas','nb-stream'),ctx=canvas.getContext('2d',{alpha:false});
+ const canvas=make('canvas','nb-stream'),ctx=canvas.getContext('2d',{alpha:false,desynchronized:true});
  if(!ctx)return false;
  const field=make('div','nb-lines'),motion=make('button','nb-wave-toggle');
  canvas.setAttribute('role','img');
@@ -573,7 +573,7 @@ function drawRibbon(t){
  facet(5,19,glass,.43);facet(14,21,bright,dark?.16:.66);
  facet(24,41,glass,.5);facet(29,32,bright,dark?.24:.78);
  facet(37,47,glass,.24);facet(44,46,bright,dark?.25:.82);
- const count=quality===2?18:quality===1?26:36;
+ const count=quality===2?16:quality===1?24:34;
  const glint=dark?'#c3d3e9':'#91a6bf';
  for(let j=0;j<count;j++){
    const band=bands[round(j*51/(count-1))];
@@ -680,7 +680,7 @@ function resize(width,height,dpr){
   w=width;h=height;portrait=h>w*1.13;
   styles=w>620?36:26;
   station=count;
-  const budget=[1580000,1060000,710000][quality];
+  const budget=[1450000,950000,620000][quality];
   const maxScale=(w<640?[2.35,1.95,1.54]:[1.65,1.25,1])[quality];
   ratio=dpr;
   const scale=min(dpr,maxScale,Math.sqrt(budget/(w*h)));
@@ -704,8 +704,8 @@ function tick(now){
   if(seen&&gap<250){
     if(gap>(quality===0?20:23)){late+=gap>50?2:1;fast=0}
     else{late=max(0,late-1);fast=gap<16.9?fast+1:0}
-    if(late>=12&&quality<2){quality++;late=fast=0;resize(w,h,ratio)}
-    if(fast>540&&quality>0){quality--;late=fast=0;resize(w,h,ratio)}
+    if(late>=5&&quality<2){quality++;late=fast=0;resize(w,h,ratio)}
+    if(fast>720&&quality>0&&!finger&&!ripple){quality--;late=fast=0;resize(w,h,ratio)}
   }
   const dt=seen?min(.066,max(.0001,gap*.001)):1/60;
   time+=dt;seen=now;inertia(dt);age+=dt;
@@ -736,7 +736,20 @@ function eligibility(){
   if(doc.hidden||practice||!visible||paused)clear();
   fit();run();
 }
-field.append(canvas);root.classList.add('nb-silver');root.prepend(field);target.prepend(motion);
+const solo=make('button','pp-solo');
+solo.type='button';
+function immerse(on){
+ html.toggleAttribute('data-art-only',on);
+ solo.setAttribute('aria-pressed',String(on));
+ solo.setAttribute('aria-label',on?'退出沉浸':'只看曲线');
+ solo.title=on?'退出沉浸':'只看曲线';
+ solo.innerHTML='<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+
+  (on?'M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5':'M9 4H4v5m16 0V4h-5M4 15v5h5m6 0h5v-5')+'"/></svg>';
+}
+immerse(false);
+listen(solo,'click',()=>immerse(!html.hasAttribute('data-art-only')));
+listen(doc,'keydown',e=>{if(e.key==='Escape'&&html.hasAttribute('data-art-only'))immerse(false)});
+field.append(canvas);root.classList.add('nb-silver');root.prepend(field);target.prepend(motion,solo);
 if(sensor)motion.after(sensor);
 listen(motion,'click',()=>playState(!paused));
 listen(reduce,'change',()=>playState(!enabled||reduce.matches));
@@ -744,6 +757,7 @@ listen(doc,'visibilitychange',eligibility);
 listen(window,'pagehide',()=>{hiddenPage=true;eligibility()});
 listen(window,'pageshow',()=>{hiddenPage=false;eligibility()});
 const observer=new MutationObserver(()=>{
+  if(html.hasAttribute('data-art-only')&&html.classList.contains('nb-directory'))immerse(false);
   const changed=dark!==(html.dataset.ppTheme==='dark');
   if(changed){dark=!dark;ratio=0}
   eligibility();
@@ -767,7 +781,7 @@ window.ppAttachDiamond=()=>{
  const hero=doc.querySelector('.pp-hero'), controls=hero?.querySelector('.pp-next');
  if(!controls || root===hero)return;
  root=hero;target=controls;panel=doc.querySelector('#pp-panel');
- root.classList.add('nb-silver');root.prepend(field);target.prepend(motion);
+ root.classList.add('nb-silver');root.prepend(field);target.prepend(motion,solo);
  if(sensor)motion.after(sensor);
  target.hidden=false;
  observer.observe(root,{attributes:true,attributeFilter:['hidden']});

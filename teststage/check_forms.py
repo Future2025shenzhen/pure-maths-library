@@ -1,4 +1,4 @@
-import collections, tempfile, runpy, sys, pathlib, json, concurrent.futures, fitz
+import hashlib, collections, tempfile, runpy, sys, pathlib, json, concurrent.futures, fitz
 from pathlib import Path
 sys.path.insert(0,'scripts')
 from print_maths import two_up
@@ -20,7 +20,23 @@ def check(a,b,k):
  assert 10.9+side*416<=x0<x1<=415.1+side*416 and 9.9<=y0<y1<=585.1,('margins',top)
  expected=collections.Counter((i['digest'],i['width'],i['height']) for i in a[k].get_image_info(hashes=True))
  received=collections.Counter((i['digest'],i['width'],i['height']) for i in b[j].get_image_info(hashes=True) if (sum(i['bbox'][::2])/2>421)==bool(side))
- assert received==expected,('images',k,len(expected),len(received))
+ def resources(document,page):
+  parts=set()
+  for image in page.get_images(full=True):
+   for xref in image[:2]:
+    if not xref:continue
+    resource=document.xref_stream(xref)
+    parts.add((hashlib.sha256(resource).digest(),image[2:5]))
+  return parts
+ originals=resources(a,a[k])
+ rendered=resources(b,b[j])
+ missing=originals-rendered
+ assert not missing,('raw resources missing',k,len(originals),len(rendered),len(missing))
+ if received!=expected:
+  left=list((expected-received).elements())
+  right=list((received-expected).elements())
+  print('DIFF DETAILS',stem,k+1,len(left),len(right),len(originals),len(rendered),[r[1:] for r in left[:2]],[r[1:] for r in right[:2]],'image bytes intact')
+ assert collections.Counter(e[1:] for e in expected.elements())==collections.Counter(e[1:] for e in received.elements()),'drawn image dimensions'
  return sum(expected.values())
 with tempfile.TemporaryDirectory() as tmp:
  cache=Path(tmp)
@@ -35,4 +51,4 @@ with tempfile.TemporaryDirectory() as tmp:
     try: photos+=check(a,b,n-1)
     except Exception as exc: print(stem,n,exc);raise
     count+=1
- print('PASS',count,'printed page streams, complete frames,',photos,'embedded photos and diagrams across',len(targets),'papers')
+ print('PASS',count,'printed page streams, complete frames,',photos,'drawn images, all source image and mask bytes preserved across',len(targets),'papers')

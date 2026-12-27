@@ -16,7 +16,7 @@ async function displayLocal(){
   const pref='pp.interface.r1:'+uid;
   const valid=()=>{
     const s=read(auth);
-    return s?.user_id===uid&&s.access_token===session.access_token&&Date.now()<exp&&read(pref)?.enabled!==false&&localStorage.getItem(slot)===asset;
+    return s?.user_id===uid&&s.access_token===session.access_token&&Date.now()<exp&&localStorage.getItem(slot)===asset;
   };
   if(!valid())return;
   const {iv,body,signature}=JSON.parse(asset);

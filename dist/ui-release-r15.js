@@ -1684,7 +1684,111 @@ function refract(){
  }
  focus=near;spark=strand;pressure=best*m.life;
 }
+// Touch acts on the part of the moving surface currently under the fingertip.
+// Keep inertia on the strands themselves so crossing another fold cannot snap
+// the old fold back into place. Mouse hover and mouse grab keep their own feel.
+let finger=null,mesh=null;
+function beginFinger(e){
+ const box=canvas.getBoundingClientRect();
+ const x=e.clientX-box.left,y=e.clientY-box.top;
+ if(!mesh)mesh=bands.map(()=>({dx:row(),dy:row(),vx:row(),vy:row()}));
+ finger={left:box.left,top:box.top,x,y,px:x,py:y,age:0,tail:0,held:true,
+   fresh:true,shine:0,speed:0};
+ wake=ripple=null;pressure=0;
+}
+function trackFinger(e){
+ const p=finger;
+ p.x=e.clientX-p.left;p.y=e.clientY-p.top;
+}
+function liftFinger(cancelled){
+ const p=finger;
+ p.held=false;p.tail=0;
+ if(cancelled){p.px=p.x;p.py=p.y;p.fresh=false}
+ touchID=null;
+}
+function resetFinger(){
+ finger=null;
+ if(mesh)for(const b of mesh){b.dx.fill(0);b.dy.fill(0);b.vx.fill(0);b.vy.fill(0)}
+}
+function stepFinger(dt){
+ const p=finger;
+ if(!p.held){
+   p.tail+=dt;
+   if(p.tail>.78){resetFinger();return}
+ }
+ // Resample the entire motion segment, including fast swipes between paints.
+ const dx=p.x-p.px,dy=p.y-p.py,dist=Math.hypot(dx,dy);
+ const size=limit(min(w,h)*.29,100,172),r2=size*size;
+ const speed=dist/dt,limitSpeed=limit(size*7,680,1080);
+ const rate=limitSpeed*Math.tanh(speed/limitSpeed)/max(.001,dist);
+ const ux=dx*rate,uy=dy*rate;
+ const n=Math.ceil(dt*150),s=dt/n;
+ const inContact=p.held||p.fresh||dist>.01;
+ const softness=.36*size;
+ p.speed+=(min(speed/540,1)-p.speed)*(1-exp(-dt*22));
+ let near=0;
+ for(let step=1;step<=n;step++){
+   const x=p.px+dx*step/n,y=p.py+dy*step/n;
+   const tap=p.fresh&&dist<5;
+   for(let b=0;b<bands.length;b++){
+     const band=bands[b],X=band.x,Y=band.y;
+     const {dx:ox,dy:oy,vx,vy}=mesh[b];
+     const drag=54+6*band.a-8*band.rim;
+     for(let i=1;i<station;i++){
+       const u=ox[i],v=oy[i];
+       const rx=X[i]+u-x,ry=Y[i]+v-y;
+       const d2=(rx*rx+ry*ry)/r2;
+       const weight=d2<1?(1-d2)**3*fade[i]:0;
+       near=max(near,weight);
+       if(!weight&&!u&&!v&&!vx[i]&&!vy[i])continue;
+       // A light tap parts the filaments. No arbitrary sideways kick.
+       if(tap&&weight){
+         vx[i]+=rx*weight*5.6;vy[i]+=ry*weight*5.6;
+       }
+       // Friction matches the hand locally. Increasing tension lets a long
+       // stroke slip onto new strands rather than hitting a hard travel limit.
+       const grip=inContact?drag*weight:0;
+       const strain=(u*u+v*v)/(softness*softness);
+       const tension=141+35*weight+(inContact?260:52)*strain;
+       const resistance=17+grip+3*strain;
+       const spread=inContact?weight*41:0;
+       const bendX=ox[i-1]+ox[i+1]-2*u,bendY=oy[i-1]+oy[i+1]-2*v;
+       vx[i]+=s*(grip*ux+spread*rx+105*bendX-tension*u-resistance*vx[i]);
+       vy[i]+=s*(grip*uy+spread*ry+105*bendY-tension*v-resistance*vy[i]);
+     }
+     for(let i=1;i<station;i++){
+       ox[i]+=s*vx[i];oy[i]+=s*vy[i];
+     }
+   }
+   p.fresh=false;
+ }
+ p.px=p.x;p.py=p.y;p.age+=dt;
+ const intensity=near*(.16+.31*p.speed+.36*exp(-p.age*9))*exp(-p.tail*12);
+ p.shine+=(intensity-p.shine)*(1-exp(-dt*19));
+}
+function applyFinger(){
+ for(let b=0;b<bands.length;b++){
+   const {x,y}=bands[b],{dx,dy}=mesh[b];
+   for(let i=1;i<station;i++){x[i]+=dx[i];y[i]+=dy[i]}
+ }
+}
+// A soft reflection follows contact in screen space, even at crossings.
+function touchLight(){
+ const p=finger;
+ if(p.shine<.008)return;
+ const r=limit(min(w,h)*.17,55,105);
+ const g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,r);
+ g.addColorStop(0,'#ffffff00');g.addColorStop(.28,'#cbcdfd');
+ g.addColorStop(.59,'#72c9ee90');g.addColorStop(1,'#9faefa00');
+ ctx.globalAlpha=p.shine;ctx.strokeStyle=g;ctx.lineWidth=unit*1.65;
+ for(let b=1;b<bands.length;b+=3){
+   ctx.beginPath();trace(bands[b],0,station-1);ctx.stroke();
+ }
+ ctx.globalAlpha=1;
+}
+
 function cancelTouch(){
+ if(finger)resetFinger();
  const id=touchID;
  ripple=null;wake=null;touchID=null;pressure=0;
  if(id!==null&&canvas.hasPointerCapture?.(id))canvas.releasePointerCapture(id);
@@ -1762,7 +1866,21 @@ function disturb(){
  }
 }
 listen(canvas,'pointerdown',e=>{
- if(paused||practice||signal.aborted||touchID!==null||!w||!h||e.button!==0||e.isPrimary===false)return;
+ if(paused||practice||signal.aborted||!w||!h)return;
+ if(e.pointerType==='touch'&&e.isPrimary===false&&finger?.held){
+   // Yield to native pinch zoom and allow the first contact to settle.
+   const id=touchID;
+   liftFinger(true);
+   if(canvas.hasPointerCapture?.(id))canvas.releasePointerCapture(id);
+   return;
+ }
+ if(touchID!==null||e.button!==0||e.isPrimary===false)return;
+ if(e.pointerType==='touch'){
+   beginFinger(e);
+   touchID=e.pointerId;
+   try{canvas.setPointerCapture?.(touchID)}catch{}
+   return;
+ }
  const hit=localHit(e);
  if(!hit)return;
  wake=null;
@@ -1772,14 +1890,24 @@ listen(canvas,'pointerdown',e=>{
 },{passive:true});
 listen(canvas,'pointermove',e=>{
  if(paused||practice||signal.aborted||!w||!h)return;
- if(touchID!==null){moveTouch(e);return}
+ if(touchID!==null){
+   if(finger?.held&&touchID===e.pointerId)trackFinger(e);
+   else moveTouch(e);
+   return;
+ }
  if(e.pointerType!=='mouse'||e.buttons||e.isPrimary===false)return;
  if(ripple&&ripple.tail<.16)return;
  ripple=null;
  sweep(e);
 },{passive:true});
-listen(canvas,'pointerup',finishTouch,{passive:true});
-for(const type of ['pointercancel','lostpointercapture'])listen(canvas,type,e=>{if(e.pointerId===touchID)cancelTouch()},{passive:true});
+listen(canvas,'pointerup',e=>{
+ if(finger?.held&&touchID===e.pointerId){trackFinger(e);liftFinger(false)}
+ else finishTouch(e);
+},{passive:true});
+for(const type of ['pointercancel','lostpointercapture'])listen(canvas,type,e=>{
+ if(e.pointerId!==touchID)return;
+ if(finger?.held)liftFinger(true);else cancelTouch();
+},{passive:true});
 // Pointer leave supplies no more samples, so the spring settles on its own.
 listen(window,'blur',cancelTouch);
 // The opt-in is deliberately page-local. A sensor sample updates only the
@@ -2042,7 +2170,7 @@ function highlights(){
  spec(16,front+sign*.032,.023,fire*.73,true);
 }
 
-function paint(t,age,dir=1,power=1){
+function paint(t,age,dir=1,power=1,dt=0){
  clock=t;sign=dir;intensity=power;
  const raw=age/duration;
  const p=raw+.029*sin(tau*raw);
@@ -2053,6 +2181,8 @@ function paint(t,age,dir=1,power=1){
  ctx.lineCap='round';ctx.lineJoin='round';
  for(const b of bands)place(b);
  if(wake)refract();
+ if(finger&&dt>0)stepFinger(dt);
+ if(finger)applyFinger();
  if(ripple)disturb();
  const radius=min(w,h);
  if(!quality&&gleam>.001){
@@ -2064,12 +2194,13 @@ function paint(t,age,dir=1,power=1){
    }
  }
  drawRibbon(t);
+ if(finger)touchLight();
  highlights();
  ctx.globalAlpha=1;
 }
-function draw(){
+function draw(dt=0){
   const q=age%13.8;
-  paint(12.14+time*.68,q,dir,1);
+  paint(12.14+time*.68,q,dir,1,dt);
   if(!canvas.hasAttribute('data-painted'))canvas.setAttribute('data-painted','');
 }
 function resize(width,height,dpr){
@@ -2110,7 +2241,7 @@ function tick(now){
   if(awake&&now<awake+1900)advance(dt);
   if(wake)stepWake(dt);
   if(ripple)stepRipple(dt);
-  draw();run();
+  draw(dt);run();
 }
 function clear(){
   cancelTouch();
@@ -2119,7 +2250,7 @@ function clear(){
   for(const a of [dis,velocity,force])a.fill(0);
 }
 function playState(value){
-  const redraw=!!(ripple||wake)&&value;
+  const redraw=!!(finger||ripple||wake)&&value;
   paused=value;motion.textContent=paused?'▶':'Ⅱ';
   motion.title=paused?'开始流动':'暂停流动';
   motion.setAttribute('aria-label',motion.title);

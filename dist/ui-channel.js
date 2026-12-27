@@ -41,7 +41,7 @@ async function start(){
   if(id){
     // Share the existing page's client and wait for its verified profile before
     // attaching account state. Never grant privileges from local storage.
-    ({account}=await import(page==='index.html'?'./account-client.js?v=2':'./account-client.js'));
+    ({account}=await import(page==='account.html'?'./account-client.js?v=3':'./account-client.js'));
     for(const name of ['logout','account-switch'])account.addEventListener(name,leave,{signal});
     await account.ready;
   }

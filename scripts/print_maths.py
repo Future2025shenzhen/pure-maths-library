@@ -27,11 +27,34 @@ def page_contents(page):
     return text, bottom
 
 
-def has_artwork(page):
+def only_rules(page, interior):
+    # A ruled sheet may contain thin horizontal dotted lines. Any vertical
+    # stroke / non-rule run is protected, including faint coordinate grids.
+    scan = page.get_pixmap(colorspace=fitz.csGRAY, clip=interior, alpha=False)
+    rows = scan.samples
+    if scan.width < 390 or scan.height < 520:
+        return False
+    streak = 0
+    for offset in range(0, len(rows), scan.stride):
+        row = rows[offset:offset+scan.width]
+        ink = row.translate(bytes([1]*230 + [0]*26))
+        if ink.count(1) < 2:
+            streak = 0
+            continue
+        streak += 1
+        if streak > 3 or ink.find(1) > 65 or ink.rfind(1) < scan.width - 65:
+            return False
+    return True
+
+
+def has_artwork(page, watermarked=False):
     interior = fitz.Rect(66, 90, 508, 728)
     for image in page.get_image_info():
         if interior.intersects(image['bbox']):
-            return True
+            # Some third-party PDFs add a translucent page-sized watermark.
+            # Inspect its actual ink rather than counting the watermark as a
+            # graph. Never use this for a page containing a question.
+            return not watermarked or not only_rules(page, interior)
     # Textless grid paper and axes must survive even on an answer-only page.
     dividers = 0
     for path in page.get_drawings():
@@ -76,7 +99,7 @@ def write_space(document, number, position):
     rules.commit()
 
 
-def print_copy(source, target, sheets=None, *, regional=False, expected=0, info=None):
+def print_copy(source, target, sheets=None, *, regional=False, expected=0, info=None, watermarked=False):
     with fitz.open(source) as document:
         if sheets is not None:
             sheets.update(answer_sheets(document))
@@ -115,7 +138,7 @@ def print_copy(source, target, sheets=None, *, regional=False, expected=0, info=
             # Some headers start outside the printable column.
             if booklet and re.match(r'^\d+ (?:continued|Write the answer to Question)', text):
                 text = 'Question ' + text
-            if (ANSWER.fullmatch(text) or end_note or text == 'BLANK PAGE') and not has_artwork(page):
+            if (ANSWER.fullmatch(text) or end_note or text == 'BLANK PAGE') and not has_artwork(page, watermarked):
                 if text != 'BLANK PAGE':
                     number = int(re.search(r'\d+', text)[0])
                     answer_pages.setdefault(number, index)
@@ -284,7 +307,7 @@ def build_print_copies(dist, cache, downloads, download):
             fields = {}
             try:
                 print_copy(source, dist / path, sheets.setdefault(stem, {}) if stem in marks else None,
-                           regional=stem.endswith(('-A', '-R')), expected=len(marks.get(stem, [])), info=fields)
+                           regional=stem.endswith(('-A', '-R')), expected=len(marks.get(stem, [])), info=fields, watermarked=stem not in marks)
             except Exception as exc:
                 if stem in marks:
                     raise

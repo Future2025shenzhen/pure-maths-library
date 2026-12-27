@@ -1966,43 +1966,6 @@ if(settings) try {
   if(!root)return;
   const presentation=signInStyle;
   addStyle(presentation);
-  // No input or form in the preview. Real sign-in stays entirely with account-page.
-  const preview=label('','dialog','nb-sign-preview');
-  preview.setAttribute('aria-label','登录界面预览');
-  const head=label('','header'),done=label('完成','button');
-  done.type='button';head.append(label('界面预览 · 无需填写'),done);
-  const screenshot=label('','div','nb-signin account-main');
-  screenshot.innerHTML=`<h1>个人账户</h1><p class="account-intro">登录后同步收藏、已做记录、练习卷和整卷成绩。</p>
-    <p class="account-small"><span>访客浏览真题</span><span>直接看整卷</span></p>
-    <div class="auth-grid"><section class="auth-panel">
-      <div class="auth-tabs"><button type="button" class="active" aria-pressed="true">登录</button><button type="button" aria-pressed="false">注册</button></div>
-      <div class="account-form"><label>昵称（登录用）<span class="nb-sample">2—20个中文、字母、数字或下划线</span></label>
-      <label>密码<span class="nb-sample" data-sample>输入你的密码</span></label>
-      <div data-register hidden><label>确认密码<span class="nb-sample"></span></label><p class="account-small">昵称不区分英文字母大小写，注册后作为固定登录名。管理员可查看昵称、访问时间与学习记录统计，不能查看密码。</p></div>
-      <span class="primary">登录并继续</span></div>
-      <p class="account-small">忘记密码请联系管理员。</p>
-    </section></div>`;
-  const tabs=[...screenshot.querySelectorAll('.auth-tabs button')];
-  function draw(i){
-    tabs.forEach((b,k)=>{b.classList.toggle('active',i===k);b.setAttribute('aria-pressed',String(i===k))});
-    find('[data-register]',screenshot).hidden=!i;
-    find('[data-sample]',screenshot).textContent=i?'至少 5 个字符':'输入你的密码';
-    find('.primary',screenshot).textContent=i?'免费创建账户':'登录并继续';
-    find('.auth-panel>.account-small',screenshot).textContent=i?'请妥善保存昵称和密码。当前使用昵称注册，不提供邮件自动找回。':'忘记密码请联系管理员。';
-  }
-  tabs.forEach((b,i)=>on(b,'click',()=>draw(i)));
-  preview.append(head,screenshot);
-  on(done,'click',()=>preview.close());
-  on(preview,'click',e=>{if(e.target===preview)preview.close()});
-  const button=label('预览登录页','button','nb-preview-open');
-  button.type='button';button.setAttribute('aria-haspopup','dialog');
-  on(button,'click',()=>{
-    if(signal.aborted||account.user?.id!==uid||!preview.showModal||preview.open)return;
-    if(!preview.isConnected)document.body.append(preview);
-    draw(0);preview.showModal();preview.scrollTop=0;
-  });
-  // The preview is available only after the signed profile has mounted.
-  let previewOnOpen=location.hash==='#login-preview';
   const update=()=>{
     const metrics=find('.account-metrics',root);
     if(!metrics||signal.aborted||account.user?.id!==uid||metrics.hasAttribute('data-nb-ready'))return;
@@ -2014,13 +1977,7 @@ if(settings) try {
     if(primary?.getAttribute('href')==='index.html'){primary.href='index.html#subjects';primary.textContent='选择学科'}
     const options=find('#pp-experiments');
     if(options){
-      panel.after(options);
-      (find('.pp-tones',options)||find('h2',options))?.after(button);
-      if(previewOnOpen){
-        previewOnOpen=false;
-        try{history.replaceState(history.state,'',location.pathname+location.search)}catch{}
-        requestAnimationFrame(()=>{if(!signal.aborted)button.click()});
-      }
+      (find('#login-names',root)||panel).after(options);
     }
     const expand=label('','details','nb-local-tools'),more=label('','div','nb-utilities');
     const legacy=find('#import-legacy',tools),save=find('#export-cloud',tools);
@@ -2037,7 +1994,7 @@ if(settings) try {
   const changes=new MutationObserver(update);
   changes.observe(root,{childList:true});
   update();
-  on(signal,'abort',()=>{changes.disconnect();preview.remove()});
+  on(signal,'abort',()=>{changes.disconnect()});
 })();
 
 } catch { console.warn("Optional profile UI unavailable"); }

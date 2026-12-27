@@ -2,28 +2,12 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<style id="pp-start-style">
-html[data-pp-moving] body>[data-pp-arrival]{visibility:visible!important;pointer-events:auto!important;position:fixed;inset:0;z-index:2147483647}
-html[data-pp-opening] body{visibility:hidden!important}
-html[data-pp-opening] body> :not([data-pp-retry]):not([data-pp-arrival]){opacity:0!important;pointer-events:none!important}
-html[data-pp-opening]:not([data-pp-moving])::before{content:"";position:fixed;z-index:2147483645;left:calc(50% - 10px);top:calc(50% - 10px);width:18px;height:18px;border:2px solid #8d887d44;border-top-color:#91887b;border-radius:50%;opacity:0;animation:pp-wait .85s linear .18s infinite}
-@keyframes pp-wait{0%{opacity:1;transform:rotate(0)}100%{opacity:1;transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){html[data-pp-opening]:not([data-pp-moving])::before{animation:none;opacity:1}}
-</style>
 <script>
-/* First-paint coordination only. No authorization decisions here. */
-(()=>{try{
- const root=document.documentElement;
- const id=JSON.parse(localStorage.getItem('pure-account-session-v1'))?.user_id;
- root.setAttribute('data-pp-opening','');
- const finish=()=>{clearTimeout(limit);window.ppFirstPaint?.clear?.();root.removeAttribute('data-pp-opening')};
- const limit=setTimeout(finish,10000);
- window.ppFirstPaint={finish};
- if(id)window.ppFirstPaint.matches=Promise.resolve(true);
-}catch{document.documentElement.removeAttribute('data-pp-opening')}})();
+try{
+ if(location.hash==='#subjects' && performance.getEntriesByType('navigation')[0]?.type==='reload')
+   history.replaceState(history.state,'',location.pathname+location.search);
+}catch{}
 </script>
-<link rel="modulepreload" href="ui-channel.js?v=17">
-<link rel="modulepreload" href="ui-release-r15.js?v=2">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff">
 <title>Pure Practice · Mathematics / Physics / Computer Science</title>
 <meta name="description" content="按学科和章节练习历年真题，下载试卷与评分标准，记录并分析考试成绩。">
@@ -43,7 +27,7 @@ html[data-pp-opening]:not([data-pp-moving])::before{content:"";position:fixed;z-
     location.replace('past.html?stage='+stage+(location.hash==='#saved'?'&record=saved':''));
   }
 </script>
-<script type="module" src="entry.js?v=3"></script>
+
 <link rel="stylesheet" href="account.css?v=6">
 <link rel="stylesheet" href="theme-minimal.css?v=12">
 <link rel="stylesheet" href="site-theme.css?v=4">
@@ -51,13 +35,13 @@ html[data-pp-opening]:not([data-pp-moving])::before{content:"";position:fixed;z-
 <script>try{if(localStorage.getItem("pp.appearance")==="dark")document.documentElement.dataset.ppTheme="dark"}catch{}</script>
 <link rel="stylesheet" href="pp-shell.css?v=3">
 <link rel="stylesheet" href="pp-home.css?v=4">
-<script defer src="pp-shell.js?v=2"></script>
-<script defer src="pp-home.js?v=4"></script>
+
+
 <link rel="manifest" href="manifest.webmanifest?v=3">
 <link rel="apple-touch-icon" sizes="180x180" href="pure-180.png?v=3">
 <meta name="apple-mobile-web-app-title" content="Pure Practice">
 <script defer src="pwa.js?v=1"></script>
-<script type="module" src="ui-channel.js?v=17"></script>
+<script type="module" src="home-start.js?v=1"></script>
 <script>
 // Keep navigation interactive during a multi-document change.
 // This runs after the default style so the transition cannot snapshot the tray.
@@ -73,90 +57,87 @@ html[data-pp-opening]:not([data-pp-moving])::before{content:"";position:fixed;z-
 })();
 </script>
 </head>
-<body class="course-home"><section id="course-landing" aria-label="选择学习课程">
+<body class="course-home"><style>
+#course-landing:not([data-live-home]){visibility:hidden!important;pointer-events:none!important;position:absolute!important;inset:0;overflow:hidden}
+#launch{position:fixed;inset:0;overflow:auto;z-index:1000;background:var(--pp-bg,#fafafc);color:var(--pp-ink,#202128);font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+#launch a{text-decoration:none;color:inherit}
+#cover{min-height:100%;display:grid;place-content:center;justify-items:center;gap:28px;isolation:isolate}
+#cover svg{position:absolute;inset:0;z-index:-1;width:100%;height:100%}
+#cover h1{font-size:clamp(36px,10vw,76px);letter-spacing:-.06em;margin:0;color:inherit}
+#cover a{font-size:17px;font-weight:600;padding:15px 30px;border-radius:50px;color:#243042;background:linear-gradient(150deg,#fff,#dfe5ed 65%,#f9fbff);box-shadow:0 6px 22px #52637c26,inset 0 0 0 1px #8795aa33}
+#launch #subjects{display:none;max-width:800px;margin:auto;padding:46px 22px 68px}
+#launch #subjects:target{display:block}
+#launch #subjects:target+#cover{display:none}
+#launch nav{display:flex;justify-content:space-between;font-size:15px}
+#launch h2{margin:30px 0 16px;font-size:30px}
+#launch h3{margin:22px 0 6px;color:#8492a7;font-size:16px}
+#launch section>a{display:grid;grid-template-columns:1fr auto;padding:14px 2px;border-bottom:1px solid #80899930;align-items:center}
+#launch section span{grid-row:2;font-size:13px;opacity:.7}
+#launch section small{grid-area:1/2/3/3;font-size:13px}
+</style>
+<div id="launch">
+<section id="subjects" tabindex="-1"><nav><a href="#art">Pure Practice</a><a href="account.html">个人账户</a></nav>
+<h2>选择学科</h2>
+<h3>A Level</h3><a href="past.html"><strong>数学</strong><span>Edexcel IAL</span><small>P1–P4 · S1 · M1</small></a>
+<a href="extra-papers.html?subject=cambridge-maths"><strong>数学</strong><span>Cambridge International</span><small>9709</small></a>
+<a href="extra-papers.html?subject=edexcel-further"><strong>进阶数学</strong><span>Edexcel IAL</span><small>YFM01</small></a>
+<h3>IGCSE</h3><a href="physics-bank.html"><strong>物理</strong><span>Cambridge IGCSE</span><small>0625</small></a>
+<a href="cs-bank.html"><strong>计算机科学</strong><span>Cambridge IGCSE</span><small>0478</small></a>
+<a href="extra-papers.html?subject=chemistry"><strong>化学</strong><span>Cambridge IGCSE</span><small>0620</small></a>
+<a href="extra-papers.html?subject=addmaths"><strong>附加数学</strong><span>Cambridge IGCSE</span><small>0606</small></a>
+<a href="extra-papers.html?subject=biology"><strong>生物</strong><span>Cambridge IGCSE</span><small>0610</small></a>
+<a href="extra-papers.html?subject=economics"><strong>经济</strong><span>Cambridge IGCSE</span><small>0455</small></a>
+<a href="extra-papers.html?subject=esl"><strong>英语作为第二语言</strong><span>Cambridge IGCSE</span><small>0510</small></a></section>
+<div id="cover">
+<svg aria-hidden="true" viewBox="0 0 600 800" preserveAspectRatio="none" fill="none">
+<defs><linearGradient id="opal"><stop stop-color="#b8c6e2"/><stop offset=".38" stop-color="#e3cde8"/><stop offset=".65" stop-color="#b6dedc"/><stop offset="1" stop-color="#b9bdd6"/></linearGradient></defs>
+<g stroke="url(#opal)" opacity=".32"><path d="M-5 545C175 740 407 100 605 251"/><path d="M-5 550C175 737 407 112 605 255"/><path d="M-5 555C175 734 407 124 605 259"/><path d="M-5 560C175 731 407 136 605 263"/><path d="M-5 565C175 728 407 148 605 267"/><path d="M-5 570C175 725 407 160 605 271"/><path d="M-5 575C175 722 407 172 605 275"/><path d="M-5 580C175 719 407 184 605 279"/><path d="M-5 585C175 716 407 196 605 283"/><path d="M-5 590C175 713 407 208 605 287"/><path d="M-5 595C175 710 407 220 605 291"/><path d="M-5 600C175 707 407 232 605 295"/><path d="M-5 605C175 704 407 244 605 299"/><path d="M-5 610C175 701 407 256 605 303"/></g></svg>
+<h1>Pure Practice</h1><a href="#subjects">开始练习　→</a></div></div>
+<section id="course-landing" aria-label="选择学习课程">
 <div class="pp-air" aria-hidden="true"><i></i><i></i></div>
-<header class="pp-head">
- <div class="pp-home-bar">
-  <div class="pp-leading">
-    <button type="button" class="pp-round" id="pp-find" aria-label="搜索学科与试卷" title="搜索学科与试卷" data-glyph="search"></button>
-    <span class="pp-caption" aria-hidden="true">Pure Practice</span>
-  </div>
-  <nav id="pp-tabs" class="pp-tabs" aria-label="主导航">
-    <button type="button" data-tab="home" data-glyph="home" aria-current="page">首页</button>
-    <button type="button" data-tab="study" data-glyph="study" aria-haspopup="dialog">练习</button>
-    <button type="button" data-tab="saved" data-glyph="save" aria-haspopup="dialog">收藏</button>
-    <a href="analysis.html" data-tab="analysis" data-glyph="analysis">分析</a>
-  </nav>
-  <div class="pp-trailing">
-    <button type="button" id="pp-appearance" class="pp-round" aria-label="切换深色外观"></button>
-    <a id="cloud-account-link" class="account-link" href="account.html">登录 / 注册</a>
-  </div>
- </div>
-</header>
+<div class="pp-head" hidden>
+<button type="button" class="pp-round" id="pp-find" aria-label="搜索学科与试卷" data-glyph="search"></button>
+<button type="button" id="pp-appearance" class="pp-round" aria-label="切换深色外观"></button>
+</div>
 <main class="pp-home-main">
   <section class="pp-hero">
    <h1>Pure Practice</h1>
-   <a id="pp-resume" href="past.html?stage=P3" data-glyph="play"><b>开始练习</b><span>数学 · P3</span></a>
-   <nav class="pp-next" aria-label="学习快捷入口"><a href="books.html">读教材</a><a href="offline.html">离线书架</a></nav>
+   <a id="pp-resume" hidden href="past.html?stage=P3" data-glyph="play"><b>开始练习</b><span>数学 · P3</span></a>
+   <nav class="pp-next" aria-label="曲线控制"></nav>
   </section>
-  <section id="pp-courses">
-   <div class="pp-split">
-     <h2>学科</h2>
-     <div id="pp-board" class="pp-tabs" role="group" aria-label="学科分类">
-       <button type="button" data-filter="pins">常用</button>
-       <button type="button" data-filter="a">A Level</button>
-       <button type="button" data-filter="ig">IGCSE</button>
-     </div>
-   </div>
-   <div id="pp-rows">
+  <div id="pp-courses" hidden><div id="pp-rows">
       <div class="pp-subject" data-key="math" data-group="a">
         <a href="past.html"><strong>数学</strong><span>Edexcel IAL</span><small>P1–P4 · S1 · M1</small></a>
-        <button type="button" class="pp-pin" aria-label="设为常用 · 数学" aria-pressed="false" data-glyph="star"></button>
       </div>
       <div class="pp-subject" data-key="cambridge-maths" data-group="a">
         <a href="extra-papers.html?subject=cambridge-maths"><strong>数学</strong><span>Cambridge International</span><small>9709</small></a>
-        <button type="button" class="pp-pin" aria-label="设为常用 · 数学" aria-pressed="false" data-glyph="star"></button>
       </div>
       <div class="pp-subject" data-key="edexcel-further" data-group="a">
         <a href="extra-papers.html?subject=edexcel-further"><strong>进阶数学</strong><span>Edexcel IAL</span><small>YFM01</small></a>
-        <button type="button" class="pp-pin" aria-label="设为常用 · 进阶数学" aria-pressed="false" data-glyph="star"></button>
       </div>
       <div class="pp-subject" data-key="physics" data-group="ig">
         <a href="physics-bank.html"><strong>物理</strong><span>Cambridge IGCSE</span><small>0625</small></a>
-        <button type="button" class="pp-pin" aria-label="设为常用 · 物理" aria-pressed="false" data-glyph="star"></button>
       </div>
       <div class="pp-subject" data-key="cs" data-group="ig">
         <a href="cs-bank.html"><strong>计算机科学</strong><span>Cambridge IGCSE</span><small>0478</small></a>
-        <button type="button" class="pp-pin" aria-label="设为常用 · 计算机科学" aria-pressed="false" data-glyph="star"></button>
       </div>
       <div class="pp-subject" data-key="chemistry" data-group="ig">
         <a href="extra-papers.html?subject=chemistry"><strong>化学</strong><span>Cambridge IGCSE</span><small>0620</small></a>
-        <button type="button" class="pp-pin" aria-label="设为常用 · 化学" aria-pressed="false" data-glyph="star"></button>
       </div>
       <div class="pp-subject" data-key="addmaths" data-group="ig">
         <a href="extra-papers.html?subject=addmaths"><strong>附加数学</strong><span>Cambridge IGCSE</span><small>0606</small></a>
-        <button type="button" class="pp-pin" aria-label="设为常用 · 附加数学" aria-pressed="false" data-glyph="star"></button>
       </div>
       <div class="pp-subject" data-key="biology" data-group="ig">
         <a href="extra-papers.html?subject=biology"><strong>生物</strong><span>Cambridge IGCSE</span><small>0610</small></a>
-        <button type="button" class="pp-pin" aria-label="设为常用 · 生物" aria-pressed="false" data-glyph="star"></button>
       </div>
       <div class="pp-subject" data-key="economics" data-group="ig">
         <a href="extra-papers.html?subject=economics"><strong>经济</strong><span>Cambridge IGCSE</span><small>0455</small></a>
-        <button type="button" class="pp-pin" aria-label="设为常用 · 经济" aria-pressed="false" data-glyph="star"></button>
       </div>
       <div class="pp-subject" data-key="esl" data-group="ig">
         <a href="extra-papers.html?subject=esl"><strong>英语作为第二语言</strong><span>Cambridge IGCSE</span><small>0510</small></a>
-        <button type="button" class="pp-pin" aria-label="设为常用 · 英语作为第二语言" aria-pressed="false" data-glyph="star"></button>
       </div>
    </div>
-   <p class="pp-empty" id="pp-unpinned" hidden>在 A Level 或 IGCSE 里轻点星标，就能把学科放在这里。</p>
-  </section>
-  <div class="pp-links">
-    <a href="extra-papers.html?unit=P3&amp;view=archive" data-section="archive">历年整卷</a>
-    <a href="answer.html?subject=physics" data-section="write">在线答题</a>
-    <a href="account.html">账户设置</a>
-  </div>
+   </div>
   <span id="pp-live" role="status" hidden></span>
   <dialog id="pp-panel" aria-labelledby="pp-title">
     <div class="pp-panel-body">

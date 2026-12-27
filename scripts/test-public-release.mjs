@@ -21,6 +21,14 @@ for(const page of ['index','past','cs-bank','physics-bank','answer','books','ana
   const html=read(page+'.html');
   assert.doesNotMatch(html,/pp\.interface\.r1:/);
   if(page!=='index')assert.ok(html.includes('href="index.html#subjects"'),page);
+  if(page==='index'){
+    assert.match(html,/home-start\.js\?v=1/);
+    assert.match(html,/href="#subjects">开始练习/);
+    assert.doesNotMatch(html,/id="pp-tabs"|id="pp-board"|class="pp-pin"|登录 \/ 注册/);
+    assert.match(read('home-start.js'),/account\.user\?\.id===id/);
+    assert.match(read('home-start.js'),/import activate from '\.\/ui-release-r15\.js\?v=2'/);
+    continue;
+  }
   assert.ok(html.includes('src="ui-channel.js?v=17"'),page);
   assert.ok(html.includes('href="ui-release-r15.js?v=2"'),page);
   assert.doesNotMatch(html,/ui-r1\//);

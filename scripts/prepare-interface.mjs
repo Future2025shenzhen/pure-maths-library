@@ -48,6 +48,16 @@ for(const page of ['past','index','extra-papers','analysis','books','physics-ban
     const css=get(name);
     return !/@import|url\(|<\/style/i.test(css)?'<style>'+css+'</style>':tag;
   });
+  if(page==='index'){
+    // Ship the public UI in the HTML, independent of cached JS or account APIs.
+    const ui=get('ui-release-r15.js').replace('export default async function activate','async function activate');
+    const main=get('home-start.js').replace(/^import .*;$/gm,'');
+    const sourceText=[get('pp-shell.js'),get('pp-home.js'),ui,main].join('\n;\n');
+    assert(!/<\/script/i.test(sourceText));
+    const marker='<script type="module" src="home-start.js?v=1"></script>';
+    assert(html.includes(marker));
+    html=html.replace(marker,()=>'<script type="module">'+sourceText+'</script>');
+  }
   put(path,html);
 }
 console.log('Prepared mobile pages and verified all '+known.length+' original question identities');

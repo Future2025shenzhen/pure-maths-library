@@ -23,18 +23,8 @@
     const anchor=el.querySelector('a');
     return [el.dataset.key,{el,anchor,name:anchor.querySelector('strong').textContent,board:anchor.querySelector('span').textContent,code:anchor.querySelector('small').textContent}];
   }));
-  const pinsKey='pp.pins.v1';
-  const saved=read(pinsKey);
-  const pins=new Set((Array.isArray(saved)?saved:['math','physics','cs']).filter(k=>catalogue.has(k)));
-  const modes=['pins','a','ig'];
-  let board='pins',unit='P3',timeout;
+  let unit='P3';
   const panel=$('pp-panel'),list=$('pp-panel-list'),tools=$('pp-panel-tools');
-  const wb='pp.group.v1';
-  function showToast(str) {
-    const x=$('pp-live');x.textContent=str;x.hidden=false;
-    play(x,[{opacity:.1,transform:'translateY(10px)'},{opacity:1,transform:'none'}],280);
-    clearTimeout(timeout);timeout=setTimeout(()=>x.hidden=true,1350);
-  }
   const getUnit=()=>units.includes(read('pp.lastUnit'))?read('pp.lastUnit'):'P3';
   function link(subject,mode,u=unit){
     if(mode==='write')return 'answer.html?subject='+subject;
@@ -66,41 +56,8 @@
       }
     }
     button.href=href;button.querySelector('b').textContent=verb;button.querySelector('span').textContent=text;
-    document.querySelector('[data-tab=analysis]').href='analysis.html?unit='+unit;
     catalogue.get('math').anchor.href=link('math','practice');
   }
-  function showGroup(i,anim=true){
-    board=modes[i];write(wb,board);
-    const box=$('pp-rows'),before=box.offsetHeight;
-    let n=0;
-    for(const [id,item] of catalogue){
-      const {el,name,board:provider}=item;
-      const pin=el.querySelector('button');
-      pin.setAttribute('aria-pressed',String(pins.has(id)));
-      pin.setAttribute('aria-label',(pins.has(id)?'移出常用 · ':'设为常用 · ')+name+' '+provider);
-      el.hidden=board==='pins'?!pins.has(id):board!==el.dataset.group;
-      if(!el.hidden&&anim){
-        const a=play(el,[{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],295);
-        a?.effect.updateTiming({delay:n++*20,fill:'backwards'});
-      }
-    }
-    $('pp-unpinned').hidden=board!=='pins'||pins.size>0;
-    if(anim&&before!==box.offsetHeight){
-      const a=play(box,[{height:before+'px',overflow:'clip'},{height:box.offsetHeight+'px',overflow:'clip'}],335);
-      if(a)box.getAnimations().filter(v=>v!==a).forEach(v=>v.cancel());
-    }
-  }
-  const initial=Math.max(0,modes.indexOf(read(wb,pins.size?'pins':'a')));
-  const fitBoard=segmented($('pp-board'),initial,i=>{if(modes[i]!==board)showGroup(i)});
-  showGroup(initial,false);
-  $('pp-rows').addEventListener('click',e=>{
-    const b=e.target.closest('button');if(!b)return;
-    const id=b.parentNode.dataset.key;
-    if(pins.has(id))pins.delete(id);else pins.add(id);
-    write(pinsKey,[...pins]);showGroup(modes.indexOf(board),board==='pins');
-    play(b.firstElementChild,[{transform:'scale(.65)'},{transform:'scale(1.23)',offset:.45},{transform:'none'}],360);
-    showToast(pins.has(id)?'已添加到常用':'已从常用移除');
-  });
   function themeButton(){
     const dark=document.documentElement.dataset.ppTheme==='dark';
     $('pp-appearance').innerHTML=glyph(dark?'sun':'moon');
@@ -205,20 +162,11 @@
     const done=()=>{panel.close();panel.style.transform='';closing=false;panel.classList.remove('pp-out')};
     if(a)a.onfinish=done;else done();
   }
-  const fitNav=segmented($('pp-tabs'),0,(i,b)=>{
-    if(i===0)window.scrollTo({top:0,behavior:reduce()?'auto':'smooth'});
-    if(i===1||i===2)open(i===1?'practice':'saved');
-    if(i===3)location.assign(b.href);
-  });
-  panel.onclose=()=>{tools.firstChild?.dispatchEvent(new Event('pp-dispose'));fitNav(0)};
+  panel.onclose=()=>{tools.firstChild?.dispatchEvent(new Event('pp-dispose'))};
   panel.oncancel=e=>{e.preventDefault();close()};
   panel.onclick=e=>{if(e.target===panel)close()};
   $('pp-close').onclick=close;
   $('pp-find').onclick=()=>open('search');
-  document.querySelectorAll('[data-section]').forEach(anchor=>anchor.onclick=e=>{
-    if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
-    e.preventDefault();fitNav(1);open(anchor.dataset.section);
-  });
   const grip=$('pp-grip');
   grip.onpointerdown=e=>{if(!e.isPrimary||closing)return;drag={y:e.clientY,t:performance.now()};grip.setPointerCapture(e.pointerId)};
   grip.onpointermove=e=>{if(drag&&!reduce())panel.style.transform='translateY('+Math.max(0,e.clientY-drag.y)+'px)'};
@@ -238,7 +186,6 @@
   addEventListener('pageshow',e=>{
     if(e.persisted){
       if(panel.open)panel.close();
-      fitNav(0,false);fitBoard(modes.indexOf(board),false);
     }
     resume();themeButton();scroll();
   });

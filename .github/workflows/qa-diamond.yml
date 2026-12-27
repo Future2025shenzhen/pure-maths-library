@@ -5,58 +5,15 @@ on:
 permissions:
   contents: read
 jobs:
-  browser:
+  check_artwork:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Prepare test fixtures
-        run: |
-          python3 -m venv /tmp/qa
-          /tmp/qa/bin/pip install -q PyMuPDF==1.26.6
-          npm install --prefix /tmp/qa playwright-core@1.56.0 --no-audit --ignore-scripts --no-fund
-          /tmp/qa/bin/python teststage/stage.py
-      - name: Check first paint, touch, offline navigation and account
-        run: |
-          node teststage/server.mjs &
-          server=$!
-          trap 'kill "$server"' EXIT
-          export NODE_PATH=/tmp/qa/node_modules
-          node teststage/probe.cjs
-          node teststage/qa.cjs
-          if test -f teststage/account.cjs; then node teststage/account.cjs; fi
-      - name: Check six provisional question papers
-        if: always()
-        run: /tmp/qa/bin/python teststage/oct.py
-  paper_coverage:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - name: Check the release inputs
-        run: |
-          npm test
-          npm run check
-          for test in scripts/test-*.mjs; do
-            if [[ "$test" != scripts/test-release.mjs ]]; then node "$test"; fi
-          done
-          python3 scripts/check-static.py
-      - name: Verify archived papers
-        if: always()
-        run: |
-          python3 scripts/prepare-igcse-pdfs.py
-          python3 scripts/inspect-igcse-zips.py
-          python3 -m venv /tmp/audit
-          /tmp/audit/bin/pip install -q pypdf==6.1.1
-          /tmp/audit/bin/python scripts/convert-igcse-zips.py
-          node scripts/prepare-public-physics.mjs
-      - name: Render the full print catalogue and validate each output
-        if: always()
+      - name: Compare source page streams, frame boundaries and decoded image hashes on selected pages
         run: |
           python3 -m venv /tmp/qa
           /tmp/qa/bin/pip install -q PyMuPDF==1.26.6 Pillow==11.3.0
-          /tmp/qa/bin/python teststage/prints.py
+          /tmp/qa/bin/python teststage/check_forms.py

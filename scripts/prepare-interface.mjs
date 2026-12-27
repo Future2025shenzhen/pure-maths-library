@@ -49,6 +49,9 @@ for(const page of ['past','index','extra-papers','analysis','books','physics-ban
     return !/@import|url\(|<\/style/i.test(css)?'<style>'+css+'</style>':tag;
   });
   if(page==='index'){
+    const engine=get('diamond.js');
+    assert(!/<\/script/i.test(engine));
+    html=html.replace('<script src="diamond.js?v=1"></script>',()=>'<script>'+engine+'</script>');
     // Ship the public UI in the HTML, independent of cached JS or account APIs.
     const ui=get('ui-release-r15.js').replace('export default async function activate','async function activate');
     const main=get('home-start.js').replace(/^import .*;$/gm,'');
@@ -57,9 +60,19 @@ for(const page of ['past','index','extra-papers','analysis','books','physics-ban
     const marker='<script type="module" src="home-start.js?v=1"></script>';
     assert(html.includes(marker));
     html=html.replace(marker,()=>'<script type="module">'+sourceText+'</script>');
+    // The UI module is now inline. No duplicate fetch while starting offline.
+    html=html.replace(/<link rel="modulepreload"[^>]+>/g,'');
+    // Inline the small registration too, so the cached cover needs no subrequests.
+    html=html.replace('<script defer src="pwa.js?v=1"></script>',()=>'<script data-file="pwa.js?v=1">'+get('pwa.js')+'</script>');
   }
   put(path,html);
 }
+// Tie the service worker revision to the actual public files, including
+// future home edits. Otherwise a cache-first HTML page could stay stale.
+const {createHash}=await import('node:crypto');
+const shellHash=createHash('sha256');
+for(const name of ['index.html','offline.html','offline.js','pwa.js','pp-shell.css','offline.css','manifest.webmanifest','local-surface.js','pure-180.png','pure-192.png'])shellHash.update(get(name));
+put('sw.js',get('sw.js').replace(/const shell=prefix\+'[^']+';/,"const shell=prefix+'"+shellHash.digest('hex').slice(0,16)+"';"));
 console.log('Prepared mobile pages and verified all '+known.length+' original question identities');
 
 // Cross-reference actual question identities, including regional variants and

@@ -1,7 +1,7 @@
-import {openReview} from './exam-review.js?v=1';
+import {openReview} from './exam-review.js?v=2';
 import {previousTypes} from './previous-types.js?v=1';
 import {startSync, retention, recoverChecks} from './exam-sync.js?v=5';
-import {mountPreviews,clearPreviews} from './exam-preview.js?v=1';
+import {mountPreviews,clearPreviews} from './exam-preview.js?v=2';
 import {account, mountAccountLink} from './account-client.js';
 import {total, selectAttempts, losses, causes, reviewTags, topicName, questionTopics, sortHistory} from './exam-stats.js?v=8';
 
@@ -506,7 +506,8 @@ function showOptions(row){
 }
 function buildRows(a) {
   const key=$('paper').value, source=sourceMap.get(key);
-  $('source').href=source.downloadQp || source.qp;
+  $('source').href=source.printPdf || source.downloadQp || source.qp;
+  $('source').textContent=source.printPdf?'打开省纸版':'打开原卷';
   $('scheme').href=source.downloadMs || source.ms;
   const unit=key.split('-')[0];
   groups=unitGroups[unit] || [['常用题型',[...new Set(orderedKeys.filter(k=>k.startsWith(unit+'-')).flatMap(k=>catalog[k].flatMap((_,i)=>defaultTypes(k,i))))]]];
@@ -986,7 +987,7 @@ function showAccountNotice(){
 }
 async function init(){
   const load=async file=>{
-    const response=await fetch('data/'+file+'.json'+(file==='exam-analysis'?'?v=3':file==='exam-types'?'?v=4':''));
+    const response=await fetch('data/'+file+'.json'+(file==='exam-analysis'?'?v=3':file==='exam-types'?'?v=4':file==='extra-downloads'?'?v=6':''));
     if(!response.ok)throw Error('暂时无法读取试卷，请刷新页面。');
     return response.json();
   };

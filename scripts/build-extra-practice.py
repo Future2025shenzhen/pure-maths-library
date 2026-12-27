@@ -13,7 +13,7 @@ import tempfile
 
 import fitz
 from PIL import Image
-from print_maths import build_print_copies
+from print_maths import build_print_copies, build_other_copies
 from practice_previews import prepare_practice_previews
 from question_crops import compact_question, compact_legacy, page_geometry, pearson_content_box, maths_cut, maths_preview
 from extra_scope import answer_key, migrate_physics, question_scope
@@ -488,6 +488,12 @@ def prepare_school_practice(dist, grouped, catalog):
         if subject == 'physics' and not all('requiredSections' in question for question in bank['questions']):
             raise ValueError('Physics practice scope must be prepared before publishing the practice catalogue')
         append_school_questions(bank, subject, grouped[subject], catalog[subject])
+        editions = json.loads((data/'extra-downloads.json').read_text())
+        for paper in bank['papers']:
+            month = {'m': 3, 's': 6, 'w': 10}[paper['session']]
+            stem = f"{subject}-{paper['year']}-{month}-{paper['paper']}"
+            if editions.get(stem, {}).get('printPdf'):
+                paper.update(editions[stem])
         search = {question['id']: question.pop('searchText') for question in bank['questions']}
         for name, content in [('practice', bank), ('practice-search', search)]:
             path = data / f'{subject}-{name}.json'
@@ -548,6 +554,7 @@ def main():
                         downloads.setdefault(stem, {})[field] = f'assets/extra-papers/{source.name}'
             if args.output.resolve() == DIST.resolve():
                 build_print_copies(DIST, cache, downloads, download)
+                build_other_copies(DIST, cache, downloads, catalog, workers)
             (args.output/'data/extra-downloads.json').write_text(json.dumps(downloads, separators=(',', ':'))+'\n')
             if args.output.resolve() == DIST.resolve():
                 compact_legacy(DIST)

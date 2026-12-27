@@ -366,7 +366,7 @@ export function openQuiz({pool,subject,catalogue,update:refreshStart,destination
       sources.append(a);
     };
     if(finished){
-      link('原卷 PDF ↗',question.qp,question.qPage);
+      link('题卷 PDF ↗',question.qp,question.qPage);
       link('评分标准 PDF ↗',question.ms,question.aPage);
       const panel=find('.mcq-scheme');
       panel.hidden=!renderScheme||!question.scheme?.length;

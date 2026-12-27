@@ -54,7 +54,7 @@ export class CloudAccount extends EventTarget{
  }catch{const e=Error('网络连接失败，本次更改未确认同步，请稍后重试');e.network=true;throw e;}if(r.status===401&&authenticated&&!retried){await this.refresh();return this.request(path,{method,body,authenticated,retried:true});}if(!r.ok){const e=Error(this.message(r.status,value));e.status=r.status;throw e;}return value;}
  message(status,value){if(status===409)return'另一设备已修改记录，已重新读取云端，请重试本次操作';if(status===401)return'登录已失效或昵称、密码不正确，请重新登录';if(status===403)return'没有访问权限';if(status===429)return'操作过于频繁，请稍后重试';if(value?.code==='invalid_credentials'||value?.error_code==='invalid_credentials')return'昵称或密码不正确';if(value?.code==='weak_password'||value?.error_code==='weak_password')return'密码强度不足，请使用更长的密码';if(value?.code==='user_already_exists')return'该昵称已被注册';if(value?.msg?.includes('Database error')||value?.message?.includes('Database error'))return'昵称已被使用，或账户服务尚未配置完成';if(value?.code?.startsWith('PT')&&value.message)return value.message;return'账户服务请求失败，请稍后重试或联系管理员';}
  async ensureToken(){if(!this.session?.refresh_token){const e=Error('请先登录');e.status=401;throw e;}if(this.session.expires_at*1000<Date.now()+60000)await this.refresh();}
- async refresh(){if(this.refreshing)return this.refreshing;this.refreshing=(async()=>{const old=this.session?.refresh_token;if(!old){const e=Error('请先登录');e.status=401;throw e;}const run=async()=>{const latest=this.readSession();if(latest&&latest.refresh_token!==old){this.session=latest;return;}const data=await this.request('/auth/v1/token?grant_type=refresh_token',{body:{refresh_token:old}});this.storeSession(data);};try{if(navigator.locks)await navigator.locks.request('pure-account-refresh',run);else await run();}catch(e){if(e.status===400||e.status===401){this.clearSession();e.status=401;}throw e;}})().finally(()=>this.refreshing=null);return this.refreshing;}
+ async refresh(){if(this.refreshing)return this.refreshing;this.refreshing=(async()=>{const old=this.session?.refresh_token;if(!old){const e=Error('请先登录');e.status=401;throw e;}const run=async()=>{const latest=this.readSession();if(latest&&latest.refresh_token!==old){this.session=latest;return;}const data=await this.request('/auth/v1/token?grant_type=refresh_token',{body:{refresh_token:old}});if(this.session?.refresh_token===old&&this.readSession()?.refresh_token===old)this.storeSession(data);};try{if(navigator.locks)await navigator.locks.request('pure-account-refresh',run);else await run();}catch(e){if(e.status===400||e.status===401){this.clearSession();e.status=401;}throw e;}})().finally(()=>this.refreshing=null);return this.refreshing;}
  async rpc(name,body={}){return this.request('/rest/v1/rpc/'+name,{body,authenticated:true});}
  async load(){if(this.loading)return this.loading;this.loading=(async()=>{const v=await this.rpc('pp_snapshot');if(!v?.profile||!Array.isArray(v.records))throw Error('账户数据格式不正确');this.error=null;this.profile=v.profile;this.records=new Map(v.records.map(r=>[r.question_id,r]));this.paper=v.paper||{value:null,version:0};this.setStatus('synced');return v;})().finally(()=>this.loading=null);return this.loading;}
  async reload(){await this.queue.catch(()=>{});const before=JSON.stringify({records:[...this.records],paper:this.paper});await this.load();if(before!==JSON.stringify({records:[...this.records],paper:this.paper}))this.emit('records',{external:true});}
@@ -66,8 +66,28 @@ export class CloudAccount extends EventTarget{
  }
  async requireUser(){await this.ready;if(this.error)throw this.error;if(this.enabled&&!this.user){const next=location.pathname.split('/').pop()+location.search+location.hash;location.replace('account.html?next='+encodeURIComponent(next));throw Error('请先登录');}}
  async signup(nickname,password){await this.ready;if(!this.enabled)throw Error('云端账户尚未启用');const nick=normalizeNickname(nickname);const email=await nicknameIdentity(nick);password=await authPassword(email,password);const v=await this.request('/auth/v1/signup',{body:{email,password,data:{nickname:nick}}});this.storeSession(v);await this.load();this.emit('login');}
- async signin(nickname,password){await this.ready;const email=await nicknameIdentity(nickname);password=await authPassword(email,password);const v=await this.request('/auth/v1/token?grant_type=password',{body:{email,password}});this.storeSession(v);await this.load();this.emit('login');}
- async signout(){await this.queue.catch(()=>{});try{if(this.session)await this.request('/auth/v1/logout?scope=local',{authenticated:true,body:{}});}finally{this.clearSession();}}
+ async signin(nickname,password,kind='nickname'){
+  await this.ready;
+  const alias=kind==='nickname'?null:await (await import('./login-name.js?v=1')).resolveName(kind,nickname);
+  const email=alias?.identity || await nicknameIdentity(nickname);
+  password=await authPassword(email,password);
+  let session;
+  try {session=await this.request('/auth/v1/token?grant_type=password',{body:{email,password}});}
+  catch(e){if(alias&&(e.status===400||e.status===401))throw Error('登录名或密码不正确。');throw e;}
+  if(alias&&session.user?.id!==alias.id)throw Error('登录名已失效，请用昵称登录。');
+  this.storeSession(session);await this.load();this.emit('login');
+ }
+ async signout(){
+  await this.queue.catch(()=>{});
+  const access=this.session?.access_token;
+  if(access&&this.config){
+    // Start revocation before navigation. The browser can complete this
+    // request in the background, even if the local connection is slow.
+    fetch(this.config.url+'/auth/v1/logout?scope=local',{method:'POST',keepalive:true,
+      headers:{apikey:this.config.key,Authorization:'Bearer '+access}}).catch(()=>{});
+  }
+  this.clearSession();
+ }
  async changePassword(current,password){const email=await nicknameIdentity(this.user.nickname);[current,password]=await Promise.all([authPassword(email,current),authPassword(email,password)]);const v=await this.request('/auth/v1/token?grant_type=password',{body:{email,password:current}});this.storeSession(v);await this.request('/auth/v1/user',{method:'PUT',authenticated:true,body:{password,current_password:current}});}
  getState(kind){const rows=[...this.records.values()].filter(r=>kind==='original'?r.question_id.includes('-C'):!r.question_id.includes('-C'));return{version:1,saved:rows.filter(r=>r.saved).map(r=>r.question_id),done:rows.filter(r=>r.done).map(r=>r.question_id)};}
  commitState(kind,next){const desired={saved:new Set(next.saved),done:new Set(next.done)};const run=async()=>{if(!this.user)throw Error('请先登录');this.setStatus('syncing');const current=this.getState(kind),all=new Set([...current.saved,...current.done,...desired.saved,...desired.done]),changes=[];for(const id of all){const old=this.records.get(id)||{saved:false,done:false,version:0},saved=desired.saved.has(id),done=desired.done.has(id);if(saved!==old.saved||done!==old.done){const row={question_id:id,base_version:old.version};if(saved!==old.saved)row.saved=saved;if(done!==old.done)row.done=done;changes.push(row);}}if(!changes.length){this.setStatus('synced');return;}try{const updated=await this.rpc('pp_apply_records',{p_changes:changes});for(const r of updated)this.records.set(r.question_id,r);this.setStatus('synced');}catch(e){if(e.status===409)await this.load();this.setStatus('error',e.message);throw e;}};const promise=this.queue.then(run);this.queue=promise.catch(()=>{});return promise;}

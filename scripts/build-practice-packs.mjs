@@ -90,7 +90,7 @@ if(!process.argv[2]){
   }
   const units=new Set([...original,'P4','M1','S1']);
   const subset=table=>Object.fromEntries(Object.entries(table).filter(([key])=>units.has(key)));
-  const compact={original:{papers:archive.papers.map(({stage,year,month,variant,pdf,markScheme,printPdf})=>
+  const compact={provisional:read('provisional-papers'),original:{papers:archive.papers.map(({stage,year,month,variant,pdf,markScheme,printPdf})=>
     ({stage,year,month,variant,pdf,markScheme,printPdf}))},extra:subset(extra),recent:subset(supplement),
     files:Object.fromEntries(Object.entries(downloads).filter(([key])=>units.has(key.split('-')[0])))};
   const payload=JSON.stringify(compact).replaceAll('<','\\u003c');

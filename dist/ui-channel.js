@@ -1,6 +1,6 @@
 // The public release is a same-origin static module, pinned with this build.
 // No access to private UI channels or admin privileges is needed to render it.
-import activate from './ui-release-r15.js?v=2';
+import activate from './ui-release-r15.js?v=3';
 
 const page=location.pathname.split('/').pop()||'index.html';
 const sessionKey='pure-account-session-v1';
@@ -41,7 +41,7 @@ async function start(){
   if(id){
     // Share the existing page's client and wait for its verified profile before
     // attaching account state. Never grant privileges from local storage.
-    ({account}=await import(page==='index.html'?'./account-client.js?v=2':'./account-client.js'));
+    ({account}=await import(page==='account.html'?'./account-client.js?v=3':'./account-client.js'));
     for(const name of ['logout','account-switch'])account.addEventListener(name,leave,{signal});
     await account.ready;
   }

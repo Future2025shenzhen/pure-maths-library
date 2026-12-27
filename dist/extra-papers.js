@@ -1,7 +1,8 @@
+import {edition} from './paper-edition.js';
 import {mountResume} from './practice-records.js?v=1';
 import {rangeBar} from './practice-range.js?v=1';
 let quickRange;
-import {offerSpeedQuiz} from './mcq.js?v=5';
+import {offerSpeedQuiz} from './mcq.js?v=6';
 import {validAnswer} from './mcq-session.js?v=3';
 import {yearPicker} from './year-picker.js?v=2';
 let picker;
@@ -55,32 +56,6 @@ const openedYears = new Set();
 const originals = ['P1','P2','P3'];
 // Whole papers only. Independent solutions never enter the official MS or
 // question practice pipelines. A verified pair supersedes the same sitting.
-const provisionalPapers = {
-  P1: [
-    {year: 2026, month: 10, paper: '', code: 'WMA11/01',
-      qp: 'https://eliteigcse.com/downloads/IAL/WMA11/Papers/WMA11_2026_Oct_QP.pdf?v=20261212',
-      worked: 'https://eliteigcse.com/downloads/IAL/WMA11/Papers/WMA11_2026_Oct_Solutions.pdf?v=20261215edition2'},
-    {year: 2026, month: 10, paper: 'A', code: 'WMA11/01A',
-      qp: 'https://eliteigcse.com/downloads/IAL/WMA11/Papers/WMA11_2026_OctA_QP.pdf',
-      worked: 'https://eliteigcse.com/downloads/IAL/WMA11/Papers/WMA11_2026_OctA_Solutions.pdf?v=20261215edition2'}
-  ],
-  P2: [
-    {year: 2026, month: 10, paper: '', code: 'WMA12/01',
-      qp: 'https://eliteigcse.com/downloads/IAL/WMA12/Papers/WMA12_2026_Oct_QP.pdf',
-      worked: 'https://eliteigcse.com/downloads/IAL/WMA12/Papers/WMA12_2026_Oct_Solutions.pdf?v=20261215edition2'},
-    {year: 2026, month: 10, paper: 'A', code: 'WMA12/01A',
-      qp: 'https://eliteigcse.com/downloads/IAL/WMA12/Papers/WMA12_2026_OctA_QP.pdf',
-      worked: 'https://eliteigcse.com/downloads/IAL/WMA12/Papers/WMA12_2026_OctA_Solutions.pdf?v=20261215edition2'}
-  ],
-  P3: [
-    {year: 2026, month: 10, paper: '', code: 'WMA13/01',
-      qp: 'https://eliteigcse.com/downloads/IAL/WMA13/Papers/WMA13_2026_Oct_QP.pdf',
-      worked: 'https://eliteigcse.com/downloads/IAL/WMA13/Papers/WMA13_2026_Oct_Solutions.pdf?v=books2027'},
-    {year: 2026, month: 10, paper: 'A', code: 'WMA13/01A',
-      qp: 'https://eliteigcse.com/downloads/IAL/WMA13/Papers/WMA13_2026_OctA_QP.pdf',
-      worked: 'https://eliteigcse.com/downloads/IAL/WMA13/Papers/WMA13_2026_OctA_Solutions.pdf?v=20261215edition2'}
-  ]
-};
 const mode = ['saved','archive'].includes(params.get('view')) ? params.get('view') : 'practice';
 const archive = mode === 'archive';
 let practice = {}, saved = new Set(), done = new Set(), selections = new Set(), chapterTitles = [];
@@ -406,7 +381,7 @@ function questionCard({entry, content, id}, key) {
     addLink(answer, (entry.downloadMs || entry.ms) + '#page=' + content.aPage, '查看完整评分标准', true);
   };
   footer.append(toggle);
-  addLink(footer, (entry.downloadQp || entry.qp) + '#page=' + content.qPage, '查看完整版题目', true).className = 'text-button';
+  addLink(footer, edition(entry,content.qPage).href, '查看完整版题目', true).className = 'text-button';
   card.append(head, images, footer, answer);
   return card;
 }
@@ -418,7 +393,7 @@ function offerQuiz(rows, key) {
     validAnswer(content.answer) && content.q?.length;
   const start = $('mcq-start');
   const project=({entry,content,id}) => ({
-      qp:entry.downloadQp||entry.qp,ms:entry.downloadMs||entry.ms,qPage:content.qPage,aPage:content.aPage,scheme:content.a,
+      qp:edition(entry,content.qPage).url,ms:entry.downloadMs||entry.ms,qPage:edition(entry,content.qPage).start,aPage:content.aPage,scheme:content.a,
       topics:(content.topics||[]).map(String), complete:content.scopeComplete===true, id, answer: content.answer, pages: content.q, paper: entry.paper,
       label: `${entry.year} 年 · ${labels[entry.month]} · Paper ${entry.paper} · Question ${content.n}`
     });
@@ -607,7 +582,7 @@ function archiveActions(entry, unit, subject, description) {
     addLink(actions, url, name, true);
     files.push([url, '下载' + name + ' PDF']);
   }
-  pdf(entry.downloadQp || entry.qp,'试卷');
+  pdf(entry.downloadQp || entry.qp,entry.printPdf?'原卷':'试卷');
   pdf(entry.downloadMs || entry.ms,'评分标准');
   pdf(entry.worked,'第三方解答');
   if (entry.printPdf) files.unshift([entry.printPdf,'下载省纸版 PDF']);
@@ -623,7 +598,10 @@ function archiveActions(entry, unit, subject, description) {
     if (entry.printPdf) {
       open.dataset.original = open.href;
       open.href = entry.printPdf;
-      open.title = '打开省纸版';
+      open.title = entry.workingPages?'省纸版 · 每道大题一页答题区':entry.twoUp?'省纸版 · A4 横向每面两页':'打开省纸版';
+      open.setAttribute('aria-label',open.title);
+      open.textContent = '打开省纸版';
+      open.dataset.layout = entry.workingPages?'每题一页答题区':entry.twoUp?'A4 横向双页':'';
     }
   }
   const download = element('button','pa-download');
@@ -645,7 +623,7 @@ function archiveActions(entry, unit, subject, description) {
       remote ||= external;
     }
     if (entry.worked) panel.append(element('p','','解答由 Elite Mathematics 提供，仅供参考。'));
-    if (entry.printPdf) panel.append(element('p','','省纸版保留画图页和需要较多书写空间的答题页。'));
+    if (entry.printPdf) panel.append(element('p','',entry.workingPages?'每道大题保留一整页答题空间，另保留作图页。':entry.twoUp?'已排成 A4 横向，每面两页。打印时请选择每张纸一页。':'省纸版保留作图页和较长题目的答题页。'));
     if (remote) panel.append(element('p','','若外站文件在新窗口打开，请用 PDF 工具栏下载。'));
     const entryLink = actions.querySelector('a[hidden][href*="analysis.html?paper="]');
     if (entryLink) addLink(panel,entryLink.href,entryLink.textContent).className='ba-quick';
@@ -777,8 +755,10 @@ async function load() {
   const fast=archive?null:await window.practicePack?.(key);
   const embedded=archive && requestedUnit && $('math-archive');
   const compact=embedded ? JSON.parse(embedded.textContent) : null;
-  const localFiles = !compact && !fast && (archive && !school && !advanced || subject === 'addmaths')
-    ? json('data/extra-downloads.json?v=5').catch(() => ({})) : {};
+  const localFiles = !compact && !fast && (archive || !school)
+    ? json('data/extra-downloads.json?v=6').catch(() => ({})) : {};
+  const provision = (archive && requestedUnit && !compact?.provisional)
+    ? json('data/provisional-papers.json?v=1').catch(()=>({})) : null;
   const [response, files, taxonomy, practiceData, archiveSupplement] = compact
     ? [{ok:true,json:()=>builtInArchive?compact.original:compact.extra},compact.files,null,null,compact.recent]
     : fast ? [{ok:true,json:()=>fast.catalog},fast.files,fast.taxonomy,fast.practice,fast.supplement] : await Promise.all([
@@ -799,7 +779,7 @@ async function load() {
   {
     const identity = row => `${row.year}-${row.month}-${row.paper}`;
     const known = new Set(entries.map(identity));
-    const pending = archive ? provisionalPapers[requestedUnit] || [] : [];
+    const pending = (compact?.provisional || await provision)?.[requestedUnit] || [];
     const additions = [...(archiveSupplement[key] || []), ...pending];
     entries = [...entries];
     for (const row of additions) {

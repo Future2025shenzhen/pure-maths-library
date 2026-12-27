@@ -11,6 +11,7 @@ import {archivePapers,inYearRange,validateArchive} from './paper-archive.js?v=16
 import {account,mountAccountLink} from './account-client.js';
 import {notePlaceholder,mountNotes} from './question-notes.js?v=9';
 import {ContinuousPdfViewer,loadPdfJs,openPdfDocument} from './continuous-pdf.js?v=5';
+import {edition, readerEdition} from './paper-edition.js';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const math=renderMath;
 let layout={},data,archive,chapters,stage='P1',yearFrom='',yearTo='',month='',chapter=[],record='all',query='',page=1;
@@ -65,12 +66,12 @@ function options(){
  options.directoryKey=directoryKey;
  const papers=archivePapers(archive,{stage,from:yearFrom,to:yearTo,month,query}).filter(p=>!picker||picker.includes(p.year));
  const row=p=>{
-  const local=p.pdf.startsWith('assets/');
+  const local=edition(p).url.startsWith('assets/');
   const open=local
    ? `<button class="text-button" data-doc="${p.pdf}" data-title="${esc(p.title)}">查看整卷试题 ↗</button> <button class="text-button" data-doc="${p.markScheme}" data-title="${esc(p.title)} · 官方评分标准">官方评分标准</button>`
-   : `<a href="${p.pdf}" target="_blank" rel="noopener">打开题卷 PDF</a> · <a href="${p.markScheme}" target="_blank" rel="noopener">打开评分标准 PDF</a>`;
+   : `<a href="${edition(p).url}" target="_blank" rel="noopener">打开题卷 PDF</a> · <a href="${p.markScheme}" target="_blank" rel="noopener">打开评分标准 PDF</a>`;
   const external=local?'':' target="_blank" rel="noopener"';
-  return `<div class="paper-row"><b>${esc(p.title)}</b><br>${open} <a class="text-button" href="${p.pdf}" download${external}>下载题卷 PDF</a> <a class="text-button" href="${p.markScheme}" download${external}>下载评分标准 PDF</a><small>${p.questionPracticeAvailable?'附逐题官方答案与得分点':'整卷原件及官方评分标准'}</small></div>`;
+  return `<div class="paper-row"><b>${esc(p.title)}</b><br>${open} <a class="text-button" href="${edition(p).url}" download${external}>下载题卷 PDF</a> <a class="text-button" href="${p.markScheme}" download${external}>下载评分标准 PDF</a><small>${p.questionPracticeAvailable?'附逐题官方答案与得分点':'整卷原件及官方评分标准'}</small></div>`;
  };
  $('#paper-directory-title').textContent=`历年整卷档案 · ${stage} · 当前筛选${papers.length}套`;
  $('#paper-directory').innerHTML=papers.map(row).join('')||'<p>此筛选下没有整卷档案。</p>';
@@ -196,7 +197,7 @@ function extraCard(q,p){
  return `<article class="question-card past-card" data-id="${q.id}" id="question-${q.id}">
  <div class="card-head"><div class="card-meta"><span class="q-number">${inPaper?'第 '+(picked.indexOf(q.id)+1)+' 题 · 原卷 Q'+q.number:'Question '+q.number}</span><span class="tag">${esc(p.title)}</span></div><div class="card-actions"><button class="small-action" data-save="${q.id}" aria-pressed="${saved}">${saved?'已收藏':'收藏'}</button><button class="small-action" data-done="${q.id}" aria-pressed="${done}">${done?'已做':'未做'}</button></div></div>
  <div class="past-images">${extraImages(q.crops,'题目')}</div>
- <div class="card-footer">${addButton(q)}<button class="answer-toggle" data-answer="${q.id}" aria-expanded="${expanded}" aria-controls="solution-${q.id}">${expanded?'收起答案':'查看官方答案'}</button><a href="${p.pdf}#page=${q.sourcePages[0]}" target="_blank" rel="noopener">查看完整版题目</a><a href="${p.markScheme}" target="_blank" rel="noopener">完整评分标准</a></div>
+ <div class="card-footer">${addButton(q)}<button class="answer-toggle" data-answer="${q.id}" aria-expanded="${expanded}" aria-controls="solution-${q.id}">${expanded?'收起答案':'查看官方答案'}</button><a href="${edition(p,q.sourcePages[0]).href}" target="_blank" rel="noopener">查看完整版题目</a><a href="${p.markScheme}" target="_blank" rel="noopener">完整评分标准</a></div>
  <section class="past-solution" id="solution-${q.id}" ${expanded?'':'hidden'}><h3>官方答案与评分标准</h3>${typeSummary(q)}${q.topics.length?scopeSummary(q):''}<p class="past-source">来源：${esc(p.title)} · ${extraUnits[q.stage] || "WMA1"+q.stage[1]}/01</p>
  <div class="official-scheme-images">${extraImages(q.answerCrops,'官方评分标准')}</div>${q.answerCrops.length?'':`<a href="${p.markScheme}" target="_blank" rel="noopener">打开完整评分标准核对本题</a>`}</section>${examNotes(q)}</article>`;
 }
@@ -391,7 +392,12 @@ function pauseTimer(){watch.pause();clearInterval(timerTick);timerTick=null;pers
 function chooseTimer(url){const paper=archive.papers.find(p=>p.pdf===url||p.markScheme===url),external=data.externalPapers.find(p=>p.url===url||p.markScheme===url),key=paper?.id||(external?`external-${external.stage}-${external.year}-${external.month}`:url);if(key===timerKey){drawTimer();return;}pauseTimer();timerKey=key;let ms=0;try{ms=JSON.parse(sessionStorage.getItem('pure-paper-timer:'+key))?.milliseconds||0;}catch{}watch.restore(ms);drawTimer();}
 let pdfjs=null,loadingTask=null,scale=1,token=0;
 const viewer=new ContinuousPdfViewer({container:$('#reader-scroll'),pagesRoot:$('#reader-pages'),pageLabel:$('#reader-page'),error:error=>{console.error(error);$('#reader-message').textContent='部分页面暂时无法显示，可打开原文件阅读。';}});
-async function openDoc(url,title,start=1){account.activity('book','past').catch(()=>{});const n=++token;chooseTimer(url);if(!$('#past-reader').open)$('#past-reader').showModal();$('#reader-title').textContent=title;$('#reader-download').href=url;$('#reader-source').href=url+'#page='+start;$('#reader-message').textContent='正在读取原文件…';viewer.destroyDocument();loadingTask?.destroy().catch(()=>{});loadingTask=null;scale=1;$('#reader-zoom').textContent='适合宽度';$('#reader-page').textContent='—';
+async function openDoc(url,title,start){
+ const file=readerEdition(archive.papers,url,start);
+ const original=url+'#page='+(start||1);
+ if(file.print)title+=' · 省纸版';
+ start=file.start;
+ account.activity('book','past').catch(()=>{});const n=++token;chooseTimer(url);url=file.url;if(!$('#past-reader').open)$('#past-reader').showModal();$('#reader-title').textContent=title;$('#reader-download').href=url;$('#reader-source').href=original;$('#reader-message').textContent='正在打开试卷…';viewer.destroyDocument();loadingTask?.destroy().catch(()=>{});loadingTask=null;scale=1;$('#reader-zoom').textContent='适合宽度';$('#reader-page').textContent='—';
  try{pdfjs??=await loadPdfJs();if(n!==token)return;loadingTask=openPdfDocument(pdfjs,url);const next=await loadingTask.promise;if(n!==token){next.destroy();return;}$('#reader-message').textContent='';await viewer.open(next,{page:start,zoom:scale});}catch(e){if(n!==token)return;$('#reader-message').textContent='内嵌阅读暂未载入，可点击“原文件”用浏览器打开。';console.error(e);}}
 async function loadBank(){
  const read=async(path,optional=false)=>{
@@ -419,7 +425,7 @@ async function loadBank(){
 }
 function readExtraUnit(unit){
  const read=async url=>{const response=await fetch(url);if(!response.ok)throw Error('无法载入 '+unit);return response.json();};
- extraCatalog??=Promise.all([read('data/extra-papers.json?v=2'),read('data/extra-topics.json?v=3'),read('data/archive-supplement.json?v=1').catch(()=>({})),read('data/extra-downloads.json?v=5').catch(()=>({}))]).catch(error=>{extraCatalog=null;throw error;});
+ extraCatalog??=Promise.all([read('data/extra-papers.json?v=2'),read('data/extra-topics.json?v=3'),read('data/archive-supplement.json?v=1').catch(()=>({})),read('data/extra-downloads.json?v=6').catch(()=>({}))]).catch(error=>{extraCatalog=null;throw error;});
  return Promise.all([extraCatalog,read(`data/extra-practice-${unit}.json?v=8`).catch(error=>{if(extraUnits[unit])throw error;return {};})]);
 }
 async function loadExtraUnit(unit,preload){
@@ -444,6 +450,9 @@ async function loadExtraUnit(unit,preload){
   archive.papers.push(...allPapers.papers.filter(q=>q.stage===unit));chapters[unit]=allChapters[unit];
  }
  const [[catalog,topics,supplement,downloads],bank]=await (pack||readExtraUnit(unit));
+ for(const p of [...archive.papers,...data.papers]){
+  if(p.stage===unit)Object.assign(p,downloads[[unit,p.year,p.month,p.variant||'base'].join('-')]||{});
+ }
  if(loadedUnits.has(unit))return;
  if(extraUnits[unit])chapters[unit]=topics[unit].map(([zh,title],i)=>({id:i+1,zh,title}));
  extraChapterMigration=topics.legacy;
@@ -451,7 +460,7 @@ async function loadExtraUnit(unit,preload){
   const id=`${unit}-${entry.year}-${entry.month}-${entry.paper || 'base'}`;
   if(!bank[id]&&!extraUnits[unit])continue;
   const title=`${unit} · ${entry.year}年${entry.month}月${entry.paper?' · '+entry.paper+'卷':''}`;
-  const paper={...entry,id,title,stage:unit,variant:entry.paper,pdf:downloads[id]?.downloadQp||entry.qp,markScheme:downloads[id]?.downloadMs||entry.ms,extra:true};
+  const paper={...entry,...downloads[id],id,title,stage:unit,variant:entry.paper,pdf:downloads[id]?.downloadQp||entry.qp,markScheme:downloads[id]?.downloadMs||entry.ms,extra:true};
   archive.papers.push(paper);data.papers.push(paper);
   for(const row of bank[id]||[]){
    const requiredChapters=(row.topics||[]).filter(id=>chapters[unit][id-1]);

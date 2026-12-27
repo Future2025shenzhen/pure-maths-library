@@ -54,6 +54,7 @@ if __name__=='__main__':
   from verify_render import verify
   verify(dist,cache,files,archive)
   (dist/'data/extra-downloads.json').write_text(json.dumps(files))
+  lib['migrate_physics'](dist)
   lib['prepare_school_practice'](dist,{'physics':{},'cs':{}},catalog)
   for kind in ('physics','cs'):
    rows=read(kind+'-practice')['papers']

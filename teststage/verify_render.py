@@ -9,22 +9,26 @@ def inspect(job):
         if fields.get('twoUp'):
             assert len(copy)==(len(original)+1)//2
             for j,after in enumerate(copy):
-                thumb=after.get_pixmap(matrix=fitz.Matrix(.25,.25),colorspace=fitz.csGRAY,alpha=False,annots=False)
+                thumb=after.get_pixmap(matrix=fitz.Matrix(.5,.5),colorspace=fitz.csGRAY,alpha=False,annots=False)
                 actual=Image.frombytes('L',(thumb.width,thumb.height),thumb.samples)
                 for side in range(2):
                     k=2*j+side
                     if k>=len(original):continue
                     before=original[k]
-                    pix=before.get_pixmap(matrix=fitz.Matrix(.18,.18),colorspace=fitz.csGRAY,alpha=False,annots=False)
-                    source=Image.frombytes('L',(pix.width,pix.height),pix.samples)
-                    zone=actual.crop((3+104*side,3,104+104*side,146))
-                    ref=ImageOps.pad(source,zone.size,color=255,method=Image.Resampling.LANCZOS)
+                    w,h=before.rect.width,before.rect.height
+                    scale=min(404/w,575/h)
+                    tx=11+side*416+(404-scale*w)/2
+                    ty=10+(575-scale*h)/2
+                    matrix=fitz.Matrix(scale/2,0,0,scale/2,tx/2,ty/2)
+                    pix=before.get_pixmap(matrix=matrix,colorspace=fitz.csGRAY,alpha=False,annots=False)
+                    ref=Image.frombytes('L',(pix.width,pix.height),pix.samples)
+                    zone=actual.crop((pix.x,pix.y,pix.x+pix.width,pix.y+pix.height))
                     diff=ImageStat.Stat(ImageChops.difference(ref,zone)).mean[0]
                     ink=255-ImageStat.Stat(ref).mean[0]
                     image_ink=255-ImageStat.Stat(zone).mean[0]
                     if ink>1 and image_ink<ink*.43:
                         problems.append(('weak',k+1,round(ink,2),round(image_ink,2)))
-                    elif diff>16 and diff>ink*.78:
+                    elif diff>1 and diff>ink*.08:
                         problems.append(('shift',k+1,round(ink,2),round(diff,2)))
                     checked+=1
         else:

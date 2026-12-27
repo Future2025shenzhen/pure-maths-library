@@ -50,3 +50,12 @@ if __name__=='__main__':
   print('VERIFIED',len(files),pages,regional,answer,usual,sum(a.stat().st_size for a in (dist/'assets/extra-papers').glob('*-print-v2.pdf'))//1024**2,'MiB')
   print('BY SUBJECT',collections.Counter(k.rsplit('-',3)[0] for k in files))
   print('IDENTICAL ORIGINAL PAGES',verified)
+  sys.path.insert(0,'teststage')
+  from verify_render import verify
+  verify(dist,cache,files,archive)
+  (dist/'data/extra-downloads.json').write_text(json.dumps(files))
+  lib['prepare_school_practice'](dist,{'physics':{},'cs':{}},catalog)
+  for kind in ('physics','cs'):
+   rows=read(kind+'-practice')['papers']
+   print('BANK',kind,len(rows),sum(bool(a.get('printPdf')) for a in rows))
+   assert all(a.get('printPdf') for a in rows)

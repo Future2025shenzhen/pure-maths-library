@@ -1496,11 +1496,11 @@ function mountOpal({signal,motion:enabled=true}){
  if(!ctx)return false;
  const field=make('div','nb-lines'),motion=make('button','nb-wave-toggle');
  canvas.setAttribute('role','img');
- canvas.setAttribute('aria-label','银白琉璃曲线，轻拨一小段可引起局部涟漪，松手后自然回稳');
+ canvas.setAttribute('aria-label','银白琉璃曲线，移动鼠标可牵动光带，轻触拖动后会自然回弹');
  motion.type='button';
  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
  function listen(node,name,fn,opts={}){node?.addEventListener(name,fn,{...opts,signal})}
- let visible=true,practice=true,hiddenPage=false,frame=0,seen=0,time=0,age=1.06,dir=-1;
+ let visible=true,practice=true,hiddenPage=false,frame=0,seen=0,time=0,age=2.38,dir=-1;
  let dark=html.dataset.ppTheme==='dark',late=0,fast=0,ratio=0;
  let quality=1,w=0,h=0,portrait=false,station=56,styles=52,unit=1,paused=!enabled||reduce.matches,touchID=null,awake=0;
  let pressure=0,focus=.5;
@@ -1513,7 +1513,9 @@ const bell=x=>exp(-x*x);
 const layers=[];
 for(let j=0;j<52;j++){
   const v=j/51-.5;
-  layers.push({v,a:cos(v*4.78),b:sin(v*4.78),
+  // A second, narrower fold unfurls from one side of the same glass surface.
+  const rim=.5+.5*Math.tanh(14*(v-.224));
+  layers.push({v,rim,a:cos(v*4.78),b:sin(v*4.78),
     r:sin(v*10.5+.75)*.022+sin(18*v+.4)*.009,
     edge:(v<0?-1:1)*pow(abs(2*v),6),
     shine:.48+.25*cos(11*v-.36)+.18*pow(cos(29*v+.54),2)});
@@ -1537,18 +1539,22 @@ function advance(dt){
 // A moving open strand on two circles plus a fifth harmonic. Independent
 // rotations in XW, YV, ZW, XV and YZ change which arcs project onto one another.
 const depth=row(),heightX=row(),heightY=row(),fade=row();
+const arcX=row(),arcY=row(),arcZ=row();
 const smooth=x=>{x=limit(x,0,1);return x*x*(3-2*x)};
 function figure(t){
  const N=station,L=portrait?h:w,H=portrait?w:h;
  const p=.33*t+.45*sin(t*.47)+.21*lean, q=-.39*t+.56*cos(.27*t)-.23*rise;
  const r=.49*t+.51*sin(.38*t),s=.51*sin(.43*t+.7)+.34*cos(t*.18)+.10*lean;
  const o=.37*t+.64*sin(t*.22-.3);
+ // A small change of viewing angle also responds to sweeps through empty space.
+ const yaw=.00086*(wake?(portrait?wake.dy:wake.dx):0);
+ const elevation=.00116*(wake?(portrait?wake.dx:wake.dy):0);
  const a1=cos(p),a2=sin(p),b1=cos(q),b2=sin(q),c1=cos(r),c2=sin(r);
- const d1=cos(s),d2=sin(s),e1=cos(o),e2=sin(o);
- const tilt=.57*sin(.28*t+.43)+.31*cos(.51*t-.45)+.17*lean;
+ const d1=cos(s+yaw),d2=sin(s+yaw),e1=cos(o+elevation),e2=sin(o+elevation);
+ const tilt=.53*sin(.28*t+.43)+.29*cos(.51*t-.45)+.17*lean;
  const cs=cos(tilt),sn=sin(tilt);
  const orbit=.62+.38*cos(.38*t+1.14);
- const extent=.171+.046*sin(.43*t-.68)+.034*orbit;
+ const extent=.184+.041*sin(.43*t-.68)+.042*orbit;
  const pitch=1.04+.22*sin(.21*t);
  for(let i=0;i<=N;i++){
    const a=i/N, k=round(a*count), u=1.96*(a-.5), v=u*tau;
@@ -1566,32 +1572,40 @@ function figure(t){
    const projector=1/(1-.12*deep5-.078*D);
    const zn=limit((.188*deep3+.067*D)*projector,-.37,.36);
    const scale=projector/(1-zn);
-   const lens=limit(.47+.53*scale,.68,1.45);
+   const lens=limit(.43+.57*scale,.68,1.43);
    const p0=extent*along5*lens+.036*sin(C+.63*t)+.033*lean;
    const q0=(.285*across5+.055*sin(B+.52*deep5)+.04*cos(C))*lens+.067*rise;
+   // Project a second phase of the orbit. Depth trades places with the
+   // visible axes so two arcs can converge, pass through and separate.
+   const phi=.71*v-.46*t+.66*sin(C+.31*t)+.54*deep5;
+   const twist=.76*B+.47*t+.58*D;
+   const orbitSize=g*H*(.188+.084*cos(phi+.53*t))*(.81+.19*lens);
+   arcX[i]=orbitSize*(.94*cos(phi)+.54*sin(twist));
+   arcY[i]=orbitSize*(sin(phi)*cos(twist)+.61*sin(C+.51*t)+.39*deep3);
+   arcZ[i]=.17*sin(twist)*sin(phi)-.12*deep3;
    const dx=u+g*p0,dy=g*(q0+dis[k]);
-   const roll=1.12*v+.41*sin(B+.42*t)-.78*t+.87*D+.39*deep5+.6*lean;
-   const width=H*g*(.115+.036*sin(B*.61-.59*t)+.025*sin(C-.47*t+.46))*(.40+.60*scale);
+   const roll=1.06*v+.47*sin(B+.42*t)-.68*t+.77*D+.47*deep5+.6*lean;
+   const width=H*g*(.107+.033*sin(B*.61-.59*t)+.025*sin(C-.47*t+.46))*(.40+.60*scale);
    const fan=H*g*(.084+.03*cos(.3*t))*(.52+.48*scale);
    depth[i]=zn+.04*deep5;
    fade[i]=g;
-   mid[i]=L*(.5+cs*dx-.58*sn*dy);
-   sideway[i]=H*(.5+sn*dx+cs*dy);
+   mid[i]=L*(.5+cs*dx-.58*sn*dy)-.24*arcX[i];
+   sideway[i]=H*(.5+sn*dx+cs*dy)-.24*arcY[i];
    low[i]=width*(.91*sin(roll)+.21*D);
    high[i]=width*(1.09*cos(roll)+.28*deep3);
    fold[i]=fan*(.42*cos(A+.54*t)+.19*deep3);
    veil[i]=fan*(.57*sin(B+.34*t)+.18*deep5);
    along[i]=fan*(.83*sin(1.14*v+.81*t)+.48*cos(C-t));
    offset[i]=fan*(.63*cos(B-.69*t)+.28*sin(C));
-   wave[i]=fan*(6.1*sin(C+1.39*v-.42*t)+4.9*cos(2.3*v+.27*t));
+   wave[i]=fan*(4.8*sin(C+1.39*v-.42*t)+3.7*cos(2.3*v+.27*t));
    loose[i]=fan*(.54*sin(B-.84*t)+.35*cos(C-.59*t));
    heightX[i]=fan*(.72+.48*cos(.3*t))*sin(C+.29*t+deep3);
    heightY[i]=fan*(.91+.73*sin(.37*t))*cos(B+.19*t+deep5);
  }
 
 }
-function bandX(b,i){return mid[i]+low[i]*b.b+fold[i]*b.a+offset[i]*b.v+heightX[i]*b.edge}
-function bandY(b,i){return sideway[i]+high[i]*b.b+veil[i]*b.a+along[i]*b.v+wave[i]*b.r+loose[i]*b.edge+heightY[i]*b.edge}
+function bandX(b,i){return mid[i]+arcX[i]*b.rim+low[i]*b.b+fold[i]*b.a+offset[i]*b.v+heightX[i]*b.edge}
+function bandY(b,i){return sideway[i]+arcY[i]*b.rim+high[i]*b.b+veil[i]*b.a+along[i]*b.v+wave[i]*b.r+loose[i]*b.edge+heightY[i]*b.edge}
 function excite(x,amp,dir){
   for(let i=0;i<=count;i++){
     const z=(i/count-x)/.082;
@@ -1616,27 +1630,78 @@ function findPoint(x,y){
  }
  return {id,j,f:progress,at:(j+progress-.5)/station,x:hitX/w,y:hitY/h};
 }
-// Deform only a small neighbourhood after the normal projection. Neither
-// a pointer nor a released ripple is allowed to translate the spine.
-let ripple=null,lastHover=-Infinity;
+// Mouse motion refracts the projected surface. Read only the newest pointer
+// position per frame. A damped spring carries the wake through direction changes.
+let ripple=null,wake=null,spark=36;
+function sweep(e){
+ const x=e.clientX,y=e.clientY;
+ if(!wake){
+   const box=canvas.getBoundingClientRect();
+   wake={left:box.left,top:box.top,px:x,py:y,x,y,cx:x,cy:y,
+     dx:0,dy:0,vx:0,vy:0,life:0,entry:1,quiet:0};
+ }
+ wake.x=x;wake.y=y;
+}
+function stepWake(dt){
+ const m=wake;
+ if(!m)return;
+ const x=m.x-m.px,y=m.y-m.py,speed=Math.hypot(x,y)/dt;
+ m.px=m.x;m.py=m.y;
+ m.quiet=speed>1?0:m.quiet+dt;
+ if(m.quiet>1){wake=null;pressure=0;return}
+ const reach=limit(.062*min(w,h),26,62);
+ const gain=reach*Math.tanh(speed/730)/max(.01,speed*dt);
+ const n=Math.ceil(dt*120),s=dt/n;
+ for(let k=0;k<n;k++){
+   m.vx+=s*(425*(x*gain-m.dx)-21*m.vx);
+   m.vy+=s*(425*(y*gain-m.dy)-21*m.vy);
+   m.dx+=s*m.vx;m.dy+=s*m.vy;
+ }
+ m.cx+=(m.x-m.cx)*(1-exp(-dt*18));m.cy+=(m.y-m.cy)*(1-exp(-dt*18));
+ m.entry*=exp(-dt*6);
+ m.life+=(max(m.entry,.28*Math.tanh(speed/90),min(1,Math.hypot(m.dx,m.dy)/reach)) - m.life)*(1-exp(-dt*19));
+}
+function refract(){
+ const m=wake;
+ if(!m)return;
+ const radius=limit(.31*min(w,h),124,296),cx=m.cx-m.left,cy=m.cy-m.top;
+ let best=0,rank=0,near=focus,strand=spark;
+ for(let k=0;k<bands.length;k++){
+   const b=bands[k],X=b.x,Y=b.y;
+   // Each sheet is dragged by a different amount and twists around the cursor.
+   const spin=(.24-.49*b.rim+.14*b.b)*m.life;
+   for(let i=1;i<station;i++){
+     const x=X[i]-cx,y=Y[i]-cy,d2=(x*x+y*y)/(radius*radius);
+     if(d2>=1)continue;
+     const weight=(1-d2)**2*fade[i];
+     const pull=limit(.91+.26*b.a+.34*depth[i]-.27*b.rim,.48,1.23);
+     X[i]+=weight*(m.dx*pull-y*spin-x*m.life*.18);
+     Y[i]+=weight*(m.dy*pull+x*spin-y*m.life*.18);
+     // Keep light on the same fold until the other one is clearly nearer.
+     const score=weight*(abs(i/station-focus)<.052&&abs(k-spark)<10?1.12:1);
+     if(score>rank){rank=score;best=weight;near=i/station;strand=k}
+   }
+ }
+ focus=near;spark=strand;pressure=best*m.life;
+}
 function cancelTouch(){
  const id=touchID;
- ripple=null;touchID=null;pressure=0;
+ ripple=null;wake=null;touchID=null;pressure=0;
  if(id!==null&&canvas.hasPointerCapture?.(id))canvas.releasePointerCapture(id);
 }
 function localHit(e){
  const box=canvas.getBoundingClientRect();
  const x=e.clientX-box.left,y=e.clientY-box.top;
  const hit=findPoint(x,y);
- if(Math.hypot(hit.x*w-x,hit.y*h-y)>(e.pointerType==='mouse'?16:30))return null;
+ if(Math.hypot(hit.x*w-x,hit.y*h-y)>(e.pointerType==='mouse'?44:34))return null;
  return hit;
 }
-function startRipple(hit,x,y,hover=false){
+function startRipple(hit,x,y){
  const b=bands[hit.id],j=hit.j;
  const tx=b.x[j+1]-b.x[j-1],ty=b.y[j+1]-b.y[j-1];
  const l=max(.001,Math.hypot(tx,ty));
  return {hit,x,y,dx:0,dy:0,ox:0,oy:0,vx:0,vy:0,nx:-ty/l,ny:tx/l,
-    held:!hover,hover,age:0,tail:0,shine:0};
+    held:true,age:0,tail:0,shine:0};
 }
 function moveTouch(e){
  if(!ripple||e.pointerId!==touchID)return;
@@ -1649,33 +1714,34 @@ function finishTouch(e){
  ripple.tail=0;
  touchID=null;
 }
+const dragReach=()=>min(79,min(w,h)*.105);
 function stepRipple(dt){
  const r=ripple;
  if(!r)return;
  r.age+=dt;
  if(!r.held)r.tail+=dt;
  if(r.tail>.72){cancelTouch();return}
- const reach=min(22,min(w,h)*.043);
+ const reach=dragReach();
  const d=Math.hypot(r.dx,r.dy);
- const gain=reach*Math.tanh(.55*d/reach)/max(1,d);
+ const gain=reach*Math.tanh(.92*d/reach)/max(1,d);
  const target=r.held?1:exp(-26*r.tail);
- const tap=(r.hover?.12:.30)*reach*sin(min(PI,22*r.age))*exp(-5*r.age-d/25);
+ const tap=.28*reach*sin(min(PI,22*r.age))*exp(-5*r.age-d/25);
  const tx=r.dx*gain*target+tap*r.nx,ty=r.dy*gain*target+tap*r.ny;
  const n=Math.ceil(dt*150),s=dt/n;
  for(let k=0;k<n;k++){
-   r.vx+=(620*(tx-r.ox)-34*r.vx)*s;
-   r.vy+=(620*(ty-r.oy)-34*r.vy)*s;
+   r.vx+=(620*(tx-r.ox)-25*r.vx)*s;
+   r.vy+=(620*(ty-r.oy)-25*r.vy)*s;
    r.ox+=s*r.vx;r.oy+=s*r.vy;
  }
- r.shine+=((r.held?.46:.29*exp(-10*r.tail))-r.shine)*(1-exp(-dt*19));
+ r.shine+=((r.held?.83:.59*exp(-7*r.tail))-r.shine)*(1-exp(-dt*19));
 }
 function disturb(){
  const r=ripple;
  if(!r)return;
  const {id,j,f,at}=r.hit,b=bands[id];
  const x=interp(b.x,j,f),y=interp(b.y,j,f);
- const radius=limit(min(w,h)*.22,64,142);
- const reach=min(22,min(w,h)*.043);
+ const radius=limit(min(w,h)*.35,106,285);
+ const reach=dragReach();
  const separation=Math.hypot(x-r.hit.x*w,y-r.hit.y*h);
  const tail=1-smooth((r.tail-.39)/.30);
  const gate=tail*(1-smooth((separation-radius*.35)/(radius*1.27)));
@@ -1683,11 +1749,11 @@ function disturb(){
  const amount=gate*min(1,reach/max(.001,mag));
  pressure=r.shine*gate;focus=at;
  if(amount<=0)return;
- const start=max(1,j-7),stop=min(station-1,j+7);
+ const start=max(1,j-12),stop=min(station-1,j+12);
  for(const band of bands){
    const X=band.x,Y=band.y;
    for(let i=start;i<=stop;i++){
-     const du=(i/station-at)/.065;
+     const du=(i/station-at)/.112;
      const ds=((X[i]-x)**2+(Y[i]-y)**2)/(radius*radius);
      if(ds>=1||abs(du)>=1)continue;
      const weight=amount*fade[i]*(1-ds)**2*(1-du*du)**2;
@@ -1699,6 +1765,7 @@ listen(canvas,'pointerdown',e=>{
  if(paused||practice||signal.aborted||touchID!==null||!w||!h||e.button!==0||e.isPrimary===false)return;
  const hit=localHit(e);
  if(!hit)return;
+ wake=null;
  touchID=e.pointerId;
  ripple=startRipple(hit,e.clientX,e.clientY);
  try{canvas.setPointerCapture?.(touchID)}catch{}
@@ -1707,16 +1774,13 @@ listen(canvas,'pointermove',e=>{
  if(paused||practice||signal.aborted||!w||!h)return;
  if(touchID!==null){moveTouch(e);return}
  if(e.pointerType!=='mouse'||e.buttons||e.isPrimary===false)return;
- const now=performance.now();
- if(now-lastHover<90||ripple&&!ripple.hover)return;
- const hit=localHit(e);
- if(!hit){if(ripple?.hover)cancelTouch();return}
- if(now-lastHover<240)return;
- lastHover=now;ripple=startRipple(hit,e.clientX,e.clientY,true);
+ if(ripple&&ripple.tail<.16)return;
+ ripple=null;
+ sweep(e);
 },{passive:true});
 listen(canvas,'pointerup',finishTouch,{passive:true});
 for(const type of ['pointercancel','lostpointercapture'])listen(canvas,type,e=>{if(e.pointerId===touchID)cancelTouch()},{passive:true});
-listen(canvas,'pointerleave',()=>{if(ripple?.hover)cancelTouch()});
+// Pointer leave supplies no more samples, so the spring settles on its own.
 listen(window,'blur',cancelTouch);
 // The opt-in is deliberately page-local. A sensor sample updates only the
 // target of the spring; no event handler paints or synchronously measures.
@@ -1826,22 +1890,23 @@ function color(u,b){
  const bend=.033*sin(v*1.75+3.7*r)+.027*r*cos(v*2.3);
  const d=sign*(u-limit(front,-.12,1.12))+bend;
  const local=bell(d/.040), arc=bell((d+.022)/.053);
- const finger=pressure*bell((u-focus+.08*bend)/.018);
- const travel=max(gleam*(.68*local+.32*arc),finger*.57);
+ const finger=pressure*bell((u-focus+.08*bend)/.035);
+ const travel=max(gleam*(.68*local+.32*arc),finger*.87);
  const luster=sin(22*u-.85*clock+.51*n+.69*r),fold=cos(16*r+1.9*n-1.12*clock+8*u);
  const mirror=bell((n-.46)*4.6)*.48+bell((n+.46)*3)*.28+.16*fold;
  const hot=gleam*bell((d-.008)/.009);
  const ior=5.35*d+.41*u+.35*r+.019*fold+.04*n-.028*clock+.16+finger*.27;
  const angle=9*(ior-Math.floor(ior)),k=angle|0;
  const a=gems[k],c=gems[(k+1)%9],phase=angle-k;
- const col=limit(intensity*(.016+.011*cos(8*u-2*r-clock)+travel*(.82+.1*fold)),0,1);
+ const col=limit(intensity*(.032+.018*cos(8*u-2*r-clock)+travel*(.88+.1*fold)),0,1);
  const metal=limit(129+26*luster+23*cos(14*u+clock*.73+r*4.1)+24*sin(8*r+1.55*n)+88*mirror,63,245);
  const glow=limit(hot*(.69+.29*sin(8*r+n))+.29*travel*mirror,0,1);
  const m=metal*(1-col)*(1-glow)+glow*255;
  const weight=col*(1-glow),cool=(1-col)*(1-glow);
- const R=num(m+weight*(a[0]+phase*(c[0]-a[0]))-5*cool);
- const G=num(m+weight*(a[1]+phase*(c[1]-a[1])));
- const B=num(m+weight*(a[2]+phase*(c[2]-a[2]))+8*cool);
+ const film=sin(13*u+2.1*r+.27*clock+1.35*fold);
+ const R=num(m+weight*(a[0]+phase*(c[0]-a[0]))+(10*film-6)*cool);
+ const G=num(m+weight*(a[1]+phase*(c[1]-a[1]))-5*film*cool);
+ const B=num(m+weight*(a[2]+phase*(c[2]-a[2]))+(17+8*fold)*cool);
  return 'rgb('+R+','+G+','+B+')';
 }
 function place(b){
@@ -1876,12 +1941,17 @@ function drawRibbon(t){
  const N=station,block=quality===2?17:quality===1?13:10;
  const fine=quality===2?27:quality===1?(w>650?36:30):styles;
  let n=0;
+ // Sort each sheet separately. The split follows the inflection of the rim.
+ const split=round(.724*(fine-1));
  for(let i=0;i<N-1;i+=block){
    const j=min(N-1,i+block);
-   const patch=patches[n]||(patches[n]={});
-   patch.i=i;patch.j=j;
-   patch.z=.21*(depth[i]+depth[j])+.58*depth[(i+j)>>1];
-   n++;
+   const center=(i+j)>>1;
+   for(let side=0;side<2;side++){
+     const patch=patches[n]||(patches[n]={});
+     patch.i=i;patch.j=j;patch.first=side?split:0;patch.end=side?fine:split;
+     patch.z=.21*(depth[i]+depth[j])+.58*depth[center]+(side-.24)*arcZ[center];
+     n++;
+   }
  }
  patches.length=n;
  patches.sort((a,b)=>a.z-b.z);
@@ -1893,18 +1963,26 @@ function drawRibbon(t){
    closeBand(lo,hi,0,N-1);ctx.fill();
  };
  const tint=ctx.createLinearGradient(0,0,w*.63,h*.94);
+ const prism=ctx.createLinearGradient(0,h,w,.18*h);
  for(let i=0;i<=12;i++){
    const x=i/12;
    const c=round((dark?135:172)+37*sin(x*14+.71*t)+23*cos(x*23-.47*t));
    tint.addColorStop(x,'rgb('+(c-6)+','+c+','+(c+9)+')');
+   const hue=x*12+.48*t+.5*sin(4*x-.36*t);
+   prism.addColorStop(x,'rgb('+num(153+69*sin(hue))+','+num(171+44*cos(hue))+','+num(222+29*sin(2*hue))+')');
  }
- cast(4,47,.51,dark?'#222a37':'#f0f3f7');
- cast(4,20,.33,tint);cast(6,11,.14,tint);
- cast(11,16,dark?.37:.62,light);cast(17,27,.14,light);
- cast(23,45,.26,tint);cast(30,35,dark?.28:.43,light);cast(38,46,.19,tint);
- cast(10,11,.76,light);cast(35,36,.82,light);
- if(quality<2){cast(44,45,.54,light);cast(13,20,.18,light)}
- for(const {i,j,z} of patches){
+ cast(4,47,.41,dark?'#202735':'#f1f4fa');
+ cast(4,20,.26,tint);cast(5,13,.15,prism);
+ cast(11,16,dark?.16:.52,light);cast(17,27,.14,light);
+ cast(23,39,.19,tint);cast(30,34,dark?.13:.38,light);
+ cast(36,47,.14,prism);cast(39,45,.18,tint);
+ cast(10,11,dark?.33:.76,light);cast(35,36,dark?.29:.82,light);
+ if(quality<2){
+   cast(44,45,dark?.19:.54,light);cast(13,20,.16,light);
+   cast(33,49,.065,prism);cast(37,43,.077,prism);
+   cast(38,39,dark?.14:.43,light);
+ }
+ for(const {i,j,z,first,end} of patches){
    const close=limit(.50+1.44*z,0,1);
    
    const tint=abs((front*N)-(i+j)*.5)<.09*N+block*.5&&gleam>.001||pressure>.025&&abs(focus*N-(i+j)*.5)<.07*N+block*.5;
@@ -1916,14 +1994,14 @@ function drawRibbon(t){
      for(let m=0;m<=steps;m++)g.addColorStop(m/steps,color((i+.5+(j-i)*m/steps)/N,b));
      return g;
    };
-   let ink=grad(1),last=0;
-   for(let m=0;m<fine;m++){
+   let last=round(51*first/(fine-1)),ink=grad(last);
+   for(let m=first;m<end;m++){
      const k=round(51*m/(fine-1)),b=bands[k];
      if(k-last>=(quality===2?9:quality?5:4)){last=k;ink=grad(k)}
      const edge=k<4||k>47;
-     const shade=.32+.22*b.shine+.065*sin(t*.81+b.v*10+lean);
-     ctx.strokeStyle=ink;ctx.lineWidth=unit*(edge?.58:.79+.20*b.shine)*(.79+.42*close);
-     ctx.globalAlpha=limit((edge?.64:1)*shade*(.79+.73*close)*(dark?1.08:1),.1,.89);
+     const shade=.31+.24*b.shine+.063*sin(t*.81+b.v*10+lean);
+     ctx.strokeStyle=ink;ctx.lineWidth=unit*(edge?.58:.79+.20*b.shine)*(.71+.57*close);
+     ctx.globalAlpha=limit((edge?.64:1)*shade*(.60+1.02*close)*(dark?1.08:1),.1,.89);
      ctx.beginPath();trace(b,i,j);ctx.stroke();
    }
  }
@@ -1953,7 +2031,7 @@ function spec(band,phase,size,strength,sub){
  ctx.restore();
 }
 function highlights(){
- if(pressure>.03)spec(ripple?.hit.id??36,focus,.037,pressure*.71,true);
+ if(pressure>.03)spec(ripple?.hit.id??spark,focus,.057,pressure*.92,true);
  if(gleam<.001||intensity<.01)return;
  const fire=gleam*limit(intensity,0,1);
  const osc=sin(clock*3.25);
@@ -1974,6 +2052,7 @@ function paint(t,age,dir=1,power=1){
  ctx.fillStyle=dark?'#151518':'#ffffff';ctx.globalAlpha=1;ctx.fillRect(0,0,w,h);
  ctx.lineCap='round';ctx.lineJoin='round';
  for(const b of bands)place(b);
+ if(wake)refract();
  if(ripple)disturb();
  const radius=min(w,h);
  if(!quality&&gleam>.001){
@@ -2029,6 +2108,7 @@ function tick(now){
   time+=dt;seen=now;inertia(dt);age+=dt;
   if(age>=13.8){age-=13.8;dir=-dir}
   if(awake&&now<awake+1900)advance(dt);
+  if(wake)stepWake(dt);
   if(ripple)stepRipple(dt);
   draw();run();
 }
@@ -2039,7 +2119,7 @@ function clear(){
   for(const a of [dis,velocity,force])a.fill(0);
 }
 function playState(value){
-  const redraw=!!ripple&&value;
+  const redraw=!!(ripple||wake)&&value;
   paused=value;motion.textContent=paused?'▶':'Ⅱ';
   motion.title=paused?'开始流动':'暂停流动';
   motion.setAttribute('aria-label',motion.title);

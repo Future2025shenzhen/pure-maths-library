@@ -1,0 +1,53 @@
+const {chromium}=require('playwright-core'),assert=require('node:assert/strict');
+const root='http://127.0.0.1:4173/';
+(async()=>{
+ const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--disable-dev-shm-usage']});
+ const context=await browser.newContext({viewport:{width:393,height:852},deviceScaleFactor:2,isMobile:true,hasTouch:true});
+ const page=await context.newPage(),errors=[];
+ page.on('pageerror',e=>{errors.push(e.message);console.error(e)});
+ page.on('console',msg=>{if(['error','warning'].includes(msg.type()))console.log(msg.text().slice(0,110))});
+ page.on('request',r=>{if(/config|supabase/.test(r.url()))console.log('ACCOUNT request',r.url().split('?')[0])});
+ await page.addInitScript(()=>{
+ window.speeds=[];
+ let prev;const t=x=>{if(prev)window.speeds.push(+(x-prev).toFixed(2));prev=x;requestAnimationFrame(t)};requestAnimationFrame(t);
+ });
+ await page.goto(root);
+ console.log('start',await page.evaluate(()=>[document.documentElement.className,document.querySelector('canvas')?.width,document.querySelector('canvas')?.height,document.querySelector('.nb-start')?.innerText,performance.now()]));
+ await page.waitForSelector('canvas[data-painted]',{timeout:2800});
+ await page.waitForTimeout(220);
+ const client=await context.newCDPSession(page);
+ const action=(type,x,y)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:x?[{x,y}]:[]});
+ await action('touchStart',190,232);
+ for(let i=0;i<20;i++){await action('touchMove',190+Math.sin(i*.2)*80,230+i*12);await page.waitForTimeout(12)}
+ await action('touchEnd');
+ await page.waitForTimeout(550);
+ console.log('mobile rAF',await page.evaluate(()=>[window.speeds.length,window.speeds.filter(t=>t>20).length,window.speeds.slice(-10)]));
+ await page.locator('.nb-start').click({timeout:1800});
+ await page.waitForSelector('#nb-subjects .nb-subject',{timeout:1800});
+ console.log('subjects',await page.locator('.nb-subject').count());
+ await page.screenshot({path:'/tmp/list.png',scale:'css'});
+ await page.evaluate(()=>Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject('SW timeout'),8000))]));
+ console.log('SW',await page.evaluate(async()=>[!!navigator.serviceWorker.controller,await caches.keys()]));
+ await context.setOffline(true);
+ const p=await context.newPage();
+ p.on('pageerror',console.error);
+ await p.goto(root+'index.html',{timeout:8000});
+ await p.waitForSelector('canvas[data-painted]',{timeout:3500});
+ const measure=()=>p.evaluate(()=>document.querySelector('canvas').toDataURL().slice(-400));
+ const before=await measure();await p.waitForTimeout(300);assert.notEqual(await measure(),before);
+ await p.locator('.nb-wave-toggle').click();
+ await p.waitForTimeout(240);const fixed=await measure();await p.waitForTimeout(270);assert.equal(await measure(),fixed);
+ await p.locator('.nb-wave-toggle').click();
+ await p.waitForTimeout(420);assert.notEqual(await measure(),fixed);
+ console.log('offline canvas ok');
+ await context.setOffline(false);
+ await p.close(); await page.close();
+ const desktop=await browser.newPage({viewport:{width:1260,height:800}});
+ desktop.on('pageerror',e=>{errors.push(e.message);console.error(e)});
+ await desktop.goto(root);await desktop.waitForTimeout(330);
+ await desktop.screenshot({path:'/tmp/desktop.png'});
+ await desktop.mouse.move(245,510);await desktop.mouse.move(380,235,{steps:9});
+ await desktop.waitForTimeout(735);await desktop.screenshot({path:'/tmp/drag.png'});
+ assert.deepEqual(errors,[]);
+ await browser.close();
+})().catch(e=>{console.error(e);process.exit(1)})

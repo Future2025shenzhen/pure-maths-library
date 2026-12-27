@@ -4,7 +4,7 @@ import {total,causes} from './exam-stats.js?v=8';
 const esc = text=>String(text??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let pageIndex;
 function getIndex(){
-  return pageIndex??=fetch('data/review-pages.json?v=1').then(r=>{
+  return pageIndex??=fetch('data/review-pages.json?v=2').then(r=>{
     if(!r.ok)throw Error();
     return r.json();
   }).catch(()=>{pageIndex=null;return {}});

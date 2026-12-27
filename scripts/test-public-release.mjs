@@ -4,7 +4,7 @@ import {readFileSync, readdirSync} from 'node:fs';
 const read=file=>readFileSync('dist/'+file,'utf8');
 const loader=read('ui-channel.js'), ui=read('ui-release-r15.js');
 const local=read('local-surface.js');
-assert.match(loader,/import activate from '\.\/ui-release-r15\.js\?v=2'/);
+assert.match(loader,/import activate from '\.\/ui-release-r15\.js\?v=3'/);
 assert.match(loader,/await account\.ready/);
 assert.match(loader,/account\.user\?\.id===id/);
 assert.match(loader,/account\?\.session\?\.user_id===id/);
@@ -26,11 +26,11 @@ for(const page of ['index','past','cs-bank','physics-bank','answer','books','ana
     assert.match(html,/href="#subjects">开始练习/);
     assert.doesNotMatch(html,/id="pp-tabs"|id="pp-board"|class="pp-pin"|登录 \/ 注册/);
     assert.match(read('home-start.js'),/account\.user\?\.id===id/);
-    assert.match(read('home-start.js'),/import activate from '\.\/ui-release-r15\.js\?v=2'/);
+    assert.match(read('home-start.js'),/import activate from '\.\/ui-release-r15\.js\?v=3'/);
     continue;
   }
-  assert.ok(html.includes('src="ui-channel.js?v=17"'),page);
-  assert.ok(html.includes('href="ui-release-r15.js?v=2"'),page);
+  assert.ok(html.includes('src="ui-channel.js?v=18"'),page);
+  assert.ok(html.includes('href="ui-release-r15.js?v=3"'),page);
   assert.doesNotMatch(html,/ui-r1\//);
 }
 for(const page of pages){

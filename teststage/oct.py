@@ -1,0 +1,16 @@
+import pathlib, json, sys, subprocess, tempfile
+sys.path.insert(0,'scripts')
+from print_maths import *
+with tempfile.TemporaryDirectory() as d:
+ for unit,rows in json.loads(pathlib.Path('dist/data/provisional-papers.json').read_text()).items():
+  for r in rows:
+   file=pathlib.Path(d)/(unit+r['paper']+'.pdf')
+   result=subprocess.run(['curl','-fsSL','--max-time','25','--retry','1',r['qp'],'-o',str(file)])
+   if result.returncode:continue
+   try:
+    info={}
+    with fitz.open(file) as doc:
+     print(file.name,len(doc),'pages',[(i+1,page_contents(p)[0][:24]) for i,p in enumerate(doc) if i>0])
+    print_copy(file,file.with_suffix('.out.pdf'),regional=bool(r['paper']),info=info)
+    print(info)
+   except Exception as e:print(file.name, str(e)[:140])

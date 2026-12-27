@@ -1,3 +1,4 @@
+import {edition} from './paper-edition.js';
 import {practiceStore,recordId,recordDate,isWholePaper,confirmRemoval,exitPractice} from './practice-records.js?v=1';
 import {mountSetup} from './answer-setup.js?v=3';
 import {sessionItems,shuffledDeck} from './practice-range.js?v=1';
@@ -258,10 +259,12 @@ function renderPaper(){
   const q=current(),p=bank.papers.find(p=>p.id===q.paper);
   const pages=reference?q.markSchemePages:q.pages;
   const src=reference?p.ms:p.qp;
+  const file=edition(p,q.pages[0]?.page||1);
   $('original').hidden=!reference;
-  $('original').href=p.qp+'#page='+(q.pages[0]?.page||1);
-  $('source').href=src+'#page='+(pages[0]?.page||1);
-  $('source').textContent=reference?'评分 PDF':'原卷 PDF';
+  $('original').href=file.href;
+  $('original').textContent=file.print?'省纸版 PDF':'原卷 PDF';
+  $('source').href=reference?p.ms+'#page='+(pages[0]?.page||1):file.href;
+  $('source').textContent=reference?'评分 PDF':file.print?'省纸版 PDF':'原卷 PDF';
   $('qp').setAttribute('aria-pressed',!reference);
   $('ms').setAttribute('aria-pressed',reference);
   $('pen').hidden=$('undo').hidden=run.finished;

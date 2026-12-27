@@ -1,0 +1,31 @@
+name: Validate offline launch and printed papers
+on:
+  push:
+    branches: [qa/diamond-1227]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Prepare test fixtures
+        run: |
+          python3 -m venv /tmp/qa
+          /tmp/qa/bin/pip install -q PyMuPDF==1.26.6
+          npm install --prefix /tmp/qa playwright-core@1.56.0 --no-audit --ignore-scripts --no-fund
+          /tmp/qa/bin/python teststage/stage.py
+      - name: Check first paint, touch, offline navigation and account
+        run: |
+          node teststage/server.mjs &
+          server=$!
+          trap 'kill "$server"' EXIT
+          export NODE_PATH=/tmp/qa/node_modules
+          node teststage/qa.cjs
+          if test -f teststage/account.cjs; then node teststage/account.cjs; fi
+      - name: Check six provisional question papers
+        if: always()
+        run: /tmp/qa/bin/python teststage/oct.py

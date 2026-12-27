@@ -1,3 +1,4 @@
+import {readerEdition} from './paper-edition.js';
 import {mountResume} from './practice-records.js?v=1';
 import {practiceLinks,mountBankRange} from './answer-launch.js?v=3';
 let quickRange;
@@ -58,8 +59,9 @@ function mountCrops(root=document){for(const canvas of root.querySelectorAll('[d
 function offerQuiz(list) {
   const isEligible = q => q.group === 'paper2' && validAnswer(q.answer) && q.pages.length;
   const start = $('#mcq-start');
+  const print=q=>readerEdition(bank.papers,q.pages[0].pdf,q.pages[0].page,'qp');
   const project=q => ({
-      scheme:q.markSchemePages,qp:q.pages[0]?.pdf,ms:q.markSchemePages?.[0]?.pdf,qPage:q.pages[0]?.page,aPage:q.markSchemePages?.[0]?.page,
+      scheme:q.markSchemePages,qp:print(q).url,ms:q.markSchemePages?.[0]?.pdf,qPage:print(q).start,aPage:q.markSchemePages?.[0]?.page,
       topics:indexedSections(q).map(String), complete:q.scopeComplete===true, id: q.id, answer: q.answer, pages: q.pages, paper: `2${q.variant}`,
       label: `${q.year} 年 · ${seasons[q.session]} · Paper 2${q.variant} · Question ${q.number}`
     });
@@ -132,8 +134,11 @@ const moreObserver=new IntersectionObserver(entries=>{
 function reset(){picker.set([]);year=session=query='';record=practiceRecord='all';allowCross=false;showAllScopes=true;selectedSections=allSectionIds();limit=8;$('#physics-year').value='';$('#physics-session').value='';$('#physics-record').value='all';$('#physics-search').value='';$('#physics-cross-chapter').checked=true;chapterControls();render();}
 let loadingTask=null,scale=1,token=0;const viewer=new ContinuousPdfViewer({container:$('#reader-scroll'),pagesRoot:$('#reader-pages'),pageLabel:$('#reader-page'),error:error=>{console.error(error);$('#reader-message').textContent='部分页面暂时无法显示，可打开原文件阅读。';}});
 async function openDoc(url,title,page=1){
+ const original=url+'#page='+page;
+ const file=readerEdition(bank.papers,url,page,'qp');
+ if(file.print){url=file.url;page=file.start;title+=' · 省纸版'}
  if(url.startsWith('https://')){window.open(url+'#page='+page,'_blank','noopener');return;}
- const current=++token;if(!$('#physics-reader').open)$('#physics-reader').showModal();$('#reader-title').textContent=title;$('#reader-download').href=url;$('#reader-source').href=url+'#page='+page;$('#reader-message').textContent='正在读取原文件…';scale=1;viewer.destroyDocument();loadingTask?.destroy().catch(()=>{});loadingTask=null;try{pdfjs??=await loadPdfJs();if(current!==token)return;loadingTask=openPdfDocument(pdfjs,url);const next=await loadingTask.promise;if(current!==token){next.destroy();return;}$('#reader-message').textContent='';await viewer.open(next,{page,zoom:scale});}catch(error){if(current!==token)return;$('#reader-message').textContent='内嵌阅读暂未载入，可点击“原文件”打开。';console.error(error);}}
+ const current=++token;if(!$('#physics-reader').open)$('#physics-reader').showModal();$('#reader-title').textContent=title;$('#reader-download').href=url;$('#reader-source').href=original;$('#reader-message').textContent='正在读取原文件…';scale=1;viewer.destroyDocument();loadingTask?.destroy().catch(()=>{});loadingTask=null;try{pdfjs??=await loadPdfJs();if(current!==token)return;loadingTask=openPdfDocument(pdfjs,url);const next=await loadingTask.promise;if(current!==token){next.destroy();return;}$('#reader-message').textContent='';await viewer.open(next,{page,zoom:scale});}catch(error){if(current!==token)return;$('#reader-message').textContent='内嵌阅读暂未载入，可点击“原文件”打开。';console.error(error);}}
 async function init(){try{
  const fast=await window.practicePack?.('physics');
  let selectedYears;

@@ -31,7 +31,7 @@ try{
 <link rel="stylesheet" href="account.css?v=6">
 <link rel="stylesheet" href="theme-minimal.css?v=12">
 <link rel="stylesheet" href="site-theme.css?v=4">
-<script async src="practice-start.js?v=3"></script>
+
 <script>try{if(localStorage.getItem("pp.appearance")==="dark")document.documentElement.dataset.ppTheme="dark"}catch{}</script>
 <link rel="stylesheet" href="pp-shell.css?v=3">
 <link rel="stylesheet" href="pp-home.css?v=4">
@@ -41,7 +41,7 @@ try{
 <link rel="apple-touch-icon" sizes="180x180" href="pure-180.png?v=3">
 <meta name="apple-mobile-web-app-title" content="Pure Practice">
 <script defer src="pwa.js?v=1"></script>
-<script type="module" src="home-start.js?v=1"></script>
+
 <script>
 // Keep navigation interactive during a multi-document change.
 // This runs after the default style so the transition cannot snapshot the tray.
@@ -64,6 +64,14 @@ try{
 #cover{min-height:100%;display:grid;place-content:center;justify-items:center;gap:28px;isolation:isolate}
 #cover svg{position:absolute;inset:0;z-index:-1;width:100%;height:100%}
 #cover h1{font-size:clamp(36px,10vw,76px);letter-spacing:-.06em;margin:0;color:inherit}
+#cover{position:relative;background:white;overflow:hidden;min-height:100dvh}
+#cover .nb-lines{position:absolute;inset:0;z-index:-1;contain:strict}
+#cover canvas{display:block;width:100%;height:100%;touch-action:pinch-zoom;-webkit-user-select:none;user-select:none}
+#cover:has(canvas) svg{display:none}
+#cover h1{pointer-events:none}
+#cover nav{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));right:18px;gap:8px}
+#cover nav button{border:1px solid #8595a530;border-radius:24px;min-width:44px;min-height:44px;padding-inline:12px;background:#ffffffdd;color:#415267}
+html[data-pp-theme=dark] #cover{color:white;background:#151518}
 #cover a{font-size:17px;font-weight:600;padding:15px 30px;border-radius:50px;color:#243042;background:linear-gradient(150deg,#fff,#dfe5ed 65%,#f9fbff);box-shadow:0 6px 22px #52637c26,inset 0 0 0 1px #8795aa33}
 #launch #subjects{display:none;max-width:800px;margin:auto;padding:46px 22px 68px}
 #launch #subjects:target{display:block}
@@ -92,7 +100,8 @@ try{
 <svg aria-hidden="true" viewBox="0 0 600 800" preserveAspectRatio="none" fill="none">
 <defs><linearGradient id="opal"><stop stop-color="#b8c6e2"/><stop offset=".38" stop-color="#e3cde8"/><stop offset=".65" stop-color="#b6dedc"/><stop offset="1" stop-color="#b9bdd6"/></linearGradient></defs>
 <g stroke="url(#opal)" opacity=".32"><path d="M-5 545C175 740 407 100 605 251"/><path d="M-5 550C175 737 407 112 605 255"/><path d="M-5 555C175 734 407 124 605 259"/><path d="M-5 560C175 731 407 136 605 263"/><path d="M-5 565C175 728 407 148 605 267"/><path d="M-5 570C175 725 407 160 605 271"/><path d="M-5 575C175 722 407 172 605 275"/><path d="M-5 580C175 719 407 184 605 279"/><path d="M-5 585C175 716 407 196 605 283"/><path d="M-5 590C175 713 407 208 605 287"/><path d="M-5 595C175 710 407 220 605 291"/><path d="M-5 600C175 707 407 232 605 295"/><path d="M-5 605C175 704 407 244 605 299"/><path d="M-5 610C175 701 407 256 605 303"/></g></svg>
-<h1>Pure Practice</h1><a href="#subjects">开始练习　→</a></div></div>
+<h1>Pure Practice</h1><a href="#subjects">开始练习　→</a><nav aria-label="曲线控制"></nav></div></div>
+<script src="diamond.js?v=1"></script>
 <section id="course-landing" aria-label="选择学习课程">
 <div class="pp-air" aria-hidden="true"><i></i><i></i></div>
 <div class="pp-head" hidden>
@@ -148,4 +157,6 @@ try{
     </div>
   </dialog>
 </main></section>
+<script async src="practice-start.js?v=3"></script>
+<script type="module" src="home-start.js?v=1"></script>
 </body></html>

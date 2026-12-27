@@ -86,7 +86,7 @@ export function mountPreviews(sources,nativePapers){
           panel.append(toggle,answer);
         }
       }catch{message.textContent='暂时无法载入裁图，可重新展开或打开原卷。';}
-      link(qp,'完整题卷');link(ms,'评分标准');
+      link(source.printPdf || qp,source.printPdf?'省纸版':'完整题卷');link(ms,'评分标准');
     });
   }
 }

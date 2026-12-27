@@ -32,12 +32,13 @@ def only_rules(page, interior):
     # stroke / non-rule run is protected, including faint coordinate grids.
     scan = page.get_pixmap(colorspace=fitz.csGRAY, clip=interior, alpha=False)
     rows = scan.samples
+    threshold = bytes([1]*230 + [0]*26)
     if scan.width < 390 or scan.height < 520:
         return False
     streak = 0
     for offset in range(0, len(rows), scan.stride):
         row = rows[offset:offset+scan.width]
-        ink = row.translate(bytes([1]*230 + [0]*26))
+        ink = row.translate(threshold)
         if ink.count(1) < 2:
             streak = 0
             continue
@@ -183,9 +184,8 @@ def print_copy(source, target, sheets=None, *, regional=False, expected=0, info=
                     v for q, v in starts.items() if q > n]
                 pos = next((i for i, old in enumerate(order)
                             if old is not None and later and old >= min(later)), len(order))
-                if pos == len(order):
-                    while pos and order[pos-1] is None:
-                        pos -= 1
+                while pos and order[pos-1] is None:
+                    pos -= 1
                 write_space(document, n, pos)
                 order.insert(pos, None)
         if info is not None:

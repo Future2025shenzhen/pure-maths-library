@@ -2,7 +2,7 @@ import {readerEdition} from './paper-edition.js';
 import {mountResume} from './practice-records.js?v=1';
 import {practiceLinks,mountBankRange} from './answer-launch.js?v=3';
 let quickRange;
-import {offerSpeedQuiz} from './mcq.js?v=5';
+import {offerSpeedQuiz} from './mcq.js?v=6';
 import {validAnswer} from './mcq-session.js?v=3';
 import {yearPicker} from './year-picker.js?v=2';
 let picker;

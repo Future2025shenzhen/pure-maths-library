@@ -30,3 +30,26 @@ jobs:
       - name: Check six provisional question papers
         if: always()
         run: /tmp/qa/bin/python teststage/oct.py
+  paper_coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check the release inputs
+        run: |
+          npm test
+          npm run check
+          for test in scripts/test-*.mjs; do
+            if [[ "$test" != scripts/test-release.mjs ]]; then node "$test"; fi
+          done
+      - name: Verify archived papers
+        run: |
+          python3 scripts/prepare-igcse-pdfs.py
+          node scripts/prepare-public-physics.mjs
+      - name: Render the full print catalogue and validate each output
+        run: |
+          python3 -m venv /tmp/qa
+          /tmp/qa/bin/pip install -q PyMuPDF==1.26.6 Pillow==11.3.0
+          /tmp/qa/bin/python teststage/prints.py

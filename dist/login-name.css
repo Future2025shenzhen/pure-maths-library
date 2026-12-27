@@ -1,7 +1,7 @@
 #account-content .identity-line,#login-names form>div{display:flex;align-items:center;gap:12px;justify-content:space-between}
 #account-content .identity-line h1{overflow-wrap:anywhere;min-width:0;margin:0;color:inherit}
-#account-content .identity-line #signout{flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;font-size:15px;font-weight:550;color:var(--pp-ink,#283345);border:1px solid #8899ab4d;background:var(--ui-soft,#edf1f5);border-radius:24px}
-#account-content .identity-line #signout:hover{border-color:#91a0b5}
+html body #account-content .identity-line button#signout{flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;font-size:15px;font-weight:550;color:var(--pp-ink,#283345);border:1px solid #8899ab4d;background:var(--ui-soft,#edf1f5);border-radius:24px}
+html body #account-content .identity-line button#signout:hover{border-color:#91a0b5}
 #account-content #login-choices{display:flex;box-sizing:border-box;gap:4px;width:100%;padding:4px;background:var(--ui-soft,#8799b01c);border-radius:16px}
 #account-content #login-choices button{flex:1;min-height:40px;min-width:0;border:none;box-shadow:none;cursor:pointer;color:inherit;font:inherit;font-size:15px;background:transparent;border-radius:13px;padding:0 6px}
 #account-content #login-choices button[aria-pressed=true]{color:#293346;background:#fff;box-shadow:0 1px 5px #2538571a;font-weight:600}

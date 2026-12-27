@@ -1,6 +1,6 @@
 // The public release is a same-origin static module, pinned with this build.
 // No access to private UI channels or admin privileges is needed to render it.
-import activate from './ui-release-r15.js';
+import activate from './ui-release-r15.js?v=2';
 
 const page=location.pathname.split('/').pop()||'index.html';
 const sessionKey='pure-account-session-v1';
@@ -39,7 +39,6 @@ document.addEventListener('visibilitychange',guard,{signal});
 
 async function start(){
   if(id){
-    if(page!=='account.html' && read('pp.interface.r1:'+id)?.enabled===false)return;
     // Share the existing page's client and wait for its verified profile before
     // attaching account state. Never grant privileges from local storage.
     ({account}=await import(page==='index.html'?'./account-client.js?v=2':'./account-client.js'));

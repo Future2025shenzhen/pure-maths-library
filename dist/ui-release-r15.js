@@ -15,7 +15,7 @@ export default async function activate({account,signal,page}) {
   };
   const read=(name)=>{try{return JSON.parse(localStorage.getItem(name))}catch{return null}};
   const prefs=read(key);
-  const options={enabled:prefs?.enabled!==false,glass:prefs?.glass!==false,review:prefs?.review!==false,motion:prefs?.motion!==false};
+  const options={glass:prefs?.glass!==false,review:prefs?.review!==false,motion:prefs?.motion!==false};
   const label=(s,tag='span',cls='')=>{
     const el=document.createElement(tag);el.textContent=s;el.className=cls;return el;
   };
@@ -31,7 +31,7 @@ export default async function activate({account,signal,page}) {
   const tones=new Map([['silver','铂金银'],['blue','经典蓝']]);
   const savedAccent=()=>{const v=read(accentKey);return tones.has(v)?v:'silver'};
   let accent=savedAccent(),temporary=false,restoreFrame=()=>{};
-  const validAccount=()=>options.enabled&&current();
+  const validAccount=()=>current();
   let colourButton=null,colourGroup=null,colourStatus=null;
   function applyAccent(value){
     if(!validAccount()||!tones.has(value))return;
@@ -114,31 +114,31 @@ export default async function activate({account,signal,page}) {
     addStyle(".nb-settings{margin:24px 0;padding:20px 22px 16px;color:var(--pp-ink);background:var(--pp-paper);border-radius:24px;box-shadow:var(--pp-shadow)} .nb-settings h2,.nb-settings label,.nb-settings div{display:flex;align-items:center;justify-content:space-between;gap:14px} .nb-settings h2{font-size:20px;letter-spacing:-.025em;margin:0 0 9px} .nb-settings h2 span{font:560 13px/1.5 var(--sans);border-radius:25px;padding:4px 12px;color:var(--pp-blue);background:var(--pp-tint)} .nb-settings label{cursor:pointer;font:500 16px/1.45 var(--sans);min-height:52px;border-bottom:1px solid var(--pp-line)} .nb-settings label:has(:disabled){opacity:.5} .nb-settings input[role=switch]{appearance:none;-webkit-appearance:none;margin:0;width:49px;height:30px;padding:3px;box-sizing:border-box;border:0;border-radius:99px;cursor:pointer;background:#85859460;transition:background-color .22s} .nb-settings input[role=switch]::after{display:block;content:'';height:24px;width:24px;background:white;border-radius:50%;box-shadow:0 1px 4px #12122a40;transition:transform .26s var(--pp-spring)} .nb-settings input:checked{background:#0878ef} .nb-settings input:checked::after{transform:translateX(19px)} .nb-settings p{font-size:13px;color:var(--pp-muted);line-height:1.65;margin:13px 0} .nb-settings div{justify-content:flex-end} .nb-settings button{font:550 15px/1.4 var(--sans);border:none;background:var(--pp-soft);color:var(--pp-blue);padding:11px 18px;min-height:44px;cursor:pointer} .nb-settings button:last-child{background:#0071e3;color:#fff} @media(prefers-reduced-motion:reduce){.nb-settings input[role=switch]::after{transition:none}}");
     const section=label('','section','nb-settings');
     const title=label('界面设置','h2');
-    const state=label(options.enabled?'新版':'基础版');
-    title.append(state);
+
+
     section.id='pp-experiments';section.append(title);
     if(validAccount())section.append(tonesPanel());
     const toggles={};
-    for(const [name,caption] of [['enabled','新版界面'],['glass','银白质感导航栏'],['motion','曲线与转场动效'],['review','原卷与备注联动']]){
+    for(const [name,caption] of [['glass','银白质感导航栏'],['motion','曲线与转场动效'],['review','原卷与备注联动']]){
       const row=label(caption,'label'),input=document.createElement('input');
       input.type='checkbox';input.setAttribute('role','switch');input.checked=options[name];
       row.append(input);section.append(row);toggles[name]=input;
     }
     const hint=label('仅对本机的当前账号生效，不会修改成绩或答题记录。','p');
     hint.setAttribute('role','status');
-    const update=()=>{for(const n of ['glass','motion','review'])toggles[n].disabled=!toggles.enabled.checked};
-    on(toggles.enabled,'change',update);update();
-    function apply(reset){
+
+
+    function apply(){
       if(!current())return;
       const v=Object.fromEntries(Object.entries(toggles).map(([n,el])=>[n,el.checked]));
-      if(reset)v.enabled=false;
+
       try{localStorage.setItem(key,JSON.stringify(v));location.reload()}catch{hint.textContent='设置未能保存，请允许网站存储后再试。'}
     }
-    const save=label('应用设置','button'), reset=label('切换到基础版','button');
-    for(const b of [save,reset])b.type='button';
-    on(save,'click',()=>apply(false));on(reset,'click',()=>apply(true));
-    reset.hidden=!options.enabled;
-    const tools=label('','div');tools.append(reset,save);section.append(hint,tools);
+    const save=label('应用设置','button');save.type='button';on(save,'click',apply);
+
+
+
+    const tools=label('','div');tools.append(save);section.append(hint,tools);
     const pageRoot=find('#account-content');
     const place=()=>{
       if(!pageRoot||signal.aborted||!find('#cloud-status',pageRoot)||section.isConnected)return;
@@ -160,7 +160,7 @@ export default async function activate({account,signal,page}) {
     const previews={"silver":{"tint":"\n:host{--tint:#48566b;--paper:#f5f6f8}:host([data-night]){--tint:#d3dbe6;--paper:#151518}","signature":"8/GD+YYNoKj1RPzf79Pv8pQqN9YLd6FWpfOPbRGNypVuo/zNkQt2oa6wK+Wfx5cjcDLvtshPIi04q5ee5kQG0g=="},"blue":{"tint":"\n:host{--tint:#0066cc;--paper:#f6f8fb}:host([data-night]){--tint:#73b9ff;--paper:#151518}","signature":"M/PK4dqEUJTZouDwHdEfAY38LTuPeNchKG2zATSgnb1+GktX3jSEtNN6dzrmAVldOX2U/AmSPpnjgj17KEgQeg=="}};
     const rememberAppearance=()=>{
       try{
-        if(!options.enabled||signal.aborted||account.user?.id!==uid||account.readSession?.()?.user_id!==uid){
+        if(signal.aborted||account.user?.id!==uid||account.readSession?.()?.user_id!==uid){
           sessionStorage.removeItem(frameKey);return;
         }
         const bar=previews[accent];
@@ -175,11 +175,16 @@ export default async function activate({account,signal,page}) {
       try{sessionStorage.removeItem(frameKey)}catch{}
     });
   }
-  if(!options.enabled||signal.aborted)return;
+  if(signal.aborted)return;
 
   options.motion=options.motion&&!reduced.matches;
   html.classList.add('pp-beta');
-  if(home&&location.hash!=='#art')html.classList.add('nb-directory');
+  // Launch and reload start at the cover. In-app returns target the picker.
+  if(home && location.hash==='#subjects' && performance.getEntriesByType?.('navigation')[0]?.type==='reload'){
+    history.replaceState(history.state,'',location.pathname+location.search);
+  }
+  const atPicker=()=>location.hash==='#subjects';
+  if(home&&atPicker())html.classList.add('nb-directory');
   html.classList.toggle('nb-glass',options.glass);
   html.classList.toggle('nb-motion',options.motion);
   const q=new URLSearchParams(location.search);
@@ -3032,7 +3037,7 @@ if(true) try {
     }
   };
   let timer=0,shown=null;
-  const showDirectory=()=>location.hash!=='#art';
+  const showDirectory=atPicker;
   const clear=()=>{
     if(timer)clearTimeout(timer);timer=0;
     html.classList.remove('nb-depart');start.removeAttribute('aria-disabled');

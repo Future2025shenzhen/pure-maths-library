@@ -15,7 +15,6 @@ html[data-pp-opening]:not([data-pp-moving])::before{content:"";position:fixed;z-
 (()=>{try{
  const root=document.documentElement;
  const id=JSON.parse(localStorage.getItem('pure-account-session-v1'))?.user_id;
- if(id&&JSON.parse(localStorage.getItem('pp.interface.r1:'+id))?.enabled===false)return;
  root.setAttribute('data-pp-opening','');
  const finish=()=>{clearTimeout(limit);window.ppFirstPaint?.clear?.();root.removeAttribute('data-pp-opening')};
  const limit=setTimeout(finish,10000);
@@ -23,8 +22,8 @@ html[data-pp-opening]:not([data-pp-moving])::before{content:"";position:fixed;z-
  if(id)window.ppFirstPaint.matches=Promise.resolve(true);
 }catch{document.documentElement.removeAttribute('data-pp-opening')}})();
 </script>
-<link rel="modulepreload" href="ui-channel.js?v=16">
-<link rel="modulepreload" href="ui-release-r15.js">
+<link rel="modulepreload" href="ui-channel.js?v=17">
+<link rel="modulepreload" href="ui-release-r15.js?v=2">
 <script async src="pp-arrival.js?v=8"></script>
 <script defer src="practice-start.js?v=3"></script><link rel="modulepreload" href="year-picker.js?v=2"><link rel="modulepreload" href="core.js?v=15">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -60,7 +59,7 @@ html[data-pp-opening]:not([data-pp-moving])::before{content:"";position:fixed;z-
   content:"正在载入整卷…";display:block;min-height:190px;padding-block:14px;color:var(--pp-muted);
 }
 </style>
-<script type="module" src="ui-channel.js?v=16"></script>
+<script type="module" src="ui-channel.js?v=17"></script>
 <script>
 // Keep navigation interactive during a multi-document change.
 // This runs after the default style so the transition cannot snapshot the tray.
@@ -78,7 +77,7 @@ html[data-pp-opening]:not([data-pp-moving])::before{content:"";position:fixed;z-
 </head>
 <body>
 <header class="topbar study-topbar">
-  <a class="brand" href="index.html">Pure Practice</a>
+  <a class="brand" href="index.html#subjects">Pure Practice</a>
   <nav aria-label="真题导航"><a class="nav-link" id="subject-tab" href="extra-papers.html">真题</a><a class="nav-link" id="saved-tab" href="extra-papers.html">真题收藏</a><a class="nav-link" id="archive-tab" href="extra-papers.html">整卷</a><a class="nav-link" href="analysis.html" id="analysis-tab" hidden>试卷分析</a><a class="nav-link" id="books-tab" href="books.html" hidden>教材</a></nav>
   <a id="cloud-account-link" class="account-link" href="account.html">登录 / 注册</a>
 </header>

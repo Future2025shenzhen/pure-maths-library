@@ -44,11 +44,18 @@ jobs:
           for test in scripts/test-*.mjs; do
             if [[ "$test" != scripts/test-release.mjs ]]; then node "$test"; fi
           done
+          python3 scripts/check-static.py
       - name: Verify archived papers
+        if: always()
         run: |
           python3 scripts/prepare-igcse-pdfs.py
+          python3 scripts/inspect-igcse-zips.py
+          python3 -m venv /tmp/audit
+          /tmp/audit/bin/pip install -q pypdf==6.1.1
+          /tmp/audit/bin/python scripts/convert-igcse-zips.py
           node scripts/prepare-public-physics.mjs
       - name: Render the full print catalogue and validate each output
+        if: always()
         run: |
           python3 -m venv /tmp/qa
           /tmp/qa/bin/pip install -q PyMuPDF==1.26.6 Pillow==11.3.0

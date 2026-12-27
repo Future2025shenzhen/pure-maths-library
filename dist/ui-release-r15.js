@@ -796,32 +796,8 @@ if(account && (archive||page==='analysis.html')) try {
     const actions = row.querySelector('.pa-actions');
     if(!actions) return;
     const entry=actions.querySelector('a[href*="analysis.html?paper="]');
-    const mark=actions.querySelector('a[target="_blank"]:not(.pa-open)');
     const key=row.querySelector('ial-grade')?.getAttribute('paper');
     if (math && entry && key) addStatus(row,actions,key,entry);
-    const more=actions.querySelector('.pa-download');
-    if(!more || more.classList.contains('ba-more'))return;
-    more.classList.add('ba-more');
-    more.title='更多操作与下载';
-    more.setAttribute('aria-label',more.title+' · '+row.getAttribute('aria-label'));
-    if(mark && entry) mark.hidden=true;
-    // Keep the existing download sheet, links and the unofficial-answer notice.
-    more.addEventListener('click',()=>{
-      const sheet=document.querySelector('dialog.pa-sheet[open]');
-      if(!sheet || !active())return;
-      const quick=[];
-      if(mark?.hidden)quick.push(mark.cloneNode(true));
-      if(entry?.hidden)quick.push(entry.cloneNode(true));
-      for(const a of quick){
-        a.hidden=false;
-        a.className='ba-quick';
-        if(canView && a.target && a.origin===location.origin)a.onclick=e=>{
-          if(!normal(e)) return;
-          e.preventDefault(); sheet.close(); openPdf(row,a,more);
-        };
-      }
-      sheet.querySelector('header')?.after(...quick);
-    },{signal});
   }
   function refresh() {
     if (!active()) return;
@@ -855,10 +831,6 @@ if(account && (archive||page==='analysis.html')) try {
     try{if(JSON.parse(sessionStorage.getItem(ticket))?.owner===owner)sessionStorage.removeItem(ticket);}catch{}
     list.querySelectorAll('.ba-score,.ba-resume').forEach(el=>el.remove());
     list.querySelectorAll('.pa-actions a[hidden]').forEach(a=>a.hidden=false);
-    list.querySelectorAll('.ba-more').forEach(b=>{
-      b.classList.remove('ba-more'); b.title='下载';
-      b.setAttribute('aria-label','下载 '+b.closest('article').getAttribute('aria-label'));
-    });
   },{once:true});
   list.addEventListener('click',e=>{
     const heading=e.target.closest('.pa-paper h3');
@@ -877,10 +849,19 @@ if(account && (archive||page==='analysis.html')) try {
     box.innerHTML='<div class="ba-bar"><button type="button" autofocus></button><strong></strong><a target="_blank" rel="noopener">原 PDF ↗</a></div><div class="ba-body" tabindex="0" aria-label="连续阅读试卷"><div></div></div><p role="status">正在打开…</p><div class="ba-pager" hidden><button aria-label="上一页">‹</button><span aria-live="polite"></span><button aria-label="下一页">›</button><i></i><button aria-label="缩小">−</button><button aria-label="适合宽度">100%</button><button aria-label="放大">＋</button></div>';
     const [back,prev,next,minus,fit,plus]=box.querySelectorAll('button');
     const [bar,area,note,pager]=box.children;
-    const title=row.getAttribute('aria-label')+' · '+a.textContent.replace('打开','');
+    const title=row.getAttribute('aria-label')+' · '+(a.dataset.original?'省纸版':a.textContent.replace('打开',''));
     box.setAttribute('aria-label',title);
     bar.querySelector('strong').textContent=title;
-    bar.querySelector('a').href=a.href;
+    const original=bar.querySelector('a');
+    original.href=a.dataset.original || a.href;
+    const download=row.querySelector('.pa-actions')?.downloadButton;
+    if(download){
+      const tools=document.createElement('div');
+      tools.style.cssText='display:flex;align-items:center;justify-self:end;gap:8px;white-space:nowrap';
+      original.replaceWith(tools);
+      tools.append(original,download);
+      download.className='ba-download';
+    }
     back.textContent='‹ 返回'+($('subject-title')?.textContent||'整卷');
     const life=new AbortController(), until=life.signal;
     let pushed=false, closing=false, viewer, task, size, timer, fly;
@@ -2509,38 +2490,6 @@ if(home||archive) try {
       ready.observe(list,{childList:true});apply();
       signal.addEventListener('abort',()=>ready.disconnect(),{once:true});
     }
-    if(!list)return;
-    list.addEventListener('click',e=>{
-      const trigger=e.target.closest('.pa-download');
-      if(!trigger||!active())return;
-      const sheet=document.querySelector('dialog.pa-sheet[open]:has(a[download])');
-      if(!sheet || !sheet.animate)return;
-      sheet.classList.add('ns-menu');
-      if(!motion())return;
-      const keys=frames(trigger,sheet);
-      if(!keys)return;
-      const life=new AbortController(),opts={signal:life.signal,capture:true};
-      const flight=sheet.animate(keys,{duration:330,easing:grow});
-      let closing;
-      const release=()=>{life.abort();flight.cancel();closing?.cancel();signal.removeEventListener('abort',release)};
-      signal.addEventListener('abort',release,{once:true});
-      sheet.addEventListener('close',release,{once:true});
-      function dismiss(e){
-        if(e.type==='click' && !e.target.closest('header button')){
-          const r=sheet.getBoundingClientRect();
-          if(e.target!==sheet||(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom))return;
-        }
-        if(!motion() || !sheet.open)return;
-        e.preventDefault();e.stopImmediatePropagation();
-        if(closing)return;
-        flight.cancel();
-        const end=()=>{if(sheet.open)sheet.close()};
-        closing=sheet.animate([...(frames(trigger,sheet)||keys)].reverse(),{duration:205,easing:shrink,fill:'forwards'});
-        closing.finished.then(end,end);setTimeout(end,280);
-      }
-      sheet.addEventListener('cancel',dismiss,opts);
-      sheet.addEventListener('click',dismiss,opts);
-    },{signal});
     return;
   }
   const panel=byId('pp-panel'),tools=byId('pp-panel-tools'),list=byId('pp-panel-list'),icon=byId('pp-find');

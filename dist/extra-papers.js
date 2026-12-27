@@ -610,7 +610,7 @@ function archiveActions(entry, unit, subject, description) {
   pdf(entry.downloadQp || entry.qp,'试卷');
   pdf(entry.downloadMs || entry.ms,'评分标准');
   pdf(entry.worked,'第三方解答');
-  if (unit && entry.printPdf) files.push([entry.printPdf,'下载省纸版 PDF']);
+  if (entry.printPdf) files.unshift([entry.printPdf,'下载省纸版 PDF']);
   if (unit && !entry.worked) addLink(actions, 'analysis.html?paper=' + paperKey(unit,entry), '录入成绩');
   if (Object.hasOwn(schoolSubjects,subject) && entry.qp && entry.ms) {
     const id = [entry.year, {3:'m',6:'s',10:'w'}[entry.month], entry.paper].join('-');
@@ -618,13 +618,21 @@ function archiveActions(entry, unit, subject, description) {
   }
   if (entry.qp) {
     actions.firstElementChild.className = 'pa-open';
-    actions.firstElementChild.textContent = '打开试卷';
+    const open = actions.firstElementChild;
+    open.textContent = '打开试卷';
+    if (entry.printPdf) {
+      open.dataset.original = open.href;
+      open.href = entry.printPdf;
+      open.title = '打开省纸版';
+    }
   }
   const download = element('button','pa-download');
   download.setAttribute('aria-label','下载 ' + description);
   download.title = '下载';
   download.setAttribute('aria-haspopup','dialog');
-  download.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" fill="none" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>';
+  download.textContent = '下载';
+  const icon = element('span');
+  icon.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" fill="none" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>';
   download.onclick = () => {
     const panel = archiveSheet(description,'关闭');
     panel.onclose = () => panel.remove();
@@ -633,15 +641,18 @@ function archiveActions(entry, unit, subject, description) {
       const external = new URL(path,location.href).origin !== location.origin;
       const a = addLink(panel,path,label,external);
       a.download = '';
-      a.append(download.firstElementChild.cloneNode(true));
+      a.append(icon.firstElementChild.cloneNode(true));
       remote ||= external;
     }
     if (entry.worked) panel.append(element('p','','解答由 Elite Mathematics 提供，仅供参考。'));
     if (entry.printPdf) panel.append(element('p','','省纸版保留画图页和需要较多书写空间的答题页。'));
     if (remote) panel.append(element('p','','若外站文件在新窗口打开，请用 PDF 工具栏下载。'));
+    const entryLink = actions.querySelector('a[hidden][href*="analysis.html?paper="]');
+    if (entryLink) addLink(panel,entryLink.href,entryLink.textContent).className='ba-quick';
     panel.showModal();
+    return panel;
   };
-  if (files.length) actions.append(download);
+  if (files.length) actions.downloadButton = download;
   return actions;
 }
 

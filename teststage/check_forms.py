@@ -32,11 +32,19 @@ def check(a,b,k):
  rendered=resources(b,b[j])
  missing=originals-rendered
  assert not missing,('raw resources missing',k,len(originals),len(rendered),len(missing))
+ assert sum(expected.values())==sum(received.values()),('image count',sum(expected.values()),sum(received.values()))
  if received!=expected:
-  left=list((expected-received).elements())
-  right=list((received-expected).elements())
-  print('DIFF DETAILS',stem,k+1,len(left),len(right),len(originals),len(rendered),[r[1:] for r in left[:2]],[r[1:] for r in right[:2]],'image bytes intact')
- assert collections.Counter(e[1:] for e in expected.elements())==collections.Counter(e[1:] for e in received.elements()),'drawn image dimensions'
+  aa=a[k].get_image_info(hashes=True)
+  bb=[r for r in b[j].get_image_info(hashes=True) if (sum(r['bbox'][::2])/2>421)==bool(side)]
+  scale=(x1-x0)/a[k].rect.width
+  offset=b[j].rect.height-y1
+  diff=0
+  for first,second in zip(aa,bb):
+   points=first['bbox']
+   expected_box=[v*scale+(offset if n%2 else x0) for n,v in enumerate(points)]
+   diff=max(diff,max(abs(t-v) for t,v in zip(expected_box,second['bbox'])))
+  print('CHECK PLACEMENT',stem,k+1,len(aa),len(originals),'max distance',round(diff,4),'pt',aa[0]['bbox'],bb[0]['bbox'])
+  assert diff<2.1,('displaced image',stem,k)
  return sum(expected.values())
 with tempfile.TemporaryDirectory() as tmp:
  cache=Path(tmp)

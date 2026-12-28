@@ -97,3 +97,9 @@ for(const [key,id] of Object.entries(links)){
 }
 assert.equal(new Set(Object.values(links)).size,Object.keys(links).length);
 console.log(Object.keys(links).length,'question links checked.');
+
+// Publish a checksummed inventory with the Pages build for the Tencent mirror.
+if(process.env.GITHUB_ACTIONS==='true' && process.env.GITHUB_REF==='refs/heads/main'){
+  const {writeInventory}=await import('./release-inventory.mjs');
+  writeInventory(root,process.env);
+}

@@ -3,9 +3,9 @@
 export function edition(paper, page) {
   const original = paper.downloadQp || paper.qp || paper.pdf;
   const mapped = page == null ? 1 : paper.twoUp ? Math.ceil(page / 2) : paper.printPages?.[page];
-  const print = !!paper.printPdf && Number.isInteger(mapped) && mapped > 0;
+  const print = !!paper.printPdf;
   const url = print ? paper.printPdf : original;
-  const start = print ? mapped : page || 1;
+  const start = print ? (Number.isInteger(mapped) && mapped>0 ? mapped : 1) : page || 1;
   return {url, start, print, original, href:page == null ? url : url+'#page='+start};
 }
 

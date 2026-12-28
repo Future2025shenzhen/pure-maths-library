@@ -71,7 +71,7 @@ function options(){
    ? `<button class="text-button" data-doc="${p.pdf}" data-title="${esc(p.title)}">查看整卷试题 ↗</button> <button class="text-button" data-doc="${p.markScheme}" data-title="${esc(p.title)} · 官方评分标准">官方评分标准</button>`
    : `<a href="${edition(p).url}" target="_blank" rel="noopener">打开题卷 PDF</a> · <a href="${p.markScheme}" target="_blank" rel="noopener">打开评分标准 PDF</a>`;
   const external=local?'':' target="_blank" rel="noopener"';
-  return `<div class="paper-row"><b>${esc(p.title)}</b><br>${open} <a class="text-button" href="${edition(p).url}" download${external}>下载题卷 PDF</a> <a class="text-button" href="${p.markScheme}" download${external}>下载评分标准 PDF</a><small>${p.questionPracticeAvailable?'附逐题官方答案与得分点':'整卷原件及官方评分标准'}</small></div>`;
+  return `<div class="paper-row"><b>${esc(p.title)}</b><br>${open} <a class="text-button" href="${edition(p).url}" download${external}>下载题卷 PDF</a> <a class="text-button" href="${p.markScheme}" download${external}>下载评分标准 PDF</a><small>${p.questionPracticeAvailable?'附逐题官方答案与得分点':'整卷及官方评分标准'}</small></div>`;
  };
  $('#paper-directory-title').textContent=`历年整卷档案 · ${stage} · 当前筛选${papers.length}套`;
  $('#paper-directory').innerHTML=papers.map(row).join('')||'<p>此筛选下没有整卷档案。</p>';
@@ -391,14 +391,13 @@ function persistTimer(){if(!timerKey)return;try{sessionStorage.setItem('pure-pap
 function pauseTimer(){watch.pause();clearInterval(timerTick);timerTick=null;persistTimer();drawTimer();}
 function chooseTimer(url){const paper=archive.papers.find(p=>p.pdf===url||p.markScheme===url),external=data.externalPapers.find(p=>p.url===url||p.markScheme===url),key=paper?.id||(external?`external-${external.stage}-${external.year}-${external.month}`:url);if(key===timerKey){drawTimer();return;}pauseTimer();timerKey=key;let ms=0;try{ms=JSON.parse(sessionStorage.getItem('pure-paper-timer:'+key))?.milliseconds||0;}catch{}watch.restore(ms);drawTimer();}
 let pdfjs=null,loadingTask=null,scale=1,token=0;
-const viewer=new ContinuousPdfViewer({container:$('#reader-scroll'),pagesRoot:$('#reader-pages'),pageLabel:$('#reader-page'),error:error=>{console.error(error);$('#reader-message').textContent='部分页面暂时无法显示，可打开原文件阅读。';}});
+const viewer=new ContinuousPdfViewer({container:$('#reader-scroll'),pagesRoot:$('#reader-pages'),pageLabel:$('#reader-page'),error:error=>{console.error(error);$('#reader-message').textContent='部分页面暂时无法显示，可下载 PDF 阅读。';}});
 async function openDoc(url,title,start){
  const file=readerEdition(archive.papers,url,start);
- const original=url+'#page='+(start||1);
  if(file.print)title+=' · 省纸版';
  start=file.start;
- account.activity('book','past').catch(()=>{});const n=++token;chooseTimer(url);url=file.url;if(!$('#past-reader').open)$('#past-reader').showModal();$('#reader-title').textContent=title;$('#reader-download').href=url;$('#reader-source').href=original;$('#reader-message').textContent='正在打开试卷…';viewer.destroyDocument();loadingTask?.destroy().catch(()=>{});loadingTask=null;scale=1;$('#reader-zoom').textContent='适合宽度';$('#reader-page').textContent='—';
- try{pdfjs??=await loadPdfJs();if(n!==token)return;loadingTask=openPdfDocument(pdfjs,url);const next=await loadingTask.promise;if(n!==token){next.destroy();return;}$('#reader-message').textContent='';await viewer.open(next,{page:start,zoom:scale});}catch(e){if(n!==token)return;$('#reader-message').textContent='内嵌阅读暂未载入，可点击“原文件”用浏览器打开。';console.error(e);}}
+ account.activity('book','past').catch(()=>{});const n=++token;chooseTimer(url);url=file.url;if(!$('#past-reader').open)$('#past-reader').showModal();$('#reader-title').textContent=title;$('#reader-download').href=url;$('#reader-message').textContent='正在打开试卷…';viewer.destroyDocument();loadingTask?.destroy().catch(()=>{});loadingTask=null;scale=1;$('#reader-zoom').textContent='适合宽度';$('#reader-page').textContent='—';
+ try{pdfjs??=await loadPdfJs();if(n!==token)return;loadingTask=openPdfDocument(pdfjs,url);const next=await loadingTask.promise;if(n!==token){next.destroy();return;}$('#reader-message').textContent='';await viewer.open(next,{page:start,zoom:scale});}catch(e){if(n!==token)return;$('#reader-message').textContent='内嵌阅读暂未载入，可下载 PDF 阅读。';console.error(e);}}
 async function loadBank(){
  const read=async(path,optional=false)=>{
   const response=await fetch(path);

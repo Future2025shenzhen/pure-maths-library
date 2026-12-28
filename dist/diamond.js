@@ -18,7 +18,8 @@
  motion.type='button';
  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
  function listen(node,name,fn,opts={}){node?.addEventListener(name,fn,{...opts,signal})}
- let visible=true,practice=true,hiddenPage=false,frame=0,seen=0,time=0,age=10.8,dir=-1;
+ const glintInterval=11;
+ let visible=true,practice=true,hiddenPage=false,frame=0,seen=0,time=0,age=8,dir=-1;
  let dark=html.dataset.ppTheme==='dark',late=0,fast=0,ratio=0;
  let quality=1,w=0,h=0,portrait=false,station=56,styles=52,unit=1,paused=!enabled||reduce.matches,touchID=null,awake=0;
  let pressure=0,focus=.5;
@@ -671,7 +672,7 @@ function paint(t,age,dir=1,power=1,dt=0){
  ctx.globalAlpha=1;
 }
 function draw(dt=0){
-  const q=age%18.6;
+  const q=age%glintInterval;
   paint(12.14+time*.68,q,dir,1,dt);
   if(!canvas.hasAttribute('data-painted'))canvas.setAttribute('data-painted','');
 }
@@ -709,7 +710,7 @@ function tick(now){
   }
   const dt=seen?min(.066,max(.0001,gap*.001)):1/60;
   time+=dt;seen=now;inertia(dt);age+=dt;
-  if(age>=18.6){age-=18.6;dir=-dir}
+  if(age>=glintInterval){age-=glintInterval;dir=-dir}
   if(awake&&now<awake+1900)advance(dt);
   if(wake)stepWake(dt);
   if(ripple)stepRipple(dt);

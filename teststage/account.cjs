@@ -18,7 +18,7 @@ const base='http://127.0.0.1:4173/';
      else current=creds;
      value={access_token:'sample',refresh_token:'mock',expires_in:3600,user:{id:'u1'}};
    }else if(s.endsWith('pp_snapshot'))value={profile:{id:'u1',nickname:'星河'},records:[]};
-   else if(s.endsWith('/logout'))logouts++;
+   else if(s.endsWith('/logout')){assert.equal(new URL(req.url()).search,'?scope=local');logouts++}
    else if(s.endsWith('/pp_sync_exams'))value={library:{rows:[]}};
    await r.fulfill({json:value,headers:{'access-control-allow-origin':'*'}});
  });
@@ -55,9 +55,15 @@ const base='http://127.0.0.1:4173/';
  console.log('reader link',await a.getAttribute('href'));
  assert.match(await a.getAttribute('href'),/print-v2.pdf/);
  await a.click();await p.locator('.ba-reader .ba-download').waitFor();
+ assert.equal(await p.locator('.ba-reader .ba-bar a').count(),0);
+ assert.equal(await a.getAttribute('data-original'),null);
  await p.locator('.ba-reader .ba-body canvas').first().waitFor({timeout:12000});
  await p.locator('.ba-reader .ba-download').click();
  await p.getByText('下载省纸版 PDF',{exact:true}).first().waitFor();
- console.log('PASS guest reader, PDF rendering, downloads inside, login names and logout');
+ const links=await p.locator('dialog.pa-sheet[open] a').evaluateAll(els=>els.map(a=>({href:a.href,label:a.textContent})));
+ assert.ok(links.some(l=>l.href.includes('-print-v2.pdf')));
+ assert.ok(links.some(l=>l.label.includes('评分标准')));
+ assert.ok(!links.some(l=>l.label.includes('原卷')||l.href.includes('p3-jun-2025-a.pdf')));
+ console.log('PASS print only, mark scheme retained, guest reader, PDF rendering, downloads inside, login names and logout');
  assert.deepEqual(errs,[]);await browser.close();
 })().catch(e=>{console.error(e);process.exit(1)})

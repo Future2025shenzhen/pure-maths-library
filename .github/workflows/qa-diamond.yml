@@ -1,19 +1,39 @@
-name: Validate offline launch and printed papers
+name: Verify existing accounts, offline interface and print-only reader
 on:
   push:
     branches: [qa/diamond-1227]
 permissions:
   contents: read
 jobs:
-  check_artwork:
+  release_checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Compare source page streams, frame boundaries and decoded image hashes on selected pages
+      - name: Validate original question IDs, existing accounts and all release tests
+        run: |
+          npm test
+          npm run check
+          for script in dist/*.js scripts/*.mjs; do node --check "$script"; done
+          for test in scripts/test-*.mjs; do
+            if [[ "$test" != scripts/test-release.mjs ]]; then node "$test"; fi
+          done
+          python3 scripts/check-static.py
+      - name: Prepare browser fixtures
+        if: always()
         run: |
           python3 -m venv /tmp/qa
-          /tmp/qa/bin/pip install -q PyMuPDF==1.26.6 Pillow==11.3.0
-          /tmp/qa/bin/python teststage/check_forms.py
+          /tmp/qa/bin/pip install -q PyMuPDF==1.26.6
+          npm install --prefix /tmp/qa playwright-core@1.56.0 --no-audit --ignore-scripts --no-fund
+          /tmp/qa/bin/python teststage/stage.py
+      - name: Test offline canvas, nickname sign-in, aliases, logout, print-only PDF
+        if: always()
+        run: |
+          node teststage/server.mjs &
+          server=$!
+          trap 'kill "$server"' EXIT
+          export NODE_PATH=/tmp/qa/node_modules
+          node teststage/qa.cjs
+          node teststage/account.cjs

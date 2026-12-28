@@ -258,13 +258,12 @@ function showQuestion(index){
 function renderPaper(){
   const q=current(),p=bank.papers.find(p=>p.id===q.paper);
   const pages=reference?q.markSchemePages:q.pages;
-  const src=reference?p.ms:p.qp;
   const file=edition(p,q.pages[0]?.page||1);
   $('original').hidden=!reference;
   $('original').href=file.href;
-  $('original').textContent=file.print?'省纸版 PDF':'原卷 PDF';
+  $('original').textContent=file.print?'省纸版 PDF':'题卷 PDF';
   $('source').href=reference?p.ms+'#page='+(pages[0]?.page||1):file.href;
-  $('source').textContent=reference?'评分 PDF':file.print?'省纸版 PDF':'原卷 PDF';
+  $('source').textContent=reference?'评分 PDF':file.print?'省纸版 PDF':'题卷 PDF';
   $('qp').setAttribute('aria-pressed',!reference);
   $('ms').setAttribute('aria-pressed',reference);
   $('pen').hidden=$('undo').hidden=run.finished;
@@ -273,12 +272,13 @@ function renderPaper(){
   crops.disconnect();
   $('sheets').innerHTML=pages.map((page,i)=>{
     const label=esc((reference?'评分标准':'原题')+' '+questionName(q)+' 第 '+page.page+' 页');
-    return '<figure>'+cropMarkup(page,label)+(reference?'':'<svg class="ink" data-page="'+i+'" aria-label="原图书写区"></svg>')+'<a class="fallback" target="_blank" rel="noopener" href="'+esc(src)+'#page='+page.page+'" data-crop-fallback hidden>图片未能显示，打开 PDF 第 '+page.page+' 页</a></figure>';
+    const fallback=reference?{href:p.ms+'#page='+page.page,start:page.page}:edition(p,page.page);
+    return '<figure>'+cropMarkup(page,label)+(reference?'':'<svg class="ink" data-page="'+i+'" aria-label="原图书写区"></svg>')+'<a class="fallback" target="_blank" rel="noopener" href="'+esc(fallback.href)+'" data-crop-fallback hidden>图片未能显示，打开 PDF 第 '+fallback.start+' 页</a></figure>';
   }).join('')||'<p>本题请打开上方 PDF 查看。</p>';
   if(!reference && q.id==='PHY-2025-S-42-Q10' && !pages.some(v=>v.page===20)){
     const link=document.createElement('a');
-    link.href=p.qp+'#page=20';link.rel='noopener';link.target='_blank';
-    link.className='link';link.textContent='第 10(b) 题续页 · 查看原卷第 20 页（5 分）';
+    link.href=edition(p,20).href;link.rel='noopener';link.target='_blank';
+    link.className='link';link.textContent='第 10(b) 题续页 · 查看续页（5 分）';
     $('sheets').append(link);
   }
   for(const el of $('sheets').querySelectorAll('[data-pdf-crop]'))crops.observe(el);
@@ -826,7 +826,7 @@ async function init(){
   }catch(e){
     console.error(e);
     $('lobby').hidden=false;
-    $('lobby').innerHTML='<h1>答题页暂时无法载入</h1><p>可以刷新重试，或先返回题库查看原卷。</p><button id="retry">刷新重试</button>';
+    $('lobby').innerHTML='<h1>答题页暂时无法载入</h1><p>可以刷新重试，或先返回题库查看试卷。</p><button id="retry">刷新重试</button>';
     $('retry').onclick=()=>location.reload();
   }
 }

@@ -6,7 +6,7 @@ const regional={pdf:'original.pdf',markScheme:'ms.pdf',printPdf:'writing.pdf',pr
 const paired={qp:'source.pdf',printPdf:'two.pdf',twoUp:true};
 assert.equal(edition(regional).href,'writing.pdf');
 assert.equal(edition(regional,6).href,'writing.pdf#page=4');
-assert.equal(edition(regional,5).href,'original.pdf#page=5');
+assert.equal(edition(regional,5).href,'writing.pdf#page=1');
 assert.equal(edition(paired,13).href,'two.pdf#page=7');
 assert.equal(edition(paired,14).href,'two.pdf#page=7');
 assert.equal(readerEdition([regional],'ms.pdf',6).url,'ms.pdf');

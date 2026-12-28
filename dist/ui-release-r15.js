@@ -119,7 +119,7 @@ export default async function activate({account,signal,page,appearanceOwner,reso
     section.id='pp-experiments';section.append(title);
     if(validAccount())section.append(tonesPanel());
     const toggles={};
-    for(const [name,caption] of [['glass','银白质感导航栏'],['motion','曲线与转场动效'],['review','原卷与备注联动']]){
+    for(const [name,caption] of [['glass','银白质感导航栏'],['motion','曲线与转场动效'],['review','试卷与备注联动']]){
       const row=label(caption,'label'),input=document.createElement('input');
       input.type='checkbox';input.setAttribute('role','switch');input.checked=options[name];
       row.append(input);section.append(row);toggles[name]=input;
@@ -789,7 +789,7 @@ if(archive || (account && page==='analysis.html')) try {
       entry.before(jump);
     }
     entry.hidden=true;
-    const title=draft?'继续录入':'复盘原卷';
+    const title=draft?'继续录入':'复盘试卷';
     if(jump.textContent!==title)jump.textContent=title;
     jump.onclick=e=>{
       if(!normal(e) || !active()) return;
@@ -851,22 +851,20 @@ if(archive || (account && page==='analysis.html')) try {
     const reduce=options.motion===false || matchMedia('(prefers-reduced-motion: reduce)').matches;
     const box=document.createElement('dialog');
     box.className='ba-reader';
-    box.innerHTML='<div class="ba-bar"><button type="button" autofocus></button><strong></strong><a target="_blank" rel="noopener">原 PDF ↗</a></div><div class="ba-body" tabindex="0" aria-label="连续阅读试卷"><div></div></div><p role="status">正在打开…</p><div class="ba-pager" hidden><button aria-label="上一页">‹</button><span aria-live="polite"></span><button aria-label="下一页">›</button><i></i><button aria-label="缩小">−</button><button aria-label="适合宽度">100%</button><button aria-label="放大">＋</button></div>';
+    box.innerHTML='<div class="ba-bar"><button type="button" autofocus></button><strong></strong></div><div class="ba-body" tabindex="0" aria-label="连续阅读试卷"><div></div></div><p role="status">正在打开…</p><div class="ba-pager" hidden><button aria-label="上一页">‹</button><span aria-live="polite"></span><button aria-label="下一页">›</button><i></i><button aria-label="缩小">−</button><button aria-label="适合宽度">100%</button><button aria-label="放大">＋</button></div>';
     const [back,prev,next,minus,fit,plus]=box.querySelectorAll('button');
     const [bar,area,note,pager]=box.children;
-    const title=row.getAttribute('aria-label')+' · '+(a.dataset.original?'省纸版':a.textContent.replace('打开',''));
+    const title=row.getAttribute('aria-label')+' · '+a.textContent.replace('打开','');
     box.setAttribute('aria-label',title);
     if(a.dataset.layout)bar.title=a.dataset.layout;
     bar.querySelector('strong').textContent=title;
-    const original=bar.querySelector('a');
-    original.href=a.dataset.original || a.href;
     const download=row.querySelector('.pa-actions')?.downloadButton;
     if(download){
       const tools=document.createElement('div');
-      tools.style.cssText='display:flex;align-items:center;justify-self:end;gap:8px;white-space:nowrap';
-      original.replaceWith(tools);
-      tools.append(original,download);
+      tools.style.cssText='display:flex;align-items:center;justify-self:end;white-space:nowrap';
+      tools.append(download);
       download.className='ba-download';
+      bar.append(tools);
     }
     back.textContent='‹ 返回'+($('subject-title')?.textContent||'整卷');
     const life=new AbortController(), until=life.signal;
@@ -905,7 +903,7 @@ if(archive || (account && page==='analysis.html')) try {
       pushed=true;
       window.addEventListener('popstate',()=>{pushed=false;closeNow();},{once:true,signal:until});
     }catch{}
-    const fail=()=>{note.hidden=false;note.textContent='此页暂时无法显示，请点右上角的「原 PDF」。';};
+    const fail=()=>{note.hidden=false;note.textContent='此页暂时无法显示，请点右上角的「下载」查看 PDF。';};
     try{
       const api=await import(new URL('./continuous-pdf.js?v=5',document.baseURI).href);
       const js=await api.loadPdfJs();
@@ -1399,7 +1397,7 @@ if(home||archive) try {
     for(const p of [...main,...recent?.[unit]||[],...provisional?.[unit]||[]]){
       if(+p.year!==+y||+p.month!==+m)continue;
       const suffix=p.variant||p.paper||'base',code=[unit,y,m,suffix].join('-');
-      const raw=files?.[code]?.printPdf||p.printPdf||files?.[code]?.downloadQp||p.pdf||p.qp;
+      const raw=files?.[code]?.printPdf||p.printPdf;
       if(!raw||all.has(code))continue;
       try{
         const url=new URL(raw,document.baseURI);

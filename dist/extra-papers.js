@@ -267,7 +267,7 @@ function configure(subject, unit, records) {
     control.addEventListener('change',()=>location.assign(`extra-papers.html?unit=${control.value}&view=archive`));
     addLink($('archive-sources'), 'https://qualifications.pearson.com/en/qualifications/edexcel-international-advanced-levels/mathematics-2018.html', 'Pearson IAL 数学大纲', true);
   } else if (school) {
-    addLink($('archive-sources'), `igcse-audit.html?subject=${subject}`, '原卷核验报告');
+    addLink($('archive-sources'), `igcse-audit.html?subject=${subject}`, '试卷核验报告');
   } else if (advanced) {
     addLink($('archive-sources'), advanced.source, '官方考试大纲', true);
   } else {
@@ -582,27 +582,24 @@ function archiveActions(entry, unit, subject, description) {
     addLink(actions, url, name, true);
     files.push([url, '下载' + name + ' PDF']);
   }
-  pdf(entry.downloadQp || entry.qp,entry.printPdf?'原卷':'试卷');
+  pdf(entry.printPdf, '省纸版');
   pdf(entry.downloadMs || entry.ms,'评分标准');
   pdf(entry.worked,'第三方解答');
-  if (entry.printPdf) files.unshift([entry.printPdf,'下载省纸版 PDF']);
   if (unit && !entry.worked) addLink(actions, 'analysis.html?paper=' + paperKey(unit,entry), '录入成绩');
   if (Object.hasOwn(schoolSubjects,subject) && entry.qp && entry.ms) {
     const id = [entry.year, {3:'m',6:'s',10:'w'}[entry.month], entry.paper].join('-');
     addLink(actions, 'answer.html?subject=' + subject + '&paper=' + id + '&from=archive', '整卷作答');
   }
-  if (entry.qp) {
-    actions.firstElementChild.className = 'pa-open';
-    const open = actions.firstElementChild;
-    open.textContent = '打开试卷';
-    if (entry.printPdf) {
-      open.dataset.original = open.href;
-      open.href = entry.printPdf;
+  if (entry.printPdf) {
+      const open = actions.firstElementChild;
+      open.className = 'pa-open';
       open.title = entry.workingPages?'省纸版 · 每道大题一页答题区':entry.twoUp?'省纸版 · A4 横向每面两页':'打开省纸版';
       open.setAttribute('aria-label',open.title);
       open.textContent = '打开省纸版';
       open.dataset.layout = entry.workingPages?'每题一页答题区':entry.twoUp?'A4 横向双页':'';
-    }
+  } else if (entry.qp) {
+    const pending = element('span','pa-note','省纸版暂不可用');
+    actions.prepend(pending);
   }
   const download = element('button','pa-download');
   download.setAttribute('aria-label','下载 ' + description);
@@ -792,7 +789,7 @@ async function load() {
   const storageKey = configure(subject, requestedUnit, entries);
   entries = entries.map(entry => ({...entry, ...files[paperKey(key, entry)]}));
   if (archive && entries.some(entry =>
-      [entry.downloadQp || entry.qp, entry.downloadMs || entry.ms]
+      [entry.printPdf, entry.downloadMs || entry.ms]
         .some(url => url && new URL(url, location.href).origin !== location.origin))) {
     const note = $('syllabus-note');
     note.hidden = false;

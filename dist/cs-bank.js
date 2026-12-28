@@ -95,13 +95,12 @@ const moreObserver=new IntersectionObserver(entries=>{
  else{moreObserver.unobserve(sentinel);moreObserver.observe(sentinel);}
 },{rootMargin:'180px 0px'});
 function reset(){picker.set([]);group='all';$('#cs-group').value=group;year=session=query='';record=practiceRecord='all';allowCross=false;selectedSections=allSectionIds();limit=8;$('#cs-year').value='';$('#cs-session').value='';$('#cs-record').value='all';$('#cs-search').value='';$('#cs-cross-chapter').checked=false;chapterControls();render();}
-let loadingTask=null,scale=1,token=0;const viewer=new ContinuousPdfViewer({container:$('#reader-scroll'),pagesRoot:$('#reader-pages'),pageLabel:$('#reader-page'),error:error=>{console.error(error);$('#reader-message').textContent='部分页面暂时无法显示，可打开原文件阅读。';}});
+let loadingTask=null,scale=1,token=0;const viewer=new ContinuousPdfViewer({container:$('#reader-scroll'),pagesRoot:$('#reader-pages'),pageLabel:$('#reader-page'),error:error=>{console.error(error);$('#reader-message').textContent='部分页面暂时无法显示，可下载 PDF 阅读。';}});
 async function openDoc(url,title,page=1){
- const original=url+'#page='+page;
  const file=readerEdition(bank.papers,url,page,'qp');
  if(file.print){url=file.url;page=file.start;title+=' · 省纸版'}
  if(url.startsWith('https://')){window.open(url+'#page='+page,'_blank','noopener');return;}
- const current=++token;if(!$('#cs-reader').open)$('#cs-reader').showModal();$('#reader-title').textContent=title;$('#reader-download').href=url;$('#reader-source').href=original;$('#reader-message').textContent='正在读取原文件…';scale=1;viewer.destroyDocument();loadingTask?.destroy().catch(()=>{});loadingTask=null;try{pdfjs??=await loadPdfJs();if(current!==token)return;loadingTask=openPdfDocument(pdfjs,url);const next=await loadingTask.promise;if(current!==token){next.destroy();return;}$('#reader-message').textContent='';await viewer.open(next,{page,zoom:scale});}catch(error){if(current!==token)return;$('#reader-message').textContent='内嵌阅读暂未载入，可点击“原文件”打开。';console.error(error);}}
+ const current=++token;if(!$('#cs-reader').open)$('#cs-reader').showModal();$('#reader-title').textContent=title;$('#reader-download').href=url;$('#reader-message').textContent='正在读取 PDF…';scale=1;viewer.destroyDocument();loadingTask?.destroy().catch(()=>{});loadingTask=null;try{pdfjs??=await loadPdfJs();if(current!==token)return;loadingTask=openPdfDocument(pdfjs,url);const next=await loadingTask.promise;if(current!==token){next.destroy();return;}$('#reader-message').textContent='';await viewer.open(next,{page,zoom:scale});}catch(error){if(current!==token)return;$('#reader-message').textContent='内嵌阅读暂未载入，可下载 PDF 阅读。';console.error(error);}}
 async function init(){try{
  const fast=await window.practicePack?.('cs');
  let selectedYears;

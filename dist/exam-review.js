@@ -55,7 +55,7 @@ export function openReview({row, marks, defaults, name, attempt, source, edit}){
     <button class="review-edit">编辑记录</button><button class="review-back" autofocus>返回试卷分析</button>
   </header>
   <div class="review-split">
-    <section class="review-document" aria-label="原试卷">
+    <section class="review-document" aria-label="省纸版试卷">
       <div class="review-toolbar">
         <a class="review-file" target="_blank" rel="noopener"></a>
         <div class="review-pager"><button data-step="-1" aria-label="上一页">上一页</button>
@@ -72,7 +72,7 @@ export function openReview({row, marks, defaults, name, attempt, source, edit}){
   const file=$('.review-file'), tip=$('.review-tip');
   const questions=[...notes.querySelectorAll('article')];
   const buttons=[...review.querySelectorAll('.review-toolbar button')];
-  let original=source?.downloadQp||source?.qp, task, zoom=1, ready=false, generation=0;
+  let task, zoom=1, ready=false, generation=0;
   let pages=[], count=0;
   const flash=text=>{tip.hidden=!text;tip.textContent=text};
   function markPage(n){
@@ -124,16 +124,16 @@ export function openReview({row, marks, defaults, name, attempt, source, edit}){
     if(task)task.destroy().catch(()=>{});
     task=null;
   }
-  async function load(print){
+  async function load(){
     const token=++generation;
-    const url=print?source.printPdf:original;
-    file.textContent=print?'省纸版 PDF':'原卷 PDF';
+    const url=source?.printPdf;
+    file.textContent='省纸版 PDF';
     file.hidden=!url;
     if(url)file.href=url;
-    flash(print?'':'省纸版暂不可用，已切换到完整原卷。');
+    flash('');
     getIndex().then(index=>{
       if(token!==generation)return;
-      pages=index[row.paper]?.[print?'print':'original']||[];
+      pages=index[row.paper]?.print||[];
       enableJumps();
     });
     try{
@@ -152,9 +152,8 @@ export function openReview({row, marks, defaults, name, attempt, source, edit}){
     }catch{
       if(token!==generation)return;
       clearPdf();
-      if(print&&original&&original!==url)return load(false);
       label.textContent='未载入';
-      flash(url?'试卷暂时无法显示，可点上方 PDF 链接打开。':'暂未找到对应原卷。');
+      flash(url?'试卷暂时无法显示，可点上方 PDF 链接打开。':'暂未找到对应省纸版。');
     }
   }
   let width=0;
@@ -178,5 +177,5 @@ export function openReview({row, marks, defaults, name, attempt, source, edit}){
   document.body.append(review);
   review.showModal();
   resize.observe(pane);
-  load(Boolean(source?.printPdf));
+  load();
 }

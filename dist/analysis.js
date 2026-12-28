@@ -301,7 +301,7 @@ function historyRows() {
     return `
       ${a.review!==undefined?`<small>做题 ${a.duration-a.review} 分钟 · 检查 ${a.review} 分钟</small>`:''}
       <ial-grade paper="${a.paper}" score="${a.draft?'':total(a)}"></ial-grade>
-      <div class="row-tools"><button type="button" data-review="${a.id}">复盘原卷</button><button data-edit="${a.id}">${a.draft?'继续录入':'查看与编辑'}</button>${a.draft?'':`<button data-again="${a.paper}">再做一次</button>`}<button data-delete="${a.id}">删除</button></div>
+      <div class="row-tools"><button type="button" data-review="${a.id}">复盘试卷</button><button data-edit="${a.id}">${a.draft?'继续录入':'查看与编辑'}</button>${a.draft?'':`<button data-again="${a.paper}">再做一次</button>`}<button data-delete="${a.id}">删除</button></div>
       <small>点击题号查看原题和答案</small><div class="score-strip" aria-label="逐题得分，点击查看该题">${a.questions.map((q,i)=>{
         const max=catalog[a.paper][i][0];
         return `<button type="button" data-preview="${i+1}" ${indices?.has(i)?'class="topic-match"':''} aria-expanded="false" aria-label="查看第 ${i+1} 题原题，得 ${q.score??"—"} 分，满分 ${max}" style="--rate:${100*q.score/max}%"><span>Q${i+1}</span>${q.score??"—"}/${max}</button>`;
@@ -506,8 +506,10 @@ function showOptions(row){
 }
 function buildRows(a) {
   const key=$('paper').value, source=sourceMap.get(key);
-  $('source').href=source.printPdf || source.downloadQp || source.qp;
-  $('source').textContent=source.printPdf?'打开省纸版':'打开原卷';
+  $('source').hidden=!source.printPdf;
+  if(source.printPdf)$('source').href=source.printPdf;
+  else $('source').removeAttribute('href');
+  $('source').textContent='打开省纸版';
   $('scheme').href=source.downloadMs || source.ms;
   const unit=key.split('-')[0];
   groups=unitGroups[unit] || [['常用题型',[...new Set(orderedKeys.filter(k=>k.startsWith(unit+'-')).flatMap(k=>catalog[k].flatMap((_,i)=>defaultTypes(k,i))))]]];

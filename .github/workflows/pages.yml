@@ -11,7 +11,7 @@ permissions:
   actions: read
 concurrency:
   group: pages-main
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 jobs:
   resolve:
     if: github.ref == 'refs/heads/main'
@@ -52,6 +52,8 @@ jobs:
           repository: Kevinwangshengwen/future
           ref: ${{ needs.resolve.outputs.sha }}
           persist-credentials: false
+      - name: Test private administrator recovery using synthetic accounts
+        run: python3 -B backend/recovery/test_service.py
       - name: Require the agreed project and exact revision
         run: |
           test "$(git rev-parse HEAD)" = "$PURE_SOURCE_SHA"

@@ -1,39 +1,61 @@
 name: Publish maths library
 on:
   push:
-    branches: [main, release/r15-everyone-20261226]
+    branches: [main]
+    paths: [.github/workflows/pages.yml]
+  schedule:
+    - cron: '4,14,24,34,44,54 * * * *'
   workflow_dispatch:
-    inputs:
-      mode:
-        description: 'Full rebuild, checked interface update or restore the previous release'
-        type: choice
-        default: upgrade
-        options: [upgrade, rollback, full]
 permissions:
   contents: read
   actions: read
 concurrency:
-  group: pages-${{ github.ref }}
+  group: pages-main
   cancel-in-progress: false
 jobs:
-  build:
+  resolve:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 3
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
+      changed: ${{ steps.source.outputs.changed }}
+    steps:
+      - name: Identify the exact source revision
+        id: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo=Kevinwangshengwen/future
+          sha=$(git ls-remote --exit-code "https://github.com/$repo.git" refs/heads/main | cut -f1)
+          [[ "$sha" =~ ^[a-f0-9]{40}$ ]]
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          changed=true
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            curl -fsS --retry 3 --max-time 30 "https://future2025shenzhen.github.io/pure-maths-library/wk-release.json?run=$GITHUB_RUN_ID" > current.json
+            if jq -e --arg sha "$sha" --arg repo "$repo" --arg pub "$GITHUB_SHA" '.repository==$repo and .commit==$sha and .publisherCommit==$pub' current.json >/dev/null; then
+              changed=false
+            fi
+          fi
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+          echo "Source $repo@$sha; build=$changed" >> "$GITHUB_STEP_SUMMARY"
+  build:
+    needs: resolve
+    if: needs.resolve.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      PURE_SOURCE_SHA: ${{ needs.resolve.outputs.sha }}
     steps:
       - uses: actions/checkout@v6
-      - name: Choose release path
-        id: mode
-        env:
-          MANUAL: ${{ inputs.mode }}
-          BEFORE: ${{ github.event.before }}
+        with:
+          repository: Kevinwangshengwen/future
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
+      - name: Require the agreed project and exact revision
         run: |
-          mode=full
-          if [[ -n "$MANUAL" ]]; then
-            mode=$MANUAL
-          elif [[ "$GITHUB_REF_NAME" == release/r15-everyone-20261226 || "$BEFORE" == aec593c97ad6feb6547114f40e2311f3de89b5d2 ]]; then
-            mode=upgrade
-          fi
-          echo "value=$mode" >> "$GITHUB_OUTPUT"
+          test "$(git rev-parse HEAD)" = "$PURE_SOURCE_SHA"
+          jq -e '.enabled==true and .supabaseUrl=="https://jknifozlymaxpcyaowgk.supabase.co" and (.publishableKey|startswith("sb_publishable_"))' dist/account-config.json >/dev/null
       - name: Check versioned source, historical data and review rules
         run: |
           npm test
@@ -43,51 +65,34 @@ jobs:
             if [[ "$test" != scripts/test-release.mjs ]]; then node "$test"; fi
           done
           python3 scripts/check-static.py
-      - name: Verify previous release and original resources
-        if: steps.mode.outputs.value != 'full'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          MODE: ${{ steps.mode.outputs.value }}
-        run: bash scripts/restore-interface.sh "$MODE"
       - name: Prepare verified same-origin IGCSE papers
-        if: steps.mode.outputs.value == 'full'
         run: python3 scripts/prepare-igcse-pdfs.py
       - name: Inspect seven original IGCSE pre-release ZIP packages
-        if: steps.mode.outputs.value == 'full'
         run: python3 scripts/inspect-igcse-zips.py
       - name: Install lightweight PDF text parser
-        if: steps.mode.outputs.value == 'full'
         run: python3 -m venv /tmp/igcse-audit && /tmp/igcse-audit/bin/pip -q install pypdf==6.1.1
       - name: Merge seven IGCSE pre-release ZIPs into genuine PDF documents
-        if: steps.mode.outputs.value == 'full'
         run: /tmp/igcse-audit/bin/python scripts/convert-igcse-zips.py
       - name: Keep only the published Physics papers
-        if: steps.mode.outputs.value == 'full'
         run: node scripts/prepare-public-physics.mjs
       - name: Audit every IGCSE PDF page count and sampled document text
-        if: steps.mode.outputs.value == 'full'
         run: /tmp/igcse-audit/bin/python scripts/audit-igcse-content.py
       - name: Prepare individual questions for the added subjects
-        if: steps.mode.outputs.value == 'full'
         run: |
           /tmp/igcse-audit/bin/pip -q install PyMuPDF==1.26.6 Pillow==11.3.0
           /tmp/igcse-audit/bin/python scripts/build-extra-practice.py
       - name: Build online answer sheets from matching question and mark-scheme pages
-        if: steps.mode.outputs.value == 'full'
         run: |
           /tmp/igcse-audit/bin/pip -q install PyMuPDF==1.26.6
           /tmp/igcse-audit/bin/python scripts/build-answer-sheets.py --supplement
       - name: Link question numbers to retained pages in the paper-saving PDFs
-        if: steps.mode.outputs.value == 'full'
         run: |
           /tmp/igcse-audit/bin/pip -q install PyMuPDF==1.26.6
           /tmp/igcse-audit/bin/python scripts/build-review-pages.py
           test -s dist/data/review-pages.json
       - name: Generate mobile resources for full rebuilds
-        if: steps.mode.outputs.value == 'full'
         run: node scripts/prepare-interface.mjs
       - name: Validate all entry points and offline resources
-        if: steps.mode.outputs.value != 'rollback'
         run: |
           # Exclude retired UI bundles from staging only. Keep the original
           # catalogue for legacy import and the independent past-paper bank.

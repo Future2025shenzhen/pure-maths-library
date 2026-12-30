@@ -94,6 +94,26 @@ jobs:
           test -s dist/data/review-pages.json
       - name: Generate mobile resources for full rebuilds
         run: node scripts/prepare-interface.mjs
+      - name: Report mobile loading sizes and reader preview coverage
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import gzip, json
+          from pathlib import Path
+          root = Path('dist')
+          cover = (root/'index.html').read_bytes()
+          files = json.loads((root/'data/extra-downloads.json').read_text()).values()
+          papers = [row for row in files if row.get('printPdf')]
+          previews = [root/'assets/practice-previews'/(row['firstSheet']+'.webp')
+                      for row in papers if row.get('firstSheet')]
+          sizes = [p.stat().st_size for p in previews if p.is_file()]
+          packs = list((root/'data').glob('start-archive-*.json.gz'))
+          print('### Mobile reader')
+          print('- Home HTML (bytes, raw / gzip level 6)', len(cover), '/', len(gzip.compress(cover, compresslevel=6)))
+          print('- Opening sheets / print editions', len(sizes), '/', len(papers))
+          print('- Largest opening sheet (bytes)', max(sizes, default=0))
+          print('- Single-request editions', sum(bool(row.get('smallPrint')) for row in papers))
+          print('- Subject archives / largest (bytes)', len(packs), '/', max((p.stat().st_size for p in packs), default=0))
+          PY
       - name: Validate all entry points and offline resources
         run: |
           # Exclude retired UI bundles from staging only. Keep the original

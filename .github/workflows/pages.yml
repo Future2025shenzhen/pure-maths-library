@@ -126,6 +126,28 @@ jobs:
           node scripts/test-practice-range.mjs --catalogue
       - name: Verify handwritten answer mappings and numeric grading against the generated subject packs
         run: node scripts/test-ink-flow.mjs --catalogue
+      - name: Verify AI paper text, paper IDs and per-question marks before release
+        run: |
+          /tmp/igcse-audit/bin/python scripts/test-ai-papers.py
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import assert from 'node:assert/strict';
+          import {splitPaper} from './dist/ai-prompt.js';
+          const get=path=>readFileSync('dist/'+path,'utf8');
+          const directory=get('ai-papers.html');
+          const data=JSON.parse(get('data/exam-analysis.json'));
+          let questions=0, missing=0, shortened=0;
+          for(const [id,rows] of Object.entries(data)){
+            const file='ai-papers/'+id+'.txt';
+            assert.ok(directory.includes('href="'+file+'"'),id);
+            const {parts}=splitPaper(get(file),id,rows);
+            questions+=parts.length;
+            missing+=parts.filter(p=>p.includes('【缺失】')).length;
+            shortened+=parts.filter(p=>p.includes('【节选】')).length;
+          }
+          console.log('AI paper text coverage:',Object.keys(data).length,'papers,',questions,'questions,',missing,'missing,',shortened,'abridged');
+          assert.ok(questions>0 && missing<questions, 'No usable paper text');
+          JS
       - uses: actions/upload-pages-artifact@v4
         if: github.ref == 'refs/heads/main'
         with:

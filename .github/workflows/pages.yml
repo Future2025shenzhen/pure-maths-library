@@ -124,6 +124,8 @@ jobs:
         run: |
           node scripts/test-answer-sheets.mjs --catalogue
           node scripts/test-practice-range.mjs --catalogue
+      - name: Verify handwritten answer mappings and numeric grading against the generated subject packs
+        run: node scripts/test-ink-flow.mjs --catalogue
       - uses: actions/upload-pages-artifact@v4
         if: github.ref == 'refs/heads/main'
         with:
